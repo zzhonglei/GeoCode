@@ -245,7 +245,7 @@ export const createRenderPageAction = ({ isEnabled, pageAnswers, hasUnreadChat }
     throw new OpenChamberControlError('Send html or ui, not both', 400);
   }
   if (!html.trim() && !ui.trim()) {
-    throw new OpenChamberControlError('html or ui is required: one complete, self-contained HTML document, or one complete openui-lang program. Send it and title together in one call', 400);
+    throw new OpenChamberControlError('html is required: one complete, self-contained HTML document. Send it and title together in one call', 400); // GeoCode: ui is not shown to the agent (agent-tool/runtime.js)
   }
   const [field, content] = ui.trim() ? ['ui', ui] : ['html', html];
   if (content.length > RENDER_PAGE_MAX_HTML_LENGTH) {

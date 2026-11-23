@@ -16,6 +16,9 @@ import { cn } from '@/lib/utils';
 import { MarkdownContent } from '../MarkdownRenderer';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { axisTicks } from './axisTicks';
+import { NAMES as GEO_BLOCK_NAMES } from '@/geocode/uiBlocks/catalog'; // GeoCode: its own components, beside these
+import { renderers as geoRenderers } from '@/geocode/uiBlocks/renderers'; // GeoCode: see renderers
+import { BlockComplete } from '@/geocode/uiBlocks/motion'; // GeoCode: its figures enter once their block is complete
 import {
   blockDecisions, blockFields, cardDecision, choiceOption, DEFAULT_TIME, decisionOf, decisionTitles, blockName, blockNode, blockPath, blockProps, noteSlot, parseUiBlock, sliderStart, type BlockName, type BlockPath, type BlockValue, tones,
 } from './catalog';
@@ -1373,13 +1376,15 @@ function Button({ props }: NodeProps) {
 }
 
 // Tab and Series draw inside their parents.
-const renderers = {
+const upstreamRenderers = { // GeoCode: merged with its own below
   Stack, Row, Card, Tabs, Details, Text, Badge, Callout, KeyValue, Table, Stat, Progress, Steps, BarChart, LineChart, Choice, Input,
   DateInput, Slider, Button,
 } satisfies Partial<Record<BlockName, React.FC<NodeProps>>>;
+const renderers = { ...upstreamRenderers, ...geoRenderers } satisfies Partial<Record<BlockName, React.FC<NodeProps>>>; // GeoCode: its components draw; one of an upstream name takes that one's place
 const drawn = blockName.extract([
   'Stack', 'Row', 'Card', 'Tabs', 'Details', 'Text', 'Badge', 'Callout', 'KeyValue', 'Table', 'Stat', 'Progress', 'Steps', 'BarChart',
   'LineChart', 'Choice', 'Input', 'DateInput', 'Slider', 'Button',
+  ...GEO_BLOCK_NAMES, // GeoCode: see renderers
 ]);
 
 function Node({ value }: { value: BlockValue }) {
@@ -1615,7 +1620,9 @@ export function UiBlock({ source, complete, host = noHost, onNotDrawn }: {
       <BlockErrorBoundary source={source} fallback={fallback} onFailed={onNotDrawn}>
         <FormContext.Provider value={form}>
           <SlotContext.Provider value={slot}>
+            <BlockComplete.Provider value={complete}>{/* GeoCode: see the import */}
             <Node value={parsed.root} />
+            </BlockComplete.Provider>{/* GeoCode */}
           </SlotContext.Provider>
         </FormContext.Provider>
       </BlockErrorBoundary>

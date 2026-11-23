@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createLibrary, createParser, defineComponent, evaluateRoot, type ElementNode, type OpenUIError } from '@openuidev/lang-core';
+import { check as checkGeoNode, components as withGeoComponents, props as geoBlockProps } from '@/geocode/uiBlocks/catalog'; // GeoCode: its own components, beside these
 
 /**
  * The fixed component catalog an agent writes UI blocks against.
@@ -24,7 +25,7 @@ export const choiceOption = z.union([
   choiceOptionObject,
 ]);
 
-export const blockProps = {
+const upstreamBlockProps = { // GeoCode: merged with its own below
   Stack: z.object({ children: nodes }),
   Row: z.object({ children: nodes }),
   // The title comes first and is required: a skipped first argument cannot
@@ -88,6 +89,7 @@ export const blockProps = {
   Details: z.object({ title: z.string(), children: nodes }),
   Button: z.object({ label: z.string(), variant: z.enum(['primary', 'secondary']).optional(), value: z.string().optional() }),
 };
+export const blockProps = { ...upstreamBlockProps, ...geoBlockProps }; // GeoCode: its components; one of an upstream name takes that one's place
 
 export type BlockName = keyof typeof blockProps;
 // SAFETY: `Object.keys` of the literal `blockProps` lists exactly its keys, and there is at least one.
@@ -209,7 +211,7 @@ const components = [
   Choice, Input, DateInput, Slider, Button,
 ];
 
-export const uiBlockLibrary = createLibrary({ components, root: 'Stack' });
+export const uiBlockLibrary = createLibrary({ components: withGeoComponents(components), root: 'Stack' }); // GeoCode: its components, see blockProps
 
 // Evaluation needs only the language's built-in functions, not the components.
 const evaluationLibrary = createLibrary({ components: [] });
@@ -302,6 +304,7 @@ function checkFinishedNode(value: BlockValue, errors: string[]): void {
       }
     }
   }
+  checkGeoNode(name.data, node.data.props, errors); // GeoCode: its components' own checks
   for (const child of [...slots.data.children ?? [], ...slots.data.tabs ?? [], ...slots.data.series ?? []]) checkFinishedNode(child, errors);
 }
 

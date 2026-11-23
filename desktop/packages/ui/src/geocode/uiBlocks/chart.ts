@@ -1,0 +1,35 @@
+import { blockNode, blockProps, type BlockValue } from '@/components/chat/uiBlocks/catalog';
+
+export type Series = { name: string; values: (number | null)[] };
+
+/** The series a chart was given, read through upstream's Series; one still streaming in is left out. */
+export const seriesOf = (nodes: BlockValue[]): Series[] => nodes.flatMap((node) => {
+  const series = blockProps.Series.safeParse(blockNode.safeParse(node).data?.props);
+  return series.success ? [series.data] : [];
+});
+
+// The chat's small text, which a figure's ticks and titles are set in.
+export const TICK_SIZE = 12;
+export const TITLE_SIZE = 12.5;
+
+const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
+
+/** About how wide `text` sets at `size`: a CJK character takes the full size, others a little over half. */
+export const textWidth = (text: string, size = TICK_SIZE) => [...text].reduce((width, char) => width + (WIDE.test(char) ? size : size * 0.58), 0);
+
+/** Lines and text of a figure, from the theme: the axes darker than the grid, the ticks a step below the text. */
+export const INK = {
+  axis: 'color-mix(in srgb, var(--foreground) 65%, transparent)',
+  grid: 'color-mix(in srgb, var(--foreground) 9%, transparent)',
+  tick: 'color-mix(in srgb, var(--foreground) 78%, transparent)',
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+};
+
+/** Label every how many ticks, `room` apart, so labels as wide as `widest` do not run into each other. */
+export const labelEvery = (room: number, widest: number) => Math.max(1, Math.ceil((widest + 8) / Math.max(room, 1)));
+
+/** Where `value` falls between `from` and `to`, mapped onto `start` to `end`. */
+export const scale = (from: number, to: number, start: number, end: number) => (value: number) => (
+  to === from ? (start + end) / 2 : start + ((value - from) / (to - from)) * (end - start)
+);

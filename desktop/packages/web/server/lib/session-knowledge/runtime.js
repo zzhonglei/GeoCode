@@ -147,15 +147,27 @@ export const DIRECT_TOOLS_GUIDANCE = "The geocode tools (geocode, geocode_render
  * catalog cannot draw. Interface mockups are named on their own, because a
  * proposed UI change is where a page helps most.
  */
-export const RENDER_PAGE_GUIDANCE = "The geocode_render tool draws an HTML page inline in the chat, above your reply." // GeoCode: the tool's name in GeoCode
+export const RENDER_PAGE_GUIDANCE = "The geocode_render tool draws an HTML page inline in the chat, above your reply:" // GeoCode: the tool's name in GeoCode; what a page holds follows
+  /* --- GeoCode: names no UI blocks: in GeoCode a page and a reply's blocks have nothing in common, and told together, models reached for this tool to draw a block ---
   + " Use it for what UI blocks cannot show: how something looks (a proposed interface change, before and after, layout options),"
   + " or a custom drawing the block components do not cover. Never for data other than maps: charts, tables and comparisons are UI blocks, even when the user asks to see them." // GeoCode: maps of geographic data
+  */
+  + " whatever HTML, SVG and script can show, such as an interactive map or a diagram."
+  // --- /GeoCode ---
   + " " + MAP_PAGE_GUIDANCE // GeoCode: when to draw a map
   + " At most one page per answer."
+  /* --- GeoCode: a page is not for mockups ---
   + " A mockup of the user's own project takes its look from that project's code (theme tokens, CSS variables, styles), not from GeoCode's theme." // GeoCode: product name
+  */
+  // --- /GeoCode ---
   + " Draw a page that only shows right before your final reply, and keep the reply to what the page does not show."
+  /* --- GeoCode: the ui form is not taught: the guidance lists no form components, so an agent sent there writes one that does not draw; a question asked in words goes to the question tool ---
   + " A choice that sets the direction of the work goes through ui with awaitAnswer (see UI blocks);"
   + " a choice between visual designs, through an html page with awaitAnswer.";
+  */
+  + " A question the user answers by looking at or drawing on the page, such as picking features or outlining an area on a map,"
+  + " waits for the answer there (awaitAnswer).";
+  // --- /GeoCode ---
 
 /**
  * Titles only for memory, never bodies: an index carrying full text grows
@@ -268,9 +280,15 @@ export const SECRET_REQUEST_GUIDANCE = "The openchamber_secret tool asks the use
   + " Whenever you need one, call it: never ask for a secret in the chat or tell the user to paste one there.";
 
 const buildGuidance = ({ linking, naming, rendering, secrets, workflows, directTools }) => [
+  // GeoCode: first, apart from the tools' guidance: how a reply is written, needing no render tool, so it stays when
+  // that tool is turned off; told beside geocode_render's, models reached for that tool to draw a block
+  UI_BLOCKS_GUIDANCE,
   linking ? SESSION_LINK_GUIDANCE : '',
   linking && naming ? WORK_NAME_GUIDANCE : '',
+  /* --- GeoCode: told first, see above ---
   rendering ? UI_BLOCKS_GUIDANCE : '',
+  */
+  // --- /GeoCode ---
   rendering ? RENDER_PAGE_GUIDANCE : '',
   secrets ? SECRET_REQUEST_GUIDANCE : '',
   workflows ? WORKFLOW_GUIDANCE : '',
