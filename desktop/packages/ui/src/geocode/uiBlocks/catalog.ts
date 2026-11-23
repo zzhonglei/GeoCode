@@ -67,7 +67,7 @@ const own: ReadonlySet<string> = new Set(NAMES);
 const definitions = (series: DefinedComponent['ref']): DefinedComponent[] => [
   defineComponent({
     name: 'Table',
-    description: 'matrix: a confusion matrix; columns are the reference classes only, each row its mapped class then its counts; adds the totals, accuracies and kappa',
+    description: 'a three-line table, as booktabs sets one, numbers aligned. matrix: a confusion matrix; columns are the reference classes only, each row its mapped class then its counts; adds the totals, accuracies and kappa',
     props: props.Table,
     component: null,
   }),

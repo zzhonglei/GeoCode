@@ -29,7 +29,7 @@ const componentLines = () => {
 export function buildGuidance(): string {
   return [
     // Told as a way of writing Markdown, naming no tool: a model told a block "draws" reached for geocode_render.
-    "Your reply's Markdown can hold tables, charts and pipelines: write a fenced openui-lang block where one goes, with the explanation around it. The fence: a line ```openui-lang, the program, a line ```. Several per reply are fine.",
+    "Your reply's Markdown can hold charts, three-line tables and pipelines: write a fenced openui-lang block where one goes, with the explanation around it. The fence: a line ```openui-lang, the program, a line ```. Several per reply are fine.",
     '',
     // As upstream's buildUiBlocksGuidance writes it.
     'Syntax: one statement per line, name = Component(args); first line root = Stack([...]). Positional args in signature order, optional ones droppable from the end. Strings "...", arrays [...], objects {key: value}. Every name must be reachable from root.',
