@@ -56,6 +56,10 @@ function partsOf(style){return {sources:Object.keys(style.sources||{}),layers:(s
 function hand(style){var mark=String(handed.size+1);handed.set(mark,partsOf(style));style.metadata=Object.assign({},style.metadata);style.metadata[MARK]=mark;return style;}
 function markOf(style){return style&&typeof style==="object"&&style.metadata&&style.metadata[MARK];}
 function later(map,handler){var timer=setTimeout(function(){handler.call(map,{type:"load",target:map});});return {unsubscribe:function(){clearTimeout(timer);}};}
+// Every map credits its sources in full (attributionControl below); one an agent adds of its own would show them twice,
+// or folded behind an (i) button, so it shows nothing, and its customAttribution with it: a credit of the agent's own
+// goes in the page's text.
+self.maplibregl.AttributionControl=class AttributionControl{onAdd(){this.element=document.createElement("div");this.element.hidden=true;return this.element;}onRemove(){if(this.element)this.element.remove();}};
 self.maplibregl.Map=class Map extends Base{constructor(options){super(Object.assign({},options,{attributionControl:{compact:false},scrollZoom:false}));
 var map=this;super.once("load",function(){loaded.add(map);});
 this.on("error",function(e){var m=e&&e.error&&e.error.message||"error";if(m.indexOf(${inScript(BASEMAP_UNREAD)})<0)report("map",m);});}
