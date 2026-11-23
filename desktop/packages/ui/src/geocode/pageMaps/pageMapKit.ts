@@ -6,13 +6,16 @@ import { HTML_RENDER_MIN_HEIGHT } from '@/components/chat/message/parts/htmlRend
 
 import { BASEMAP_SCHEME, BASEMAP_UNREAD } from '../basemapClient';
 import { asClassicScript } from './classicScript';
+import drawKitSource from './drawKit.js?raw';
 
 /**
  * What a page in the chat that draws a map gets before its own scripts: MapLibre as the global `maplibregl`, from the
  * app's own copy, so a map draws offline; `geocode.vector` and `geocode.raster`, which read data through the chat
- * (pageMaps.ts), and `geocode.basemap`, the app's basemap read the same way; and a line at the top of the page that shows what went wrong, titled in the interface's language
- * (self.geocodeKitText, set before the kit by pageMaps.ts). Loaded only for such a page, as it weighs what MapLibre
- * does. The agent reads how to use them in packages/web/server/geocode/map-pages.js; change both together.
+ * (pageMaps.ts), and `geocode.basemap`, the app's basemap read the same way; `geocode.draw` and `geocode.select`, which have the user
+ * draw or select on the map and send it as the page's answer (drawKit.js); and a line at the top of the page that shows what went
+ * wrong, titled in the interface's language (self.geocodeKitText and self.geocodeKitConfig, set before the kit by pageMaps.ts). Loaded only for such a page, as it weighs what MapLibre
+ * does. The agent reads how to use them in packages/web/server/geocode/map-pages.js, and draw and select in
+ * packages/web/server/lib/agent-tool/runtime.js (RENDER_PAGE_AWAIT_DESCRIPTION); change them together.
  */
 
 // As a string in a script: `</` could close the script it stands in.
@@ -33,8 +36,11 @@ detail=document.createElement("span");detail.style.cssText="flex:1;min-width:0;c
 bar.append(title,detail);bar.addEventListener("click",function(){if(String(getSelection()))return;open=!open;show();});
 document.body.insertBefore(bar,document.body.firstChild);}
 title.textContent="\\u26a0 "+T[lines[0].kind]+(lines.length>1?" ("+lines.length+")":"");
-detail.textContent=lines.map(function(l){return l.text;}).join(open?"\\n":" \\u00b7 ");
+detail.textContent=lines.map(function(l){return l.text;}).join(open?"\\n":" \\u00b7 ")+(drawing.waiting()?(open?"\\n":" \\u00b7 ")+T.answerInChat:"");
 detail.style.whiteSpace=open?"pre-wrap":"nowrap";detail.style.overflow=open?"visible":"hidden";detail.style.textOverflow=open?"clip":"ellipsis";detail.style.overflowWrap="anywhere";}
+// The drawing kit, given the line for what went wrong in it; on a page that waits for an answer the line also says the
+// user can answer in the chat, which ends the wait: a page that fails is never a dead end.
+var drawing=self.geocodeDrawKit({maplibregl:self.maplibregl,text:T.kit,config:self.geocodeKitConfig,report:function(t){report("draw",t);}});delete self.geocodeDrawKit;
 function report(kind,text){text=String(text).slice(0,500);if(told.has(text)||told.size>=8)return;told.add(text);lines.push({kind:kind,text:text});
 if(document.body)show();else document.addEventListener("DOMContentLoaded",show);}
 window.addEventListener("error",function(e){report("script",e.message);});
@@ -60,7 +66,7 @@ function later(map,handler){var timer=setTimeout(function(){handler.call(map,{ty
 // or folded behind an (i) button, so it shows nothing, and its customAttribution with it: a credit of the agent's own
 // goes in the page's text.
 self.maplibregl.AttributionControl=class AttributionControl{onAdd(){this.element=document.createElement("div");this.element.hidden=true;return this.element;}onRemove(){if(this.element)this.element.remove();}};
-self.maplibregl.Map=class Map extends Base{constructor(options){super(Object.assign({},options,{attributionControl:{compact:false},scrollZoom:false}));
+self.maplibregl.Map=class Map extends Base{constructor(options){super(Object.assign({},options,{attributionControl:{compact:false},scrollZoom:false,locale:Object.assign({},T.gestures,(options||{}).locale)}));
 var map=this;super.once("load",function(){loaded.add(map);});
 this.on("error",function(e){var m=e&&e.error&&e.error.message||"error";if(m.indexOf(${inScript(BASEMAP_UNREAD)})<0)report("map",m);});}
 setStyle(style,o){var mark=markOf(style);if(mark&&handed.has(mark))under.set(this,handed.get(mark));else under.delete(this);return super.setStyle(style,o);}
@@ -110,7 +116,8 @@ return Object.assign({},after,{sources:sources,layers:after.layers.filter(functi
 before.projection?{projection:before.projection}:{},before.terrain?{terrain:before.terrain}:{});}});
 under.set(map,partsOf(style));
 map.once("idle",function(){var kept=images.get(map);if(kept)kept.forEach(function(v,id){if(!map.hasImage(id))Base.prototype.addImage.call(map,id,v[0],v[1]);});});});});}
-self.geocode=Object.freeze({
+// Over the answer's names every page has (pageMaps.ts).
+self.geocode=Object.freeze(Object.assign(self.geocode||{},{draw:drawing.draw,select:drawing.select,
 basemap:basemap,
 vector:function(path,options){options=options||{};var fields=options.fields===undefined?[]:options.fields;
 return ask("geocode/vector",path,options,{fields:fields},!Array.isArray(fields)||fields.some(function(f){return typeof f!=="string";})?"fields must be an array of field names":"",
@@ -119,13 +126,14 @@ function(d){return JSON.parse(new TextDecoder().decode(d.bytes));});},
 raster:function(path,options){options=options||{};var bands=options.bands===undefined?[1]:options.bands;
 return ask("geocode/raster",path,options,{bands:bands},!Array.isArray(bands)||!bands.length||bands.some(function(b){return !Number.isInteger(b)||b<1;})?"bands must be an array of band numbers, from 1":"",
 function(d){var g=d.grid,size=g.width*g.height,out=[],i;for(i=0;i<g.bands;i++)out.push(new Float32Array(d.bytes,i*size*4,size));
-out.width=g.width;out.height=g.height;out.coordinates=g.coordinates;if(g.palette)out.palette=g.palette;return out;});}});
+out.width=g.width;out.height=g.height;out.coordinates=g.coordinates;if(g.palette)out.palette=g.palette;return out;});}}));
 })();`;
 
 let kit: string | undefined;
 
 /** The script a map page gets, made once. */
 export const pageMapKit = (): string => {
-  kit ??= `<script>${asClassicScript(maplibreSource)}</script><script>${BRIDGE}</script>`;
+  // The drawing kit as it is written; only a `</script` could end its element early.
+  kit ??= `<script>${asClassicScript(maplibreSource)}</script><script>${drawKitSource.replaceAll('</script', '<\\/script')}</script><script>${BRIDGE}</script>`;
   return kit;
 };

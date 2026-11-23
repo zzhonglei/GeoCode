@@ -7,8 +7,9 @@ import { useThemeSystem } from '@/contexts/useThemeSystem';
  * one. Upstream's kit (`chat/lib/visualKit.ts`) follows the accent with five fixed hues instead, and most themes' blue,
  * teal or green accents meet one of them.
  */
-const TURNS = [180, 90, 270, 45, 225, 135, 315];
-const TONE = { light: { lightness: 0.55, chroma: 0.15 }, dark: { lightness: 0.75, chroma: 0.13 } };
+// Map pages' drawing tools turn the page's accent by the same rule (pageMaps/drawKit.js), given these two.
+export const TURNS = [180, 90, 270, 45, 225, 135, 315];
+export const TONE = { light: { lightness: 0.55, chroma: 0.15 }, dark: { lightness: 0.75, chroma: 0.13 } };
 
 /** The accent's hue in OKLCH, from its sRGB hex by Björn Ottosson's OKLab matrices; null when it is not a hex colour. */
 function hueOf(hex: string): number | null {

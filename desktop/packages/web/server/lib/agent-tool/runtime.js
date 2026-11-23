@@ -263,9 +263,10 @@ const RENDER_PAGE_HTML_DESCRIPTION = [
 ].join(' ');
 
 const RENDER_PAGE_AWAIT_DESCRIPTION = [
-  "Wait for the user to answer on the page: give it one button whose click calls openchamber.submit(data, summary): data is the JSON your next step needs, summary the answer in a few words of the user's language, shown under the page. submit works only from a click on a waiting page and returns a promise; disable the button once it resolves.", // GeoCode: html alone, ui being untaught
+  "Wait for the user to answer on the page: give it one button whose click calls geocode.submit(data, summary): data is the JSON your next step needs, summary the answer in a few words of the user's language, shown under the page. submit works only from a click on a waiting page and returns a promise; disable the button once it resolves.", // GeoCode: html alone, ui being untaught; the product's name (packages/ui/src/geocode/pageMaps/pageMaps.ts)
+  "On a map, geocode.draw(map, { shapes, classes }) or geocode.select(map, layerId, { label }) take the place of the button and of geocode.answer: the user draws 'polygon', 'rectangle' or 'point' shapes (default all three) labeled with classes, or selects features of a layer, shown by their label field. select returns { ids }, the FIDs geocode.vector gave.", // GeoCode: drawing and selecting on a map (packages/ui/src/geocode/pageMaps/drawKit.js)
   "The call returns summary and data, or answered: false when the user wrote in the chat instead; their message follows.",
-  "Reloaded, the page gets openchamber.answer set to its data, to show the answer. Base classes: .oc-options (a grid), .oc-option on a <button> (aria-pressed=\"true\" when chosen), .oc-button (the send button; data-variant=\"outline\" for a secondary action, \"destructive\" for a dangerous one).", // GeoCode: an answer, not a choice
+  "Reloaded, the page gets geocode.answer set to its data, to show the answer. Base classes: .oc-options (a grid), .oc-option on a <button> (aria-pressed=\"true\" when chosen), .oc-button (the send button; data-variant=\"outline\" for a secondary action, \"destructive\" for a dangerous one).", // GeoCode: an answer, not a choice
 ].join(' ');
 
 // Its own names: `title` here names the page.

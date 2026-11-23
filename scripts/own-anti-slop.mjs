@@ -11,6 +11,8 @@ import path from 'node:path'
 const ACCEPTED = [
   // The stubs make a broken guard fail the test instead of reading this machine's Keychain.
   { file: 'packages/web/server/geocode/closed-quota.test.js', rule: 'no-module-mocking', count: 1 },
+  // geocode.draw's option the agent is taught (agent-tool/runtime.js): to it, the user draws shapes.
+  { file: 'packages/ui/src/geocode/pageMaps/drawKit.js', rule: 'no-shape-in-symbol-names', count: 1 },
 ]
 
 const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()

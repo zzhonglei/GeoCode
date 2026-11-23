@@ -46,8 +46,9 @@ test('GeoCode: a map page reads only the data it names in full', async () => {
   const frame: PageFrame = {
     srcdoc: '<script>geocode.vector("/data/roads.shp"); geocode.raster("C:\\\\data\\\\dem.tif")</script>',
     contentWindow: { postMessage: (message: { id: number; error?: string }) => replies.push(message) },
+    closest: () => null,
   };
-  const ask = (data: Asked) => answerGeoPage(new MessageEvent('message', { data }), frame);
+  const ask = (data: Asked) => answerGeoPage(new MessageEvent('message', { data }), frame, 'part');
   ask({ type: 'geocode/vector', id: 1, path: '/data/secret.shp', fields: [] });
   ask({ type: 'geocode/vector', id: 2, path: '/data/roads.shp', fields: [] });
   ask({ type: 'geocode/raster', id: 3, path: 'C:\\data\\dem.tif', bands: [1] });
@@ -60,8 +61,8 @@ test('GeoCode: a map page reads only the data it names in full', async () => {
 // the settings, and a page's map should too.
 test('GeoCode: a page that drew the basemap is told when the settings change it', async () => {
   const told: string[] = [];
-  const frame: PageFrame = { srcdoc: '', contentWindow: { postMessage: (message: { type: string }) => told.push(message.type) } };
-  answerGeoPage(new MessageEvent('message', { data: { type: 'geocode/basemap', id: 1 } }), frame);
+  const frame: PageFrame = { srcdoc: '', contentWindow: { postMessage: (message: { type: string }) => told.push(message.type) }, closest: () => null };
+  answerGeoPage(new MessageEvent('message', { data: { type: 'geocode/basemap', id: 1 } }), frame, 'part');
   await new Promise((settled) => setTimeout(settled, 0));
   sendEvent({ type: 'geo-status', domain: 'qgis', revision: 1, value: {} });
   sendEvent({ type: 'geo-status', domain: 'basemap', revision: 2, value: {} });

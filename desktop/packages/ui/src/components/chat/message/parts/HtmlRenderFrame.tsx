@@ -46,7 +46,7 @@ import {
     type HtmlRenderSubmission,
 } from './htmlRender';
 import { useRenderPageHtml } from './renderPageImages';
-import { answerGeoPage, useGeoPageHtml } from '@/geocode/pageMaps/pageMaps'; // GeoCode: see HtmlRenderFrame and HtmlRenderDocument
+import { answerGeoPage, useGeoPageFullscreen, useGeoPageHtml } from '@/geocode/pageMaps/pageMaps'; // GeoCode: see HtmlRenderFrame and HtmlRenderDocument
 import { saveFile } from './saveFile';
 import { useHtmlRenderTheme } from './useHtmlRenderTheme';
 import { PageAskStatus } from './PageAskStatus';
@@ -208,7 +208,7 @@ function HtmlRenderDocument({ partId, html, title, className, style, contained =
         const handleMessage = (event: MessageEvent) => {
             const frame = frameRef.current;
             if (!frame || event.source !== frame.contentWindow) return;
-            if (answerGeoPage(event, frame)) return; // GeoCode: the data a map page asks for
+            if (answerGeoPage(event, frame, partId)) return; // GeoCode: the data a map page asks for, and what its drawing tools ask
             const message = readHtmlRenderFrameMessage(event);
             if (message?.kind === 'size') {
                 setShown(true);
@@ -377,10 +377,11 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
     const theme = useHtmlRenderTheme();
     // The page with its local images in place; null while they load, and the
     // frame keeps the page's space meanwhile.
-    const loadedHtml = useGeoPageHtml(useRenderPageHtml(part, html)); // GeoCode: a page that draws a map gets MapLibre and geocode.vector and raster first
+    const loadedHtml = useGeoPageHtml(useRenderPageHtml(part, html)); // GeoCode: every page gets geocode.submit and answer; one that draws a map, MapLibre and geocode's map functions
     const pageHtml = loadedHtml ?? html;
     const [height, setHeight] = React.useState(() => rememberedHeights.get(partId) ?? HTML_RENDER_MIN_HEIGHT);
     const [fullscreen, setFullscreen] = React.useState(false);
+    useGeoPageFullscreen(partId, setFullscreen); // GeoCode: a map page's drawing tools open this full screen
 
     // The browser panel's annotation, on the page in its message: the agent
     // learns which element or area the user means, with a screenshot on the

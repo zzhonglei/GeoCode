@@ -165,7 +165,7 @@ export const RENDER_PAGE_GUIDANCE = "The geocode_render tool draws an HTML page 
   + " A choice that sets the direction of the work goes through ui with awaitAnswer (see UI blocks);"
   + " a choice between visual designs, through an html page with awaitAnswer.";
   */
-  + " A question the user answers by looking at or drawing on the page, such as picking features or outlining an area on a map,"
+  + " A question the user answers by looking at or drawing on the page, such as a study area or training samples you cannot place precisely yourself,"
   + " waits for the answer there (awaitAnswer).";
   // --- /GeoCode ---
 
