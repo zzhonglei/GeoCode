@@ -5,8 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createAgentToolRuntime } from '../lib/agent-tool/runtime.js';
-import { buildKnowledgeEntries, KNOWLEDGE_ENTRY_KEYS, RENDER_PAGE_GUIDANCE } from '../lib/session-knowledge/runtime.js';
-import { UI_BLOCKS_GUIDANCE } from '../lib/session-knowledge/ui-blocks-guidance.js';
+import { RENDER_PAGE_GUIDANCE } from '../lib/session-knowledge/runtime.js';
 
 const instanceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-ui-blocks-'));
 afterAll(() => fs.rmSync(instanceDir, { recursive: true, force: true }));
@@ -20,16 +19,6 @@ const renderTool = async () => {
   const parameters = JSON.parse(/parameters: \{ type: "object", properties: (\{.*?\}), additionalProperties: false/.exec(entry)[1]);
   return { description, parameters };
 };
-
-describe('GeoCode: the UI block guidance', () => {
-  // Guards against a reply's tables and charts going unknown to the agent once the user turns the render tool off:
-  // upstream tells the two together, under the render tool's switch.
-  it('stays when the render tool is turned off', () => {
-    const guidance = buildKnowledgeEntries({ notes: '', plans: '', memory: { global: [], project: [] }, rendering: false })[KNOWLEDGE_ENTRY_KEYS.guidance];
-    expect(guidance).toContain(UI_BLOCKS_GUIDANCE);
-    expect(guidance).not.toContain(RENDER_PAGE_GUIDANCE);
-  });
-});
 
 describe('GeoCode: the render tool', () => {
   // Guards against an upstream merge bringing back the ui form, which the guidance no longer teaches: an agent would

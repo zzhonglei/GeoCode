@@ -280,15 +280,9 @@ export const SECRET_REQUEST_GUIDANCE = "The openchamber_secret tool asks the use
   + " Whenever you need one, call it: never ask for a secret in the chat or tell the user to paste one there.";
 
 const buildGuidance = ({ linking, naming, rendering, secrets, workflows, directTools }) => [
-  // GeoCode: first, apart from the tools' guidance: how a reply is written, needing no render tool, so it stays when
-  // that tool is turned off; told beside geocode_render's, models reached for that tool to draw a block
-  UI_BLOCKS_GUIDANCE,
   linking ? SESSION_LINK_GUIDANCE : '',
   linking && naming ? WORK_NAME_GUIDANCE : '',
-  /* --- GeoCode: told first, see above ---
   rendering ? UI_BLOCKS_GUIDANCE : '',
-  */
-  // --- /GeoCode ---
   rendering ? RENDER_PAGE_GUIDANCE : '',
   secrets ? SECRET_REQUEST_GUIDANCE : '',
   workflows ? WORKFLOW_GUIDANCE : '',
