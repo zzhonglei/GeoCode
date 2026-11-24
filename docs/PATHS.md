@@ -51,7 +51,7 @@
 ├── snapshot/             每个项目的检查点仓库,用于撤销 agent 的修改;只保存差异,复用项目自己的 git 对象
 ├── worktree/             为并行任务建立的 git 工作树,在应用里新建的(项目配置里另指了位置的除外)与 agent 建立的都在这里
 ├── repos/                配置的 references 列出的仓库,由内核克隆
-├── plan/                 计划模式写下的计划
+├── plan/                 计划模式在项目知识工具关掉时写下的计划
 └── artifacts/            agent 发布的页面与文件,只在配置里打开 experimental.artifacts 后出现
 ```
 
