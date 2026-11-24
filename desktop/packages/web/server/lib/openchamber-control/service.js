@@ -290,7 +290,7 @@ export const createOpenChamberControlService = (dependencies) => {
     // OpenCode configuration runs code waits until the user trusts it in the app.
     if (directory && isOpenCodeDirectoryTrusted && !(await isOpenCodeDirectoryTrusted(directory))) {
       throw new OpenChamberControlError(
-        `The kernel is paused for ${directory}: its configuration runs plugins or commands the user has not trusted. Ask the user to open the folder in GeoCode and trust it.`, // GeoCode: the kernel, and its own name
+        `The kernel is paused for ${directory}: its configuration runs commands the user has not trusted. Ask the user to open the folder in GeoCode and trust it.`, // GeoCode: the kernel, its own name, and no plugins, which the kernel does not load from a folder
         403,
       );
     }
