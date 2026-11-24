@@ -5,7 +5,10 @@ import { Catalog } from "./catalog.ts"
 /** Search hits shown; the total is reported, so a model knows to narrow the query. */
 export const SEARCH_LIMIT = 10
 
-/** A release's manual: docs.qgis.org sends a release it has none for to the nearest one, and `latest` to the LTR. */
+/**
+ * A release's manual: docs.qgis.org has one for each long-term release and sends any other release to the next, and
+ * `latest` to the newest. A release newer than every manual is read from the development one (the kernel's webfetch).
+ */
 const manual = (qgis: string) =>
   `https://docs.qgis.org/${/^\d+\.\d+/.exec(qgis)?.[0] ?? "latest"}/en/docs/user_manual/processing_algs`
 

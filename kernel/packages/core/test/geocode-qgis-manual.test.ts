@@ -66,20 +66,20 @@ const webFetchToolNode = makeLocationNode({
   layer: Layer.effectDiscard(registerToolPlugin(WebFetchTool.Plugin)),
   deps: [Tool.node, Permission.node, LayerNodePlatform.httpClient],
 })
+// As docs.qgis.org answers a release with no manual yet: sent on to the next one, which is not out either.
+const UNPUBLISHED = MANUAL.replace("/4.2/", "/5.0/")
+const respond = (url: string) => {
+  if (url.includes("/5.0/")) return new Response(null, { status: 302, headers: { location: url.replace("/5.0/", "/5.4/") } })
+  if (url.includes("/5.4/")) return new Response("Not Found", { status: 404 })
+  return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } })
+}
 const http = Layer.succeed(
   HttpClient.HttpClient,
-  HttpClient.make((request) =>
-    Effect.succeed(
-      HttpClientResponse.fromWeb(
-        request,
-        new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } }),
-      ),
-    ),
-  ),
+  HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, respond(request.url)))),
 )
 const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Tool.node, webFetchToolNode]), [
-    Permission.node.replace(permissionLayer({ assert: () => Effect.void })),
+    Permission.node.replace(permissionLayer({ assert: () => Effect.void, assertNotDenied: () => Effect.void })),
     Image.node.replace(imagePassthrough),
     LayerNodePlatform.httpClient.replace(http),
   ]),
@@ -110,6 +110,14 @@ describe("GeoCode: webfetch", () => {
       expect(yield* fetchPage("https://docs.example/vectorgeometry.html#buffer", "markdown")).toBe(
         WebFetchTool.convertHTMLToMarkdown(PAGE),
       )
+    }),
+  )
+
+  // Guards against a user whose QGIS is newer than every published manual getting a 404 for each link qgisdoc gives.
+  it.effect("reads a release with no manual yet from the development manual, saying so", () =>
+    Effect.gen(function* () {
+      const source = `${UNPUBLISHED.replace("/5.0/", "/testing/")}#buffer`
+      expect(yield* fetchPage(`${UNPUBLISHED}#buffer`, "html")).toBe(`<p>Source: ${source}</p>\n${BUFFER}`)
     }),
   )
 })

@@ -154,6 +154,7 @@ export const Plugin = {
                 source: { type: "tool", messageID: context.messageID, id: context.id },
               })
 
+              let source: string | undefined // GeoCode: the development manual's address, when a QGIS release has no manual yet
               const { body, contentType } = yield* Effect.gen(function* () {
                 const check = (url: string) =>
                   permission.assertNotDenied({
@@ -169,6 +170,12 @@ export const Plugin = {
                     // GeoCode: product name
                     execute(http, check, input.url, input.format, "geocode"),
                   ),
+                  // --- GeoCode: a page of a QGIS release with no manual yet is read from the development manual ---
+                  Effect.catch((error) => {
+                    source = QgisManual.development(input.url, error)
+                    return source ? execute(http, check, source, input.format) : Effect.fail(error)
+                  }),
+                  // --- /GeoCode ---
                 )
                 const contentType = response.headers["content-type"] || ""
                 const mime = mimeFrom(contentType)
@@ -184,7 +191,7 @@ export const Plugin = {
                 }),
               )
               // GeoCode: a page of the QGIS manual without the site around it, or only the section its #fragment names
-              const content = QgisManual.of(input.url, contentType, new TextDecoder().decode(body))
+              const content = QgisManual.of(input.url, contentType, new TextDecoder().decode(body), source)
               const output = yield* Effect.try({
                 try: () => convert(content, contentType, input.format),
                 catch: (error) => error,

@@ -1,8 +1,26 @@
 export * as QgisManual from "./qgis-manual.js"
 
+import { HttpClientError } from "effect/http"
 import { Parser } from "htmlparser2"
 
 const HOST = "docs.qgis.org"
+
+/** The release a page of the manual is addressed by, such as `/4.2/`. */
+const RELEASE = /^\/\d+\.\d+\//
+
+/**
+ * The development manual's copy of a page that failed with a 404 for its release, else undefined. docs.qgis.org
+ * publishes a manual for long-term releases alone and sends any other release to the next one, which answers 404
+ * until it is out: in November 2026 every 4.x release, sent to 4.4. The development manual is the one nearest to them.
+ */
+export function development(url: string, error: unknown) {
+  const parsed = new URL(url)
+  if (parsed.hostname !== HOST || !RELEASE.test(parsed.pathname)) return undefined
+  if (!HttpClientError.isHttpClientError(error) || error.reason._tag !== "StatusCodeError") return undefined
+  if (error.reason.response.status !== 404) return undefined
+  parsed.pathname = parsed.pathname.replace(RELEASE, "/testing/")
+  return parsed.href
+}
 
 /**
  * An open element; `empty` while it holds nothing but whitespace and empty elements, and `first` when its parent was
@@ -64,15 +82,17 @@ export function extract(html: string, matches: (attributes: Record<string, strin
 
 /**
  * A page of the QGIS manual as webfetch should hand it on: the section its URL's fragment names, or else the page's
- * article without the site's navigation, said so when the fragment names nothing. Any other page is left whole.
+ * article without the site's navigation, said so when the fragment names nothing. Any other page is left whole. A page
+ * read from another address than the one asked for, the development manual's, starts with that address.
  */
-export function of(url: string, contentType: string, html: string) {
+export function of(url: string, contentType: string, html: string, source?: string) {
   const parsed = new URL(url)
   if (parsed.hostname !== HOST || !contentType.includes("text/html")) return html
+  const from = source ? `<p>Source: ${source}</p>\n` : ""
   // The manual's ids are ASCII slugs, so the fragment is matched as written.
   const anchor = parsed.hash.slice(1)
   const section = anchor ? extract(html, (attributes) => attributes.id === anchor) : undefined
-  if (section !== undefined) return section
+  if (section !== undefined) return `${from}${section}`
   const article = extract(html, (attributes) => attributes.role === "main") ?? html
-  return anchor ? `<p>This page has no section "#${anchor}"; this is the whole page.</p>\n${article}` : article
+  return anchor ? `${from}<p>This page has no section "#${anchor}"; this is the whole page.</p>\n${article}` : `${from}${article}`
 }
