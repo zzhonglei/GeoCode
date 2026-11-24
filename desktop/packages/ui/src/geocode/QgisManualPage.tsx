@@ -11,9 +11,6 @@ const PARTITION = 'persist:geocode-browser';
 /** Taken from the start, so the card does not change height when the page replaces the text. */
 const HEIGHT = 400;
 
-/** How long a page may take before the text stands for it. */
-const LOAD_TIMEOUT_MS = 15_000;
-
 // The page's own zoom: the webview's is shared per site with the browser panel. Zooming moves the linked section.
 const SMALLER = `
 document.documentElement.style.zoom = '0.7';
@@ -25,6 +22,7 @@ type Load = 'loading' | 'shown' | 'failed';
 /**
  * A page of the QGIS manual as the manual draws it, at the section its link names. The text webfetch returned
  * stands in while the page loads, and stays when it cannot: offline, an error page, or no webview outside the app.
+ * No time limit: a card that appears hidden, as in a folded activity, loads only once it shows.
  * A release with no manual yet is shown from the development manual, as webfetch read it.
  */
 export const QgisManualPage: React.FC<{
@@ -64,12 +62,10 @@ export const QgisManualPage: React.FC<{
         fail,
       );
     };
-    const timer = setTimeout(fail, LOAD_TIMEOUT_MS);
     webview.addEventListener('did-fail-load', onFailLoad);
     webview.addEventListener('did-navigate', onNavigate);
     webview.addEventListener('dom-ready', onDomReady);
     return () => {
-      clearTimeout(timer);
       webview.removeEventListener('did-fail-load', onFailLoad);
       webview.removeEventListener('did-navigate', onNavigate);
       webview.removeEventListener('dom-ready', onDomReady);
