@@ -302,6 +302,20 @@ const webfetchInput = z.object({ url: z.url({ protocol: /^https$/, hostname: /^d
 export const qgisManualUrl = (toolName: string, input: ToolInput | undefined): string | undefined =>
   toolName === 'webfetch' ? webfetchInput.safeParse(input).data?.url : undefined;
 
+const MANUAL_RELEASE = /^\/\d+\.\d+\//;
+
+/**
+ * The development manual's copy of a page of the QGIS manual addressed by its release, such as /4.2/; undefined for
+ * any other page. docs.qgis.org answers a release newer than every published manual with a 404, and webfetch then
+ * reads this copy (the kernel's geocode/qgis-manual.ts), so the card shows it too.
+ */
+export const qgisManualDevelopmentUrl = (url: string): string | undefined => {
+  const parsed = new URL(url);
+  if (!MANUAL_RELEASE.test(parsed.pathname)) return undefined;
+  parsed.pathname = parsed.pathname.replace(MANUAL_RELEASE, '/testing/');
+  return parsed.href;
+};
+
 /** The title of a row of a geo tool's calls. */
 export const geoRunTitle = (toolName: MergedTool, running: boolean) => (running ? text().running : text().done)[toolName];
 

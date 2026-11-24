@@ -3,6 +3,8 @@ import React from 'react';
 import { readEventPayload } from '@/components/browser/useWebviewNavigation';
 import { isElectronShell } from '@/lib/desktop';
 
+import { qgisManualDevelopmentUrl } from './geoTools';
+
 /** The browser panel's session, hardened in the main process; must match BROWSER_PANEL_PARTITION in electron/main.mjs. */
 const PARTITION = 'persist:geocode-browser';
 
@@ -23,6 +25,7 @@ type Load = 'loading' | 'shown' | 'failed';
 /**
  * A page of the QGIS manual as the manual draws it, at the section its link names. The text webfetch returned
  * stands in while the page loads, and stays when it cannot: offline, an error page, or no webview outside the app.
+ * A release with no manual yet is shown from the development manual, as webfetch read it.
  */
 export const QgisManualPage: React.FC<{
   url: string;
@@ -37,6 +40,9 @@ export const QgisManualPage: React.FC<{
     if (!webview) return;
     // Once shown, the page is the user's to browse; a later failure there is not the manual failing to load.
     const fail = () => setLoad((current) => (current === 'loading' ? 'failed' : current));
+    // The development manual's copy, until it is asked for; while it loads, the error page is not shown.
+    let development = qgisManualDevelopmentUrl(url);
+    let replacing = false;
     const onFailLoad = (event: Event) => {
       const detail = readEventPayload<{ errorCode?: number; isMainFrame?: boolean }>(event);
       // Superseded navigations and sub-resources are not the page failing.
@@ -45,14 +51,19 @@ export const QgisManualPage: React.FC<{
     };
     const onNavigate = (event: Event) => {
       const status = readEventPayload<{ httpResponseCode?: number }>(event).httpResponseCode ?? 0;
-      if (status >= 400) fail();
+      replacing = status === 404 && development !== undefined;
+      if (development && replacing) webview.loadURL(development);
+      development = undefined;
+      if (!replacing && status >= 400) fail();
     };
     // Shown once the document is there and zoomed, without waiting for every image of the page.
-    const onDomReady = () =>
+    const onDomReady = () => {
+      if (replacing) return;
       webview.executeJavaScript(SMALLER).then(
         () => setLoad((current) => (current === 'loading' ? 'shown' : current)),
         fail,
       );
+    };
     const timer = setTimeout(fail, LOAD_TIMEOUT_MS);
     webview.addEventListener('did-fail-load', onFailLoad);
     webview.addEventListener('did-navigate', onNavigate);
@@ -63,7 +74,7 @@ export const QgisManualPage: React.FC<{
       webview.removeEventListener('did-navigate', onNavigate);
       webview.removeEventListener('dom-ready', onDomReady);
     };
-  }, []);
+  }, [url]);
 
   React.useEffect(() => {
     if (load === 'shown') onShown();
