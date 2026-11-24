@@ -12,6 +12,8 @@ const RELEASE = /^\/\d+\.\d+\//
  * The development manual's copy of a page that failed with a 404 for its release, else undefined. docs.qgis.org
  * publishes a manual for long-term releases alone and sends any other release to the next one, which answers 404
  * until it is out: in November 2026 every 4.x release, sent to 4.4. The development manual is the one nearest to them.
+ * The manual's card in the chat loads the same copy (qgisManualDevelopmentUrl in desktop/packages/ui/src/geocode/geoTools.ts);
+ * change both together.
  */
 export function development(url: string, error: unknown) {
   const parsed = new URL(url)
