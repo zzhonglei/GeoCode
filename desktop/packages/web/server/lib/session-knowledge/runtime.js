@@ -81,10 +81,10 @@ const memoryTitleLines = (entries) => entries
  * so agents told nothing here saved only when the user said "remember".
  */
 /* --- GeoCode: memory holds what the user chose to keep: GeoCode's version is geocode/memory.js ---
-const MEMORY_SAVE_GUIDANCE = 'The geocode_memory tool keeps memory across sessions. Save to it in the' // GeoCode: the tool's name in GeoCode, also in buildMemoryBlock
+const MEMORY_SAVE_GUIDANCE = 'The openchamber_memory tool keeps memory across sessions. Save to it in the'
   + ' moment, without asking, when the user corrects how you work or states a'
-  + ' preference (a coordinate system, a map style, a data source), confirms a non-obvious approach worked, or you learn a project fact' // GeoCode: the preferences geographic work has
-  + " that took real effort to find. A project fact an agent would learn from the project's data, scripts," // GeoCode: a project is data and scripts, not only code
+  + ' preference, confirms a non-obvious approach worked, or you learn a project fact'
+  + ' that took real effort to find. A project fact an agent would learn from the code,'
   + ' docs and skills, including why and whether it may change, needs no entry; the'
   + ' user\'s corrections and preferences always do. A decision is saved once it is made,'
   + ' never while it is still being discussed, and what the current task\'s own code or'
@@ -180,7 +180,7 @@ const buildMemoryBlock = ({ global, project, enabled = false, complete = false }
     ...(enabled ? [MEMORY_SAVE_GUIDANCE] : []),
     'Stored memory from earlier sessions, titles only, newest first. A title leaves out the'
       + ' conditions and reasons that decide how a memory applies, a self-explanatory'
-      + ' one most of all: read each entry that bears on the task with geocode_memory' // GeoCode: see MEMORY_SAVE_GUIDANCE
+      + ' one most of all: read each entry that bears on the task with geocode_memory' // GeoCode: the tool's name in GeoCode
       + ' before acting on it, once per conversation, again only after your context was'
       + ' summarized. Memory was true when written; verify the files, datasets and' // GeoCode: a project is data and scripts, not only code
       + ' commands it names.',
