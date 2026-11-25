@@ -505,6 +505,104 @@ test(
   },
 )
 
+test(
+  "a download keeps an area that holds the whole study area, asked for once however it is split",
+  { skip: missing },
+  async () => {
+    // A lake from 0 to 1 degrees, and a study area in its middle: none of the lake's ways lies in the study area.
+    const lake = { type: "way", id: 7, tags: { natural: "water", name: "Lake" }, geometry: square(0, 0, 1, 1) }
+    let total = 1
+    const services = await serve({
+      overpass: (query) => {
+        if (isProbe(query)) return answer([])
+        // The whole area counts `total`; each part of it, a box within the box, one.
+        if (query.includes("out count")) return counts(query.includes(")(") ? 1 : total)
+        return answer(query.includes("pivot.held0") ? [lake] : [])
+      },
+    })
+    const engine = await start(base, services.services)
+    try {
+      const whole = await engine.call("features", {
+        area: "bbox:0.4,0.4,0.6,0.6",
+        tags: ["natural=water"],
+        output: path.join(engine.directory, "lake.gpkg"),
+      })
+      assert.ok(whole.ok, JSON.stringify(whole))
+      // Guards against the lake the study area lies on missing from the download, with nothing said of it.
+      assert.deepEqual(
+        read((whole.result as { path: string }).path).polygons.rows.map((row) => row.osm_id),
+        ["W7"],
+      )
+      // Too many for one request: the study area is split into parts, each downloaded apart.
+      total = 60000
+      services.asked.length = 0
+      const split = await engine.call("features", {
+        area: "bbox:0.4,0.4,0.6,0.6",
+        tags: ["natural=water"],
+        output: path.join(engine.directory, "split.gpkg"),
+      })
+      assert.ok(split.ok, JSON.stringify(split))
+      const downloads = queriesOf(services.asked).filter((request) => request.query.includes("out geom"))
+      assert.ok(downloads.length > 1, String(downloads.length))
+      // Guards against every part downloading the lake again, all of it each time.
+      assert.equal(downloads.filter((request) => request.query.includes("is_in(")).length, 1)
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
+test("an area of many parts finds what holds each by a point inside the part itself", { skip: missing }, async () => {
+  // Nine islands on a ring, more than are queried apart: the box around them all has its middle in none of them.
+  const islands = Array.from({ length: 9 }, (_, index) => {
+    const angle = (2 * Math.PI * index) / 9
+    const [lat, lon] = [0.5 + 0.4 * Math.sin(angle), 0.5 + 0.4 * Math.cos(angle)]
+    return [lat - 0.02, lon - 0.02, lat + 0.02, lon + 0.02] as const
+  })
+  const boundary = {
+    type: "FeatureCollection",
+    features: islands.map(([south, west, north, east]) => ({
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [west, south],
+            [east, south],
+            [east, north],
+            [west, north],
+            [west, south],
+          ],
+        ],
+      },
+    })),
+  }
+  const services = await serve({ overpass: (query) => (isProbe(query) ? answer([]) : counts(1)) })
+  const engine = await start(base, services.services)
+  try {
+    const file = path.join(engine.directory, "islands.geojson")
+    await fs.writeFile(file, JSON.stringify(boundary))
+    assert.ok((await engine.call("probe", { area: `file:${file}`, tags: ["natural=water"] })).ok)
+    const [query] = queriesOf(services.asked).map((request) => request.query)
+    const points = [...query.matchAll(/is_in\(([-\d.]+),([-\d.]+)\)/g)].map((match) => [
+      Number(match[1]),
+      Number(match[2]),
+    ])
+    assert.equal(points.length, 8)
+    // Guards against asking what holds the middle of the box, between the islands: what holds an island is missed.
+    for (const [lat, lon] of points)
+      assert.ok(
+        islands.some(([south, west, north, east]) => south < lat && lat < north && west < lon && lon < east),
+        `${lat},${lon}`,
+      )
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
 test("around an object is the object itself and all within that distance of it", { skip: missing }, async () => {
   // A square of about 11 km, and 1 km around it: its middle, 5 km from its edge, is in; 10 km out is not.
   const square = building(5, 0, 0, 0.1, 0.1)

@@ -38,6 +38,21 @@ const closest = (asked: readonly Asked[]) => {
   return Math.min(...gaps)
 }
 
+test("a look counts the areas that hold the whole area too, by a point inside it", { skip: !python3 }, async () => {
+  const services = await serve({ overpass: (query) => (isProbe(query) ? answer([]) : counts(1)) })
+  const engine = await start(python3!, services.services)
+  try {
+    assert.ok((await engine.call("probe", { area: BOX, tags: ["natural=water"] })).ok)
+    const [query] = queriesOf(services.asked).map((request) => request.query)
+    // Guards against missing a lake the area lies on: none of its ways is in the box, so the box alone misses it.
+    assert.match(query, /is_in\(24\.9450000,121\.3750000\)->\.held0;/)
+    assert.match(query, /way\(pivot\.held0\)\["natural"="water"\];rel\(pivot\.held0\)\["natural"="water"\];/)
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
 test(
   "a query goes to an instance a probe found free, not to one busy or with old data",
   { skip: !python3 },

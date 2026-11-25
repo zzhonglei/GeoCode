@@ -25,23 +25,40 @@ FORMS = (
 
 class Area:
     """What a query filters by: the filters a statement ends with, one per part of the area, the box holding it, as
-    south, west, north and east, and the polygon features are kept within, if any."""
+    south, west, north and east, the polygon features are kept within, if any, and a point inside each part, as
+    latitude and longitude."""
 
-    def __init__(self, text, clauses, bounds, exact=None):
+    def __init__(self, text, clauses, bounds, points, exact=None):
         self.text = text
         self.clauses = clauses
         self.bounds = bounds
+        self.points = points
         self.exact = exact
 
     def select(self, alternatives, cell=None):
-        """The union of the features meeting any alternative in the area, within a cell of it when given one."""
+        """The union of the features meeting any alternative in the area, within a cell of it when given one. With
+        them, the areas holding a point inside a part: one holding the whole part has none of its ways in it, so no
+        box or polygon filter finds it, as a lake around a study area on it. A point is asked in the cell holding it,
+        so that an area many cells lie in is downloaded once."""
         within = "" if cell is None else "(%s)" % ",".join("%.7f" % value for value in cell)
         statements = [
             "nwr%s%s%s;" % (_filters.clause(alternative), clause, within)
             for alternative in alternatives
             for clause in self.clauses
         ]
-        return "(%s)" % "".join(statements)
+        holding = []
+        for index, (latitude, longitude) in enumerate(self.points):
+            # Its south and west edges a cell's own, its north and east the next one's: a point on an edge between
+            # cells, as a box's middle is on all four of its quarters', is in one of them.
+            if cell is not None and not (cell[0] <= latitude < cell[2] and cell[1] <= longitude < cell[3]):
+                continue
+            holding.append("is_in(%.7f,%.7f)->.held%d;" % (latitude, longitude, index))
+            statements += [
+                "%s(pivot.held%d)%s;" % (kind, index, _filters.clause(alternative))
+                for alternative in alternatives
+                for kind in ("way", "rel")
+            ]
+        return "%s(%s)" % ("".join(holding), "".join(statements))
 
 
 def shown(text):
@@ -89,7 +106,8 @@ def _box(text):
     _point(north, east, text)
     if south >= north or west >= east:
         raise Invalid('"%s" is not a box: south comes before north and west before east' % text)
-    return Area(text, ["(%.7f,%.7f,%.7f,%.7f)" % (south, west, north, east)], (south, west, north, east))
+    middle = ((south + north) / 2, (west + east) / 2)
+    return Area(text, ["(%.7f,%.7f,%.7f,%.7f)" % (south, west, north, east)], (south, west, north, east), [middle])
 
 
 def _widened(bounds, meters):
@@ -114,7 +132,7 @@ def _around(text):
     if meters <= 0:
         raise Invalid('"%s" needs a radius above 0 meters' % text)
     clause = "(around:%.1f,%.7f,%.7f)" % (meters, latitude, longitude)
-    return Area(text, [clause], _widened((latitude, longitude, latitude, longitude), meters))
+    return Area(text, [clause], _widened((latitude, longitude, latitude, longitude), meters), [(latitude, longitude)])
 
 
 def _bounds_of(element):
@@ -221,9 +239,8 @@ def _file(text):
 
 def _polygon(text, exact):
     """An area that is a polygon: queried by each part's outer ring, or a superset of it, never by less."""
-    parts = list(exact.geoms) if exact.geom_type == "MultiPolygon" else [exact]
-    if len(parts) > PARTS:
-        parts = [exact.envelope]
+    pieces = list(exact.geoms) if exact.geom_type == "MultiPolygon" else [exact]
+    parts = pieces if len(pieces) <= PARTS else [exact.envelope]
     rings = []
     for part in parts:
         ring = part.exterior
@@ -234,4 +251,7 @@ def _polygon(text, exact):
         rings.append(ring)
     clauses = ['(poly:"%s")' % " ".join("%.7f %.7f" % (y, x) for x, y in ring.coords[:-1]) for ring in rings]
     west, south, east, north = exact.bounds
-    return Area(text, clauses, (south, west, north, east), exact=exact)
+    # A point inside each part, of the largest PARTS of them when there are more: of the parts themselves, as the box
+    # standing for many may have its middle in none, as between islands.
+    inside = [piece.representative_point() for piece in sorted(pieces, key=lambda piece: -piece.area)[:PARTS]]
+    return Area(text, clauses, (south, west, north, east), [(point.y, point.x) for point in inside], exact=exact)
