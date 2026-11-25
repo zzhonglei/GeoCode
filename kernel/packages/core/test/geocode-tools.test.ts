@@ -1582,9 +1582,8 @@ describe("GeoCode: the OSM tools", () => {
         shown({ type: "queued" }),
         shown({ type: "started" }),
         shown({ type: "step", step: "area" }),
-        shown({ type: "step", step: "count" }),
-        shown({ type: "counted", features: 1290, parts: 4 }),
         shown({ type: "step", step: "download" }),
+        shown({ type: "counted", features: 1290, parts: 4 }),
         shown({ type: "part", part: 2, parts: 4 }),
         shown({ type: "received", bytes: 2048 }),
         shown({ type: "waiting", quiet: 50 }),
@@ -1634,7 +1633,7 @@ describe("GeoCode: the OSM tools", () => {
         },
       })
       const steps = (done.metadata as { steps: { step: string; ended?: number }[] }).steps
-      expect(steps.map((step) => step.step)).toEqual(["area", "count", "download", "assemble", "write"])
+      expect(steps.map((step) => step.step)).toEqual(["area", "download", "assemble", "write"])
       expect(steps.every((step) => typeof step.ended === "number")).toBe(true)
       expect(isJsonRecord(done.metadata)).toBe(true)
     }),

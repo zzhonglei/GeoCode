@@ -8,7 +8,9 @@ import { Environment } from "../../src/python/index.ts"
 import {
   answer,
   counts,
+  first,
   instanceOf,
+  isFirst,
   queriesOf,
   serve,
   start,
@@ -77,7 +79,11 @@ const building = (id: number, south: number, west: number, north: number, east: 
 const overpass =
   (total: number, elements: readonly unknown[]) =>
   (query: string): Reply =>
-    query.includes("out count") ? counts(total) : answer(elements)
+    isFirst(query) ? first(query, total, elements) : query.includes("out count") ? counts(total) : answer(elements)
+
+/** The queries that download a part of the area, not the first query, which counts it. */
+const parts = (asked: readonly Asked[]) =>
+  queriesOf(asked).filter((request) => request.query.includes("out geom") && !isFirst(request.query))
 
 test(
   "a download from a boundary with a hole keeps what lies inside it, whole, and nothing in the hole",
@@ -196,6 +202,8 @@ test(
         output,
       })
       assert.ok(done.ok, JSON.stringify(done))
+      // Guards against a download one request can bring asking Overpass twice, to count it first.
+      assert.equal(queriesOf(services.asked).length, 1)
       const written = (done.result as { path: string }).path
       assert.equal(path.basename(written), "poi_1.gpkg")
       assert.equal(await fs.readFile(output, "utf-8"), "not a GeoPackage")
@@ -220,12 +228,12 @@ test(
   "a download too large for one request is split into parts, downloaded on several instances at once, each kept once",
   { skip: missing },
   async () => {
-    // 120,000 features in all, 30,000 a quarter: each quarter is downloaded on its own.
+    // 480,000 features spread evenly over the area, 120,000 a quarter: each quarter is downloaded on its own.
     const quarter = /\)\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\);/
     const services = await serve({
       overpass: (query) => {
+        if (isFirst(query)) return first(query, 480000, [], () => 480000 / 64)
         const box = quarter.exec(query)
-        if (query.includes("out count")) return counts(box ? 30000 : 120000)
         const [south, west] = box!.slice(1).map(Number)
         // One building in the south-west quarter, and one across its edge with the south-east, which both answer.
         const elements =
@@ -248,8 +256,10 @@ test(
       const done = await engine.response(id)
       assert.ok(done.ok, JSON.stringify(done))
       assert.deepEqual((done.result as { layers: object }).layers, { polygons: 2 })
-      const downloads = services.asked.filter((request) => request.query.includes("out geom"))
+      const downloads = parts(services.asked)
       assert.equal(downloads.length, 4)
+      // Guards against counting the parts again, when the first query counted the cells they are made of.
+      assert.equal(queriesOf(services.asked).length, 5)
       // Guards against the parts going one at a time to one instance, or several at once to the same one.
       assert.ok(new Set(downloads.map(instanceOf)).size > 1, JSON.stringify(downloads.map(instanceOf)))
       assert.ok(downloads[1].at - downloads[0].at < 300, JSON.stringify(downloads.map((request) => request.at)))
@@ -264,13 +274,48 @@ test(
         message.type === "progress" && message.id === id ? [(message.data as { osm: object }).osm] : [],
       )
       assert.ok(
-        shown.some((event) => isDeepStrictEqual(event, { type: "counted", features: 120000, parts: 4 })),
+        shown.some((event) => isDeepStrictEqual(event, { type: "counted", features: 480000, parts: 4 })),
         JSON.stringify(shown),
       )
       assert.ok(
         shown.some((event) => isDeepStrictEqual(event, { type: "part", part: 4, parts: 4 })),
         JSON.stringify(shown),
       )
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
+test(
+  "a cell of the grid too dense for one request is counted in quarters, and no other is",
+  { skip: missing },
+  async () => {
+    // 300,000 features, all spread evenly over the grid's south-west cell, from 0 to 0.125 degrees.
+    const cell = /\)\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\);/
+    const services = await serve({
+      overpass: (query) => {
+        if (isFirst(query)) return first(query, 300000, [], ([south, west]) => (south === 0 && west === 0 ? 300000 : 0))
+        const [south, west, north, east] = cell.exec(query)!.slice(1).map(Number)
+        return query.includes("out count") ? counts(300000 * 64 * (north - south) * (east - west)) : answer([])
+      },
+    })
+    const engine = await start(base, services.services)
+    try {
+      const done = await engine.call("features", {
+        area: "bbox:0,0,1,1",
+        tags: ["building"],
+        output: path.join(engine.directory, "dense.gpkg"),
+      })
+      assert.ok(done.ok, JSON.stringify(done))
+      const counted = queriesOf(services.asked).filter(
+        (request) => !isFirst(request.query) && request.query.includes("out count"),
+      )
+      assert.equal(counted.length, 4)
+      // Guards against counting again the cells the first query counted, the dense cell downloaded whole, and the
+      // quarter holding the area's middle, which asks what holds it, left out.
+      assert.equal(parts(services.asked).length, 5)
     } finally {
       await engine.stop()
       await services.close()
@@ -290,7 +335,7 @@ test(
       const done = await engine.call("features", { area: "bbox:0,0,10,10", tags: ["building"], output })
       assert.ok(done.ok, JSON.stringify(done))
       assert.equal((done.result as { refused: number }).refused, 2_000_000)
-      assert.ok(!services.asked.some((request) => request.query.includes("out geom")))
+      assert.deepEqual(parts(services.asked), [])
       await assert.rejects(fs.access(output))
     } finally {
       await engine.stop()
@@ -323,7 +368,7 @@ test(
       })
       assert.ok(done.ok, JSON.stringify(done))
       assert.ok((done.result as { refused: number }).refused > 1_000_000, JSON.stringify(done.result))
-      assert.ok(!services.asked.some((request) => request.query.includes("out geom")))
+      assert.deepEqual(parts(services.asked), [])
     } finally {
       await engine.stop()
       await services.close()
@@ -357,7 +402,7 @@ test(
       assert.ok(done.ok, JSON.stringify(done))
       // Guards against a part that could not be counted ending the count of the rest.
       assert.ok((done.result as { refused: number }).refused > 1_000_000, JSON.stringify(done.result))
-      assert.ok(!services.asked.some((request) => request.query.includes("out geom")))
+      assert.deepEqual(parts(services.asked), [])
     } finally {
       await engine.stop()
       await services.close()
@@ -369,15 +414,13 @@ test(
   "a download whose whole area was counted is not refused because its parts count more",
   { skip: missing },
   async () => {
-    // 990,000 features in all, but each part counts what crosses its edges too: the parts add up to 1,040,000.
-    const cell = /\)\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\);/
+    // 990,000 features in all, in five cells too dense for one request; each part counts what crosses its edges too,
+    // so the parts those cells are counted in add up to 1,040,000.
     const services = await serve({
       overpass: (query) => {
-        if (!query.includes("out count")) return answer([])
-        const box = cell.exec(query)
-        if (!box) return counts(990_000)
-        const [south, west, north, east] = box.slice(1).map(Number)
-        return counts(Math.round(1_040_000 * (north - south) * (east - west)))
+        if (isFirst(query))
+          return first(query, 990_000, [], ([south, west]) => (south === 0 && west < 0.6 ? 208_000 : 0))
+        return query.includes("out count") ? counts(52_000) : answer([])
       },
     })
     const engine = await start(base, services.services)
@@ -388,9 +431,10 @@ test(
         output: path.join(engine.directory, "osm", "all.gpkg"),
       })
       assert.ok(done.ok, JSON.stringify(done))
-      // Guards against the parts' sum, which counts a feature once for each part it lies in, outweighing the whole's.
+      // Guards against the parts' sum, which counts a feature once for each part it lies in, outweighing the whole's:
+      // every part is downloaded, the dense cells' quarters and the quarter holding the area's middle.
       assert.ok(!("refused" in (done.result as object)), JSON.stringify(done.result))
-      assert.ok(services.asked.some((request) => request.query.includes("out geom")))
+      assert.equal(parts(services.asked).length, 21)
       // Guards against a download that wrote nothing leaving the folder it would have written in.
       await assert.rejects(fs.access(path.join(engine.directory, "osm")))
     } finally {
@@ -512,9 +556,11 @@ test(
     let total = 1
     const services = await serve({
       overpass: (query) => {
-        // The whole area counts `total`; each part of it, a box within the box, one.
-        if (query.includes("out count")) return counts(query.includes(")(") ? 1 : total)
-        return answer(query.includes("pivot.held0") ? [lake] : [])
+        // The whole area counts `total`, spread evenly over its cells but those of the north-east quarter, which holds
+        // the study area's middle: no cell counts the lake, which has no edge in any.
+        const elements = query.includes("pivot.held0") ? [lake] : []
+        const cell = ([south, west]: readonly number[]) => (south >= 0.5 && west >= 0.5 ? 0 : total / 48)
+        return isFirst(query) ? first(query, total, elements, cell) : answer(elements)
       },
     })
     const engine = await start(base, services.services)
@@ -531,7 +577,7 @@ test(
         ["W7"],
       )
       // Too many for one request: the study area is split into parts, each downloaded apart.
-      total = 60000
+      total = 600000
       services.asked.length = 0
       const split = await engine.call("features", {
         area: "bbox:0.4,0.4,0.6,0.6",
@@ -539,10 +585,15 @@ test(
         output: path.join(engine.directory, "split.gpkg"),
       })
       assert.ok(split.ok, JSON.stringify(split))
-      const downloads = queriesOf(services.asked).filter((request) => request.query.includes("out geom"))
+      const downloads = parts(services.asked)
       assert.ok(downloads.length > 1, String(downloads.length))
-      // Guards against every part downloading the lake again, all of it each time.
+      // Guards against every part downloading the lake again, all of it each time, and against the part holding the
+      // middle left out for counting nothing.
       assert.equal(downloads.filter((request) => request.query.includes("is_in(")).length, 1)
+      assert.deepEqual(
+        read((split.result as { path: string }).path).polygons.rows.map((row) => row.osm_id),
+        ["W7"],
+      )
     } finally {
       await engine.stop()
       await services.close()
@@ -644,9 +695,7 @@ test("around an object is the object itself and all within that distance of it",
   const services = await serve({
     overpass: (query) => {
       if (!query.includes("nwr")) return answer([square])
-      return query.includes("out count")
-        ? counts(3)
-        : answer([cafe(1, 0.05, 0.05), cafe(2, 0.105, 0.05), cafe(3, 0.2, 0.2)])
+      return first(query, 3, [cafe(1, 0.05, 0.05), cafe(2, 0.105, 0.05), cafe(3, 0.2, 0.2)])
     },
   })
   const engine = await start(base, services.services)
@@ -666,13 +715,13 @@ test("around an object is the object itself and all within that distance of it",
   }
 })
 
-test("a part Overpass stops early on is downloaded again in quarters", { skip: missing }, async () => {
+test("a download Overpass stops early on is downloaded again in quarters", { skip: missing }, async () => {
   const services = await serve({
     overpass: (query) => {
-      if (query.includes("out count")) return counts(10)
-      // The whole area times out on the server; each quarter answers.
-      if (!/\)\([-\d.]+,[-\d.]+,[-\d.]+,[-\d.]+\);/.test(query)) {
-        return answer([], { remark: 'runtime error: Query timed out in "query" at line 1 after 181 seconds.' })
+      // The whole area times out on the server as it gives the features it counted; each quarter answers.
+      if (isFirst(query)) {
+        const remark = 'runtime error: Query timed out in "query" at line 1 after 181 seconds.'
+        return first(query, 10, [building(1, 0.1, 0.1, 0.2, 0.2)], undefined, { remark })
       }
       return answer([building(1, 0.1, 0.1, 0.2, 0.2)])
     },
@@ -688,7 +737,7 @@ test("a part Overpass stops early on is downloaded again in quarters", { skip: m
     // Guards against a part the server gave up on passing as complete, or being dropped.
     assert.deepEqual((done.result as { missing: string[] }).missing, [])
     assert.deepEqual((done.result as { layers: object }).layers, { polygons: 1 })
-    assert.equal(services.asked.filter((request) => request.query.includes("out geom")).length, 5)
+    assert.equal(parts(services.asked).length, 4)
   } finally {
     await engine.stop()
     await services.close()
@@ -735,8 +784,7 @@ test(
           : { json: {} },
       overpass: (query) => {
         if (!query.includes("nwr")) return answer([building(20, 0.1, 0, 0.2, 0.1)])
-        if (query.includes("out count")) return counts(2)
-        return answer([building(1, 0.12, 0.01, 0.13, 0.02), building(2, 0.01, 0.01, 0.02, 0.02)])
+        return first(query, 2, [building(1, 0.12, 0.01, 0.13, 0.02), building(2, 0.01, 0.01, 0.02, 0.02)])
       },
     })
     const engine = await start(base, services.services)

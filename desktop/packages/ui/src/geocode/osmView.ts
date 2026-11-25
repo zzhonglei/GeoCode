@@ -18,7 +18,7 @@ export const isOsmTool = (name: string): name is OsmTool => OSM_TOOLS.some((tool
 const WAITING_AFTER_S = 30;
 
 /** The steps a request waits on a server in. */
-const NETWORK: readonly OsmStep[] = ['area', 'count', 'download'];
+const NETWORK: readonly OsmStep[] = ['area', 'download'];
 
 const filled = z.string().trim().min(1).optional().catch(undefined);
 const list = z.array(z.string()).optional().catch(undefined);
@@ -397,7 +397,7 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
   const { running, error, metadata, end } = stateOf(part);
   const input = callInput.parse(part.state.input);
   const state = downloadMetadata.safeParse(metadata).data;
-  const order = part.tool === 'osmgetfeatures' ? OSM_STEPS : OSM_STEPS.slice(2);
+  const order = part.tool === 'osmgetfeatures' ? OSM_STEPS : OSM_STEPS.slice(1);
   const current = state?.steps.at(-1);
   const quiet = state?.progressed === undefined ? 0 : Math.max(0, Math.floor((now - state.progressed) / 1000));
   const network = current !== undefined && current.ended === undefined && NETWORK.includes(current.step);
@@ -419,20 +419,20 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
   const share = downloading ? Math.round(((downloading.part - 1) / downloading.parts) * 100) : undefined;
   const received = state?.received === undefined ? undefined : words.received(size(state.received));
   const onPart = downloading ? words.part(downloading.part, downloading.parts) : undefined;
+  const counted = state?.counted?.features;
+  const features = counted === undefined || counted === null ? undefined : words.features(count(counted));
 
   const steps = running
     ? order.map((name): StepRow => {
         const entry = state?.steps.find((step) => step.step === name);
         const status = entry === undefined ? 'later' : entry.ended === undefined ? 'now' : 'done';
-        const counted = state?.counted;
         const info =
-          name === 'count' && status === 'done' && counted
-            ? words.counted(counted.features === null ? undefined : count(counted.features), counted.parts)
+          name === 'download' && status !== 'later'
+            ? [features, onPart, status === 'now' && querying ? querying : received].filter(Boolean).join(' · ') ||
+              undefined
             : status === 'now' && querying
-              ? [onPart, querying].filter(Boolean).join(' · ')
-              : name === 'download' && status !== 'later'
-                ? [onPart, received].filter(Boolean).join(' · ') || undefined
-                : undefined;
+              ? querying
+              : undefined;
         return {
           step: name,
           label: words.steps[name],

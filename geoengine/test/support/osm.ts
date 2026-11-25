@@ -68,15 +68,38 @@ export const answer = (elements: readonly unknown[], extra: object = {}): Reply 
   json: { osm3s: { timestamp_osm_base: fresh() }, elements, ...extra },
 })
 
+/** One statement's element in Overpass's answer to `out count`. */
+const counted = (total: number) => ({
+  type: "count",
+  id: 0,
+  tags: { nodes: String(total), ways: "0", relations: "0", total: String(total) },
+})
+
 /** Overpass's answer to `out count`, one per statement counted. */
-export const counts = (...totals: readonly number[]): Reply =>
-  answer(
-    totals.map((total) => ({
-      type: "count",
-      id: 0,
-      tags: { nodes: String(total), ways: "0", relations: "0", total: String(total) },
-    })),
-  )
+export const counts = (...totals: readonly number[]): Reply => answer(totals.map(counted))
+
+/** What a download's first query does once it has counted: give the features up to one number, else count cells. */
+const FIRST =
+  /if \(all\.count\(nwr\) <= (\d+)\) \{\.all out geom;\} else \{if \(all\.count\(nwr\) <= (\d+)\) \{(.*)\}\}$/
+
+export const isFirst = (query: string) => FIRST.test(query)
+
+/**
+ * Overpass's answer to a download's first query, as the server runs it: `total` counted, then `elements` when one
+ * request may download them, or each cell's count by `cell`, given the cell as south, west, north and east.
+ */
+export const first = (
+  query: string,
+  total: number,
+  elements: readonly unknown[],
+  cell: (box: readonly number[]) => number = () => 0,
+  extra: object = {},
+): Reply => {
+  const [, part, limit, grid] = FIRST.exec(query)!
+  const cells = [...grid.matchAll(/nwr\.all\(([^)]*)\)/g)].map((match) => match[1].split(",").map(Number))
+  const rest = total <= Number(part) ? elements : total <= Number(limit) ? cells.map((box) => counted(cell(box))) : []
+  return answer([counted(total), ...rest], extra)
+}
 
 const empty: Reply = { json: [] }
 

@@ -48,9 +48,7 @@ class Area:
         ]
         holding = []
         for index, (latitude, longitude) in enumerate(self.points):
-            # Its south and west edges a cell's own, its north and east the next one's: a point on an edge between
-            # cells, as a box's middle is on all four of its quarters', is in one of them.
-            if cell is not None and not (cell[0] <= latitude < cell[2] and cell[1] <= longitude < cell[3]):
+            if cell is not None and not _in(cell, latitude, longitude):
                 continue
             holding.append("is_in(%.7f,%.7f)->.held%d;" % (latitude, longitude, index))
             statements += [
@@ -59,6 +57,16 @@ class Area:
                 for kind in ("way", "rel")
             ]
         return "%s(%s)" % ("".join(holding), "".join(statements))
+
+    def holds(self, cell):
+        """Whether a point inside a part is in the cell: a query in it asks what holds that part."""
+        return any(_in(cell, latitude, longitude) for latitude, longitude in self.points)
+
+
+def _in(cell, latitude, longitude):
+    # Its south and west edges a cell's own, its north and east the next one's: a point on an edge between cells, as a
+    # box's middle is on all four of its quarters', is in one of them.
+    return cell[0] <= latitude < cell[2] and cell[1] <= longitude < cell[3]
 
 
 def shown(text):

@@ -48,8 +48,7 @@ const downloading = (quiet: number, waits: Waits = { asking: true, arriving: tru
     started: NOW - 90_000,
     steps: [
       { step: 'area', started: NOW - 90_000, ended: NOW - 89_600 },
-      { step: 'count', started: NOW - 89_600, ended: NOW - 85_200 },
-      { step: 'download', started: NOW - 85_200 },
+      { step: 'download', started: NOW - 89_600 },
     ],
     counted: { features: 1290, parts: 4 },
     part: { part: 3, parts: 4 },
@@ -67,38 +66,40 @@ describe("GeoCode: the OSM tools' rows", () => {
     const moving = osmDownloadView(downloading(5), 'en', NOW);
     expect(moving.doing).toBe(en.downloadingPart(3, 4));
     expect(moving.percent).toBe(50);
-    expect(moving.steps?.map((step) => step.state)).toEqual(['done', 'done', 'now', 'later', 'later']);
-    expect(moving.steps?.[1]).toMatchObject({ info: en.counted('1,290', 4) });
-    expect(moving.steps?.[2]).toMatchObject({
-      info: `${en.part(3, 4)} · ${en.received('6.4 MB')}`,
+    expect(moving.steps?.map((step) => step.state)).toEqual(['done', 'now', 'later', 'later']);
+    expect(moving.steps?.[1]).toMatchObject({
+      info: `${en.features('1,290')} · ${en.part(3, 4)} · ${en.received('6.4 MB')}`,
       share: 50,
       warn: undefined,
     });
     const busy = osmDownloadView(downloading(80, { busy: true }), 'en', NOW);
     expect(busy.doing).toBe(en.busy);
-    expect(busy.steps?.[2]).toMatchObject({ info: `${en.part(3, 4)} · ${en.received('6.4 MB')}`, warn: en.busy });
+    expect(busy.steps?.[1]).toMatchObject({
+      info: `${en.features('1,290')} · ${en.part(3, 4)} · ${en.received('6.4 MB')}`,
+      warn: en.busy,
+    });
     const stopped = osmDownloadView(downloading(80), 'en', NOW);
     expect(stopped.doing).toBe(en.waiting(en.duration(80)));
-    expect(stopped.steps?.[2].warn).toBe(en.waiting(en.duration(80)));
+    expect(stopped.steps?.[1].warn).toBe(en.waiting(en.duration(80)));
   });
 
   // Guards against what earlier parts brought reading as this part's answer arriving: the server sends it at once.
   test('a step whose answer has not begun to arrive says the server is working on it, and for how long', () => {
     const working = osmDownloadView(downloading(12, { asking: true }), 'en', NOW);
     expect(working.doing).toBe(en.downloadingPart(3, 4));
-    expect(working.steps?.[2]).toMatchObject({
-      info: `${en.part(3, 4)} · ${en.querying(en.duration(12))}`,
+    expect(working.steps?.[1]).toMatchObject({
+      info: `${en.features('1,290')} · ${en.part(3, 4)} · ${en.querying(en.duration(12))}`,
       warn: undefined,
     });
     const long = osmDownloadView(downloading(80, { asking: true }), 'en', NOW);
     expect(long.doing).toBe(en.querying(en.duration(80)));
-    const counting = osmDownloadView(
+    const first = osmDownloadView(
       running({
         description: FEATURES.description,
         started: NOW - 10_000,
         steps: [
           { step: 'area', started: NOW - 10_000, ended: NOW - 9_000 },
-          { step: 'count', started: NOW - 9_000 },
+          { step: 'download', started: NOW - 9_000 },
         ],
         progressed: NOW - 9_000,
         asking: true,
@@ -106,10 +107,10 @@ describe("GeoCode: the OSM tools' rows", () => {
       'en',
       NOW,
     );
-    expect(counting.steps?.[1]).toMatchObject({ state: 'now', info: en.querying(en.duration(9)) });
+    expect(first.steps?.[1]).toMatchObject({ state: 'now', info: en.querying(en.duration(9)) });
     // Guards against a step with no query out, as one reading its boundary file, saying a server works on it.
     const reading = osmDownloadView(downloading(12, {}), 'en', NOW);
-    expect(reading.steps?.[2].info).toBe(`${en.part(3, 4)} · ${en.received('6.4 MB')}`);
+    expect(reading.steps?.[1].info).toBe(`${en.features('1,290')} · ${en.part(3, 4)} · ${en.received('6.4 MB')}`);
   });
 
   // Guards against a queued call reading as one a server keeps waiting, as it has asked none yet, and one that began
@@ -129,7 +130,7 @@ describe("GeoCode: the OSM tools' rows", () => {
       NOW,
     );
     expect(queued.doing).toBe(zh.queued);
-    expect(queued.steps?.map((step) => step.state)).toEqual(['later', 'later', 'later', 'later', 'later']);
+    expect(queued.steps?.map((step) => step.state)).toEqual(['later', 'later', 'later', 'later']);
     expect(osmDownloadView(downloading(5), 'zh-CN', NOW).doing).toBe(zh.downloadingPart(3, 4));
     const input = { area: 'R1', tags: ['building'] };
     const looking = (metadata: Metadata) =>

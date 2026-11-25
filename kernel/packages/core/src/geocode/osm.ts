@@ -175,7 +175,7 @@ const Progress = Schema.Struct({
   osm: Schema.Union([
     Schema.Struct({
       type: Schema.Literal("step"),
-      step: Schema.Literals(["area", "count", "download", "assemble", "write"]),
+      step: Schema.Literals(["area", "download", "assemble", "write"]),
     }),
     Schema.Struct({ type: Schema.Literal("counted"), features: Schema.NullOr(Schema.Number), parts: Schema.Number }),
     Schema.Struct({ type: Schema.Literal("part"), part: Schema.Number, parts: Schema.Number }),

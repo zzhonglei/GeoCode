@@ -4,7 +4,7 @@ export type Kind = 'point' | 'line' | 'area';
 type Layer = 'points' | 'lines' | 'polygons';
 
 /** A download's steps, in the order it takes them. */
-export const OSM_STEPS = ['area', 'count', 'download', 'assemble', 'write'] as const;
+export const OSM_STEPS = ['area', 'download', 'assemble', 'write'] as const;
 
 export type OsmStep = (typeof OSM_STEPS)[number];
 
@@ -75,7 +75,6 @@ export type OsmText = {
   querying: (since: string) => string;
   /** What a download says once it has gone a while without progress, no server working on a query. */
   waiting: (since: string) => string;
-  counted: (features: string | undefined, parts: number) => string;
   part: (part: number, parts: number) => string;
   received: (size: string) => string;
   /** Whole seconds, as a wait is said. */
@@ -161,14 +160,12 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     stoppedEarly: 'The server stopped early, so the counts may be low.',
     steps: {
       area: 'Read the area',
-      count: 'Count',
       download: 'Download',
       assemble: 'Assemble geometries',
       write: 'Write the file',
     },
     doing: {
       area: 'Reading the area',
-      count: 'Counting features',
       download: 'Downloading',
       assemble: 'Assembling geometries',
       write: 'Writing the file',
@@ -178,12 +175,6 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     queued: 'Queued until the check or download before it finishes',
     querying: (since) => `Server working on the query, ${since} so far`,
     waiting: (since) => `Waiting for the server, ${since} so far`,
-    counted: (features, parts) =>
-      features === undefined
-        ? `in ${parts} parts`
-        : parts > 1
-          ? `${features} features, in ${parts} parts`
-          : `${features} features`,
     part: (part, parts) => `part ${part} of ${parts}`,
     received: (size) => `${size} received`,
     duration: (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`),
@@ -267,10 +258,9 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     keyFeatures: (count) => `${count} 个要素`,
     sampled: '要素太多，这些取值只统计了其中一部分。',
     stoppedEarly: '服务器中途停下了，数量可能偏少。',
-    steps: { area: '读取范围', count: '计数', download: '下载', assemble: '组装几何', write: '写入文件' },
+    steps: { area: '读取范围', download: '下载', assemble: '组装几何', write: '写入文件' },
     doing: {
       area: '正在读取范围',
-      count: '正在计数',
       download: '正在下载',
       assemble: '正在组装几何',
       write: '正在写入文件',
@@ -280,12 +270,6 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     queued: '排队中，等上一个查看或下载完成',
     querying: (since) => `服务器正在查询，已等 ${since}`,
     waiting: (since) => `等服务器回应，已等 ${since}`,
-    counted: (features, parts) =>
-      features === undefined
-        ? `分 ${parts} 块下载`
-        : parts > 1
-          ? `${features} 个要素，分 ${parts} 块下载`
-          : `${features} 个要素`,
     part: (part, parts) => `第 ${part} 块，共 ${parts} 块`,
     received: (size) => `已收到 ${size}`,
     duration: (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : `${seconds} 秒`),
@@ -368,10 +352,9 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     keyFeatures: (count) => `${count} 個圖徵`,
     sampled: '圖徵太多，這些取值只統計了其中一部分。',
     stoppedEarly: '伺服器中途停下了，數量可能偏少。',
-    steps: { area: '讀取範圍', count: '計數', download: '下載', assemble: '組裝幾何', write: '寫入檔案' },
+    steps: { area: '讀取範圍', download: '下載', assemble: '組裝幾何', write: '寫入檔案' },
     doing: {
       area: '正在讀取範圍',
-      count: '正在計數',
       download: '正在下載',
       assemble: '正在組裝幾何',
       write: '正在寫入檔案',
@@ -381,12 +364,6 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     queued: '排隊中，等上一個查看或下載完成',
     querying: (since) => `伺服器正在查詢，已等 ${since}`,
     waiting: (since) => `等待伺服器回應，已等 ${since}`,
-    counted: (features, parts) =>
-      features === undefined
-        ? `分 ${parts} 塊下載`
-        : parts > 1
-          ? `${features} 個圖徵，分 ${parts} 塊下載`
-          : `${features} 個圖徵`,
     part: (part, parts) => `第 ${part} 塊，共 ${parts} 塊`,
     received: (size) => `已收到 ${size}`,
     duration: (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : `${seconds} 秒`),

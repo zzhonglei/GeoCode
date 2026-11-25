@@ -12,12 +12,13 @@ def _tell(event):
 
 
 def step(name):
-    """One of "area", "count", "download", "assemble" and "write", in that order; a download by id has no first two."""
+    """One of "area", "download", "assemble" and "write", in that order; a download by id has no first one."""
     _tell({"type": "step", "step": name})
 
 
 def counted(features, parts):
-    """How many features there are, None when a count did not answer, and in how many parts they are downloaded."""
+    """How many features there are, None when the server could not count them, and in how many parts they are
+    downloaded."""
     _tell({"type": "counted", "features": features, "parts": parts})
 
 
