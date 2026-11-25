@@ -1,6 +1,8 @@
-"""Finding OSM objects by name. Several services are asked at once, each only for the OSM
-objects it finds; then every candidate is described alike, ranked, and the best few kept. A service that does not
-answer leaves the others' candidates, and the answer says it may be incomplete."""
+"""Finding OSM objects by name, however the user says it: a short name, a nickname, another script or language. Several
+services are asked at once, each only for the OSM objects it finds; Wikidata's places, which know such names, are then
+found in OSM by their full names; every candidate is described alike, ranked, and the best few kept. Overpass is asked
+only when nothing yet matches well: it is often busy. A service that does not answer leaves the others' candidates,
+and the answer says it may be incomplete."""
 
 import difflib
 import math
@@ -19,6 +21,18 @@ SECONDS = 25
 # How long an instance has to answer a search's small queries, and how many are asked.
 PATIENCE = 15
 TRIES = 2
+# Wikidata's places, in its order, found in OSM by their full names at most; what Nominatim is asked for each; and how
+# far from the place's coordinates, in degrees, it is first looked for: a few kilometres, so that a place of a like name
+# elsewhere is not taken for it.
+LANDED = 3
+LANDING = 5
+NEARBY = 0.05
+# What a candidate gains in the ranking for being in the context's place, and for meeting the category: as much as
+# being found by two more services, so that of places of one name those there come first, without hiding the others.
+NEAR = 3
+MEETS = 3
+# What Nominatim gives with each object, in a search or a lookup alike.
+DETAILS = {"format": "jsonv2", "addressdetails": 1, "namedetails": 1, "extratags": 1, "accept-language": "en"}
 TRANSIT_RAILWAY = ("station", "halt", "tram_stop", "subway_entrance", "platform")
 TRANSIT_RELATIONS = ("route", "route_master", "public_transport")
 # The parts of an address, most local first, that say which city a place is in.
@@ -76,13 +90,16 @@ def _transit(tags):
 
 def _bounds(context):
     """The box of the place the context names, as south, west, north and east, or None when nothing is found; and
-    whether Nominatim answered at all."""
+    whether Nominatim answered at all. A settlement first: a city's name is also its main station's."""
     parts = [part.strip() for part in context.split(",")]
     if all(_elements.REF.match(part) for part in parts):
         refs = ",".join(_elements.name(_elements.parse(part)) for part in parts)
         hits = _http.get("nominatim", "lookup", {"osm_ids": refs, "format": "jsonv2"})
     else:
-        hits = _http.get("nominatim", "search", {"q": context, "format": "jsonv2", "limit": 1})
+        hits = _http.get("nominatim", "search", {"q": context, "format": "jsonv2", "limit": 1, "featureType": "settlement"})
+        # A context that is no settlement, as a park or a region, is the place of that name whatever it is.
+        if hits == []:
+            hits = _http.get("nominatim", "search", {"q": context, "format": "jsonv2", "limit": 1})
     if not hits:
         return None, hits is not None
     # Nominatim's box is south, north, west and east.
@@ -96,15 +113,27 @@ def _bounds(context):
     return bounds, True
 
 
+def _ref(hit):
+    """A Nominatim object's OSM ref, or None for one that is no OSM object."""
+    kind = OSM_TYPES.get(hit.get("osm_type"))
+    return "%s%d" % (kind, hit["osm_id"]) if kind else None
+
+
 class Candidates:
-    """What the services found, by OSM ref, and whether one of them gave no answer."""
+    """What the services found, by OSM ref; how Nominatim described each it did; and whether one of them gave no
+    answer."""
 
     def __init__(self):
         self.found = {}
         self.tags = {}
+        self.described = {}
         # Wikidata's items for the name, with the names it matched each by: a candidate tagged with one of them, by
-        # whichever service found it, was found by Wikidata too.
+        # whichever service found it, was found by Wikidata too. Those that are places, in Wikidata's order, with
+        # their labels.
         self.items = {}
+        self.places = []
+        self.labels = {}
+        self.coordinates = {}
         self.incomplete = False
         self.lock = threading.Lock()
 
@@ -117,13 +146,28 @@ class Candidates:
             if tags is not None:
                 self.tags[ref] = {"tags": tags, "center": center, "box": box}
 
+    def describe(self, ref, hit):
+        """Keeps what Nominatim said of an object, when it said all a candidate is described by."""
+        if hit.get("boundingbox") and "lat" in hit and "namedetails" in hit:
+            with self.lock:
+                self.described[ref] = hit
+
     def failed(self):
         with self.lock:
             self.incomplete = True
 
+    def linked(self):
+        """The Wikidata items the candidates carry."""
+        with self.lock:
+            hits = [(hit.get("extratags") or {}).get("wikidata") for hit in self.described.values()]
+            hits += [entry["tags"].get("wikidata") for entry in self.tags.values()]
+        return {item for item in hits if item}
+
 
 def _nominatim(name, bounds, found):
-    params = {"q": name, "format": "jsonv2", "limit": ASKED}
+    """Nominatim's objects of the name, within the context's box when there is one: the other services search
+    everywhere, so a context that is wrong hides nothing."""
+    params = dict(DETAILS, q=name, limit=ASKED)
     if bounds:
         south, west, north, east = bounds
         params.update({"viewbox": "%f,%f,%f,%f" % (west, north, east, south), "bounded": 1})
@@ -131,15 +175,18 @@ def _nominatim(name, bounds, found):
     if hits is None:
         return found.failed()
     for hit in hits:
-        if hit.get("osm_type") in OSM_TYPES:
-            found.add("%s%d" % (OSM_TYPES[hit["osm_type"]], hit["osm_id"]), "nominatim", hit.get("importance"))
+        ref = _ref(hit)
+        if ref:
+            found.add(ref, "nominatim", hit.get("importance"))
+            found.describe(ref, hit)
 
 
 def _photon(name, bounds, found):
+    """Photon's objects of the name, everywhere, those near the context's place first."""
     params = {"q": name, "limit": ASKED}
     if bounds:
         south, west, north, east = bounds
-        params["bbox"] = "%f,%f,%f,%f" % (west, south, east, north)
+        params.update({"lat": "%f" % ((south + north) / 2), "lon": "%f" % ((west + east) / 2)})
     answer = _http.get("photon", "api/", params)
     if answer is None:
         return found.failed()
@@ -176,15 +223,17 @@ def _overpass(query, found):
 
 
 def _wikidata(name, found):
-    """Wikidata's items for the name, by their labels and aliases, as the OSM objects tagged with them."""
+    """Wikidata's items for the name, by their labels and aliases, which hold the short names and nicknames people say;
+    and which of them are places, with their labels in the name's language, to be found in OSM by."""
+    language = _language(name)
     answer = _http.get(
         "wikidata",
         "w/api.php",
         {
             "action": "wbsearchentities",
             "search": name,
-            "language": _language(name),
-            "uselang": "en",
+            "language": language,
+            "uselang": language,
             "type": "item",
             "limit": ASKED,
             "format": "json",
@@ -192,18 +241,101 @@ def _wikidata(name, found):
     )
     if answer is None:
         return found.failed()
+    hits = [hit for hit in answer.get("search", []) if re.match(r"^Q\d+$", hit.get("id", ""))]
     # The name each item was matched by: a label or alias in another script than OSM's, as simplified Chinese for a
     # place OSM names in traditional, which the comparison of names could not see is the same.
-    matched = {
-        hit["id"]: [(hit.get("match") or {}).get("text")]
-        for hit in answer.get("search", [])
-        if re.match(r"^Q\d+$", hit.get("id", ""))
-    }
+    matched = {hit["id"]: [(hit.get("match") or {}).get("text")] for hit in hits}
     if not matched:
         return
     with found.lock:
         found.items.update(matched)
-    union = "".join('nwr["wikidata"="%s"];' % item for item in matched)
+    # A place has coordinates; a licence, a journal or a person named alike has none.
+    places = _http.get(
+        "wikidata",
+        "w/api.php",
+        {"action": "query", "prop": "coordinates", "titles": "|".join(matched), "format": "json", "formatversion": 2},
+    )
+    if places is None:
+        return found.failed()
+    located = {
+        page.get("title"): page["coordinates"][0]
+        for page in (places.get("query") or {}).get("pages", [])
+        if page.get("coordinates")
+    }
+    with found.lock:
+        found.places = [hit["id"] for hit in hits if hit["id"] in located]
+        found.labels = {hit["id"]: hit.get("label") for hit in hits}
+        found.coordinates = located
+
+
+def _land(item, label, found):
+    """The OSM object of a Wikidata place, found by its full name: one tagged with the item, or one named so exactly
+    that is no stop. Nominatim and Photon are asked at once, near the place's coordinates, where a place of a like name
+    elsewhere does not outrank it: each misses some that the other finds. Then Nominatim anywhere, as a river or a
+    province lies far from the point that stands for it."""
+    wanted = _plain(label)
+    landed = []
+
+    def kept(ref, tags, names, hit=None, named=True):
+        """Keeps an object tagged with the item, or, where a name is enough, one named as the place that is no stop."""
+        exact = named and not _transit(tags) and any(_plain(n) == wanted for n in names if n)
+        if ref and (tags.get("wikidata") == item or exact):
+            found.add(ref, "wikidata")
+            if hit:
+                found.describe(ref, hit)
+            landed.append(ref)
+
+    def nominatim(near):
+        params = dict(DETAILS, q=label, limit=LANDING)
+        if near:
+            latitude, longitude = near["lat"], near["lon"]
+            box = (longitude - NEARBY, latitude + NEARBY, longitude + NEARBY, latitude - NEARBY)
+            params.update({"viewbox": "%f,%f,%f,%f" % box, "bounded": 1})
+        # Anywhere, a name is no evidence: places of a common name, as a park's, are many.
+        for hit in _http.get("nominatim", "search", params) or []:
+            tags = dict(hit.get("extratags") or {}, **{hit.get("category") or "": hit.get("type")})
+            kept(_ref(hit), tags, (hit.get("namedetails") or {}).values(), hit, named=bool(near))
+
+    def photon(near):
+        # Photon only leans towards the coordinates: what it finds by name counts within NEARBY of them alone.
+        params = {"q": label, "limit": LANDING, "lat": "%f" % near["lat"], "lon": "%f" % near["lon"]}
+        for feature in (_http.get("photon", "api/", params) or {}).get("features", []):
+            properties = feature.get("properties", {})
+            kind = OSM_TYPES.get(properties.get("osm_type"))
+            ref = "%s%d" % (kind, properties["osm_id"]) if kind else None
+            point = (feature.get("geometry") or {}).get("coordinates") or [None, None]
+            close = None not in point and abs(point[1] - near["lat"]) <= NEARBY and abs(point[0] - near["lon"]) <= NEARBY
+            tags = {properties.get("osm_key") or "": properties.get("osm_value")}
+            kept(ref, tags, [properties.get("name")], named=close)
+
+    where = found.coordinates.get(item)
+    if where:
+        asking = [threading.Thread(target=ask, args=(where,)) for ask in (nominatim, photon)]
+        for thread in asking:
+            thread.start()
+        for thread in asking:
+            thread.join()
+    if not landed:
+        nominatim(None)
+
+
+def _landed(found):
+    """Finds in OSM, at once, Wikidata's first places that no candidate carries."""
+    places = found.places[:LANDED]
+    linked = found.linked()
+    landing = [threading.Thread(target=_land, args=(item, found.labels[item], found)) for item in places
+               if item not in linked and found.labels.get(item)]
+    for thread in landing:
+        thread.start()
+    for thread in landing:
+        thread.join()
+    # What Photon found has its item once Nominatim describes it.
+    _complete(found)
+
+
+def _by_items(items, found):
+    """The OSM objects tagged with Wikidata's items."""
+    union = "".join('nwr["wikidata"="%s"];' % item for item in items)
     for element in _overpass("[out:json][timeout:%d];(%s);out tags bb;" % (SECONDS, union), found):
         _element_found(found, element, "wikidata")
 
@@ -226,31 +358,18 @@ def _named(name, bounds, found):
         _element_found(found, element, "overpass")
 
 
-def _described(refs):
-    """What Nominatim says of each object: its names, main tag, box, centre and address; and whether it answered for
-    them all, as an object no other service described is left out."""
-    described = {}
-    complete = True
+def _complete(found):
+    """Has Nominatim describe the candidates it has not yet, its names, main tag, box, centre and address, noting when
+    it did not answer for them all: an object no service described is left out."""
+    refs = [ref for ref in found.found if ref not in found.described]
     for start in range(0, len(refs), DESCRIBED):
-        chunk = refs[start : start + DESCRIBED]
-        answer = _http.get(
-            "nominatim",
-            "lookup",
-            {
-                "osm_ids": ",".join(chunk),
-                "format": "jsonv2",
-                "addressdetails": 1,
-                "namedetails": 1,
-                "extratags": 1,
-                "accept-language": "en",
-            },
-        )
+        answer = _http.get("nominatim", "lookup", dict(DETAILS, osm_ids=",".join(refs[start : start + DESCRIBED])))
         if answer is None:
-            complete = False
+            found.failed()
         for hit in answer or []:
-            if hit.get("osm_type") in OSM_TYPES:
-                described["%s%d" % (OSM_TYPES[hit["osm_type"]], hit["osm_id"])] = hit
-    return described, complete
+            ref = _ref(hit)
+            if ref:
+                found.describe(ref, hit)
 
 
 def _descriptions(items):
@@ -349,8 +468,39 @@ def _describe(ref, entry, overpass, nominatim, items):
         "names": [value for key, value in names.items() if NAME_KEYS.match(key)] + matched,
         "tags": tags,
         "sources": len(sources),
-        "importance": entry["importance"],
+        # As Nominatim rates it, however the candidate was found: one Photon or Wikidata found is no less notable.
+        "importance": max(entry["importance"], float(hit.get("importance") or 0)),
     }
+
+
+def _described(found):
+    """Every candidate described, None for one no service described."""
+    return [
+        _describe(ref, found.found[ref], found.tags.get(ref), found.described, found.items) for ref in list(found.found)
+    ]
+
+
+def _noise(candidate):
+    """A stop, or a point standing for a locality: named after the place far more often than it is the place."""
+    return _transit(candidate["tags"]) or (
+        candidate["kind"] == "point" and candidate["tags"].get("place") in ("locality", "neighbourhood")
+    )
+
+
+def _strong(name, found, bounds):
+    """Whether a candidate matches the name well: one of its names is the name, or it is the first of Wikidata's places
+    for it, as Wikidata ranks them; a stop or a locality's point does not count, nor, given a context, one elsewhere: a
+    place of the same name in another city does not answer for the one asked. Wikidata matches names by their start,
+    so its later places are often only named alike, as Mittweida for MIT."""
+    wanted = _plain(name)
+    first = found.places[0] if found.places else None
+    return any(
+        candidate is not None
+        and not _noise(candidate)
+        and (bounds is None or _inside(candidate, bounds))
+        and (_similarity(wanted, candidate["names"]) == 1.0 or first is not None and candidate["wikidata"] == first)
+        for candidate in _described(found)
+    )
 
 
 def _score(candidate, wanted):
@@ -369,8 +519,8 @@ def _score(candidate, wanted):
 
 
 def _inside(candidate, bounds):
-    if bounds is None or candidate["center"] is None:
-        return True
+    if candidate["center"] is None:
+        return False
     south, west, north, east = bounds
     margin_lat, margin_lon = (north - south) * 0.1, (east - west) * 0.1
     latitude, longitude = candidate["center"]
@@ -401,19 +551,35 @@ def search(request):
         threading.Thread(target=_photon, args=(name, bounds, found)),
         threading.Thread(target=_wikidata, args=(name, found)),
     ]
-    if bounds:
-        lookups.append(threading.Thread(target=_named, args=(name, bounds, found)))
     for lookup in lookups:
         lookup.start()
     for lookup in lookups:
         lookup.join()
-    candidates = _ranked(name, found, alternative, bounds)
+    _complete(found)
+    _landed(found)
+    # Overpass only when nothing yet matches well: it is often busy, and a search should not wait on it for nothing.
+    # Then it looks for every item no candidate carries, places or not: an institution may lack coordinates.
+    if not _strong(name, found, bounds):
+        later = []
+        unfound = [item for item in found.items if item not in found.linked()]
+        if unfound:
+            later.append(threading.Thread(target=_by_items, args=(unfound, found)))
+        if bounds:
+            later.append(threading.Thread(target=_named, args=(name, bounds, found)))
+        for lookup in later:
+            lookup.start()
+        for lookup in later:
+            lookup.join()
+        _complete(found)
+    candidates, meeting = _ranked(name, found, alternative, bounds)
     incomplete = found.incomplete
     fallback = False
-    if not candidates and alternative is not None and bounds is not None:
+    # Nothing of the category, and nothing matching the name well: what of the category is there, not what is named so.
+    if alternative is not None and not meeting and bounds is not None and not _strong(name, found, bounds):
         listed = Candidates()
         _by_category(alternative, bounds, listed)
-        candidates = _ranked(name, listed, None, bounds)
+        _complete(listed)
+        candidates, _meeting = _ranked(name, listed, None, bounds)
         incomplete = incomplete or listed.incomplete
         fallback = True
     return {
@@ -429,21 +595,28 @@ def search(request):
 
 
 def _ranked(name, found, alternative, bounds):
-    refs = list(found.found)
-    nominatim, complete = _described(refs)
-    described = [_describe(ref, found.found[ref], found.tags.get(ref), nominatim, found.items) for ref in refs]
+    """The candidates, best first: those in the context's place and those meeting the category rank higher, and none
+    is left out for being elsewhere or of another kind. And whether any meets the category."""
+    described = _described(found)
     # A candidate no service described, as one Photon found and Nominatim's lookup lacks, is left out of the answer.
-    if not complete or None in described:
+    if None in described:
         found.failed()
-    candidates = [candidate for candidate in described if candidate is not None and _inside(candidate, bounds)]
-    if alternative is not None:
-        candidates = [candidate for candidate in candidates if _filters.meets(alternative, candidate["tags"])]
+    candidates = [candidate for candidate in described if candidate is not None]
     wanted = _plain(name)
-    candidates.sort(key=lambda candidate: -_score(candidate, wanted))
+    meets = {
+        candidate["id"]: alternative is not None and _filters.meets(alternative, candidate["tags"])
+        for candidate in candidates
+    }
+
+    def score(candidate):
+        near = NEAR if bounds is not None and _inside(candidate, bounds) else 0
+        return _score(candidate, wanted) + near + (MEETS if meets[candidate["id"]] else 0)
+
+    candidates.sort(key=lambda candidate: -score(candidate))
     shown = candidates[:SHOWN]
     descriptions = _descriptions(sorted({candidate["wikidata"] for candidate in shown if candidate["wikidata"]}))
     for candidate in candidates:
         candidate["description"] = descriptions.get(candidate["wikidata"])
         for key in ("names", "tags", "sources", "importance", "wikidata"):
             del candidate[key]
-    return candidates
+    return candidates, any(meets.values())

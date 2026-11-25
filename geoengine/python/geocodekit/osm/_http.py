@@ -548,12 +548,12 @@ def _nominatim_turn():
 
 
 def get(service, path, params):
-    """A JSON answer of Nominatim, Photon or Wikidata; None when there is none, as when it cannot be reached."""
+    """A JSON answer of Nominatim, Photon or Wikidata; None when there is none, as when it cannot be reached. Nominatim's
+    requests start a second apart, as its policy counts them; one may be answered while the next is sent."""
     url = "%s%s?%s" % (services[service], path, urllib.parse.urlencode(params))
     if service == "nominatim":
         with _nominatim_lock:
             _nominatim_turn()
-            return _answer(url)
     return _answer(url)
 
 

@@ -98,6 +98,9 @@ def match(tags, kind):
             score = _score(preset, tags)
             if score > best_score:
                 best, best_score = preset, score
+    if best is None and kind == "area":
+        # A preset for lines alone, as an administrative boundary's, though OSM closes such lines into areas.
+        best = match(tags, "line")
     _matched[(relevant, kind)] = best
     return best
 

@@ -251,8 +251,12 @@ def objects(request):
         )
     _output.ready(request["output"])
     _steps.step("download")
-    # No Overpass instance is free: Nominatim gives what it has, and only the rest waits for one (section 7).
-    looked_up = not _http.answering()
+    # Nominatim first: it answers at once and Overpass is often busy. It keeps every tag but the addresses and a
+    # relation's type, so a call naming those, or every tag, asks Overpass first, unless no instance is free. What
+    # Nominatim lacks, or gives as a point alone, is left to Overpass.
+    asked = request.get("fields") or []
+    whole = _records.ALL in asked or any(key.startswith("addr:") or key == "type" for key in asked)
+    looked_up = not whole or not _http.answering()
     looked = _lookup.objects(refs) if looked_up else {}
     rest = [ref for ref in refs if ref not in looked]
     elements, remark, stamps, unasked = [], None, [], None
@@ -297,6 +301,11 @@ def objects(request):
     if not features:
         return {"empty": True, "missing": _missing(gaps), "gaps": gaps, "timestamp": min(stamps)}
     what = "the OSM objects %s" % ", ".join(_elements.name(ref) for ref in refs)
+    if looked:
+        # Said in the file, which is opened apart from the answer.
+        what += " (%s from Nominatim, without address tags)" % ", ".join(
+            _elements.name(ref) for ref in refs if ref in looked
+        )
     return _save(request["output"], features, [], [], request.get("fields"), "original", what, stamps, gaps)
 
 

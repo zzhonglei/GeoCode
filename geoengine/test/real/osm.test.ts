@@ -417,6 +417,65 @@ test("objects the server stopped early on are not taken for objects OSM lacks", 
   }
 })
 
+/** Nominatim's lookup knowing a district's boundary, R3, and no other object. */
+const district = (where: string): Reply =>
+  where === "lookup"
+    ? looked(place("relation", 3, "boundary=administrative", polygon(0.1, 0.1, 0.2, 0.2)))
+    : { json: [] }
+
+test("objects come from Nominatim, and Overpass is asked only for those it lacks", { skip: missing }, async () => {
+  const services = await serve({
+    nominatim: district,
+    overpass: (query) => (isProbe(query) ? answer([]) : answer([building(2, 0.3, 0.3, 0.4, 0.4)])),
+  })
+  const engine = await start(base, services.services)
+  try {
+    const done = await engine.call("objects", { ids: ["R3", "W2"], output: path.join(engine.directory, "o.gpkg") })
+    assert.ok(done.ok, JSON.stringify(done))
+    const queries = queriesOf(services.asked).map((request) => request.query)
+    // Guards against waiting on Overpass, often busy, for an object Nominatim gave at once.
+    assert.ok(queries.length === 1 && queries[0].includes("way(id:2)") && !queries[0].includes("rel("), String(queries))
+    const file = read((done.result as { path: string }).path)
+    assert.deepEqual(file.polygons.rows.map((row) => [row.osm_id, row.category]).sort(), [
+      // Guards against an administrative boundary without its category: its preset is for lines alone.
+      ["R3", "boundary=administrative"],
+      ["W2", "building=yes"],
+    ])
+    // Guards against a file that does not say which objects lack their address tags, opened apart from the answer.
+    assert.match(file.descriptions[0], /R3 from Nominatim, without address tags/)
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
+test("objects whose address tags are asked for come from Overpass, which keeps them", { skip: missing }, async () => {
+  const addressed = {
+    ...building(3, 0.1, 0.1, 0.2, 0.2),
+    type: "way",
+    tags: { building: "yes", "addr:street": "Main" },
+  }
+  const services = await serve({ nominatim: district, overpass: (query) => answer(isProbe(query) ? [] : [addressed]) })
+  const engine = await start(base, services.services)
+  try {
+    const done = await engine.call("objects", {
+      ids: ["W3"],
+      fields: ["addr:street"],
+      output: path.join(engine.directory, "o.gpkg"),
+    })
+    assert.ok(done.ok, JSON.stringify(done))
+    // Guards against taking the object from Nominatim, which drops the addresses asked for.
+    assert.deepEqual(
+      services.asked.filter((request) => request.service === "nominatim" && request.where === "lookup"),
+      [],
+    )
+    assert.equal(read((done.result as { path: string }).path).polygons.rows[0]["addr:street"], "Main")
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
 test(
   "a folder no file can be written in fails the download before anything is downloaded",
   { skip: missing },
@@ -627,7 +686,7 @@ test(
 )
 
 test(
-  "a download by id Overpass keeps turning away, though its probes answered, still writes what Nominatim has",
+  "a download by id of every tag Overpass keeps turning away, though its probes answered, still writes what Nominatim has",
   { skip: missing },
   async () => {
     const services = await serve({
@@ -639,7 +698,12 @@ test(
     })
     const engine = await start(base, services.services, { stall: 3, pause: 1 })
     try {
-      const done = await engine.call("objects", { ids: ["W1"], output: path.join(engine.directory, "o.gpkg") })
+      // Every tag asked for, which only Overpass keeps all of: it is asked first.
+      const done = await engine.call("objects", {
+        ids: ["W1"],
+        fields: ["*"],
+        output: path.join(engine.directory, "o.gpkg"),
+      })
       // Guards against a call whose instances take the probe but not the query ending with nothing written.
       assert.ok(done.ok, JSON.stringify(done))
       assert.deepEqual((done.result as { layers: object; gaps: object[] }).layers, { polygons: 1 })

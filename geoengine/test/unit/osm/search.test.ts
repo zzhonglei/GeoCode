@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Geocodekit } from "../../../src/python/geocodekit.ts"
-import { answer, instanceOf, isProbe, serve, start, type Reply } from "../../support/osm.ts"
+import { answer, instanceOf, isProbe, queriesOf, serve, start, type Reply } from "../../support/osm.ts"
 import { python3 } from "../../support/common.ts"
 
 const campus = { lat: "24.9387", lon: "121.3615" }
@@ -65,10 +65,20 @@ const photon = (): Reply => ({
   },
 })
 
-const wikidata = (params: URLSearchParams): Reply =>
-  params.get("action") === "wbsearchentities"
-    ? { json: { search: [{ id: "Q707456" }] } }
-    : { json: { entities: { Q707456: { descriptions: { en: { value: "national university in Taiwan" } } } } } }
+/** Wikidata's answer to where its items are: each of these is a place. */
+const located = (...items: string[]): Reply => ({
+  json: { query: { pages: items.map((title) => ({ title, coordinates: [{ lat: 24.94, lon: 121.37 }] })) } },
+})
+
+const wikidata = (params: URLSearchParams): Reply => {
+  if (params.get("action") === "wbsearchentities")
+    return { json: { search: [{ id: "Q707456", label: "國立臺北大學" }] } }
+  if (params.get("action") === "query") return located("Q707456")
+  return { json: { entities: { Q707456: { descriptions: { en: { value: "national university in Taiwan" } } } } } }
+}
+
+/** Wikidata knowing nothing of the name. */
+const unknown = (): Reply => ({ json: { search: [] } })
 
 /** Overpass finding the university by its Wikidata item. */
 const overpass = (query: string): Reply =>
@@ -88,6 +98,12 @@ const overpass = (query: string): Reply =>
         },
       ])
     : answer([])
+
+/**
+ * A search nothing matches well, in a place: the station has the name but is a stop, so the search asks Overpass for
+ * objects of that name there.
+ */
+const WEAK = { name: "臺北大學", context: "R1" }
 
 const ids = (result: unknown) => (result as { candidates: { id: string }[] }).candidates.map((found) => found.id)
 
@@ -295,7 +311,7 @@ test("a search asks first the Overpass instance that answered the call before it
   const services = await serve({
     nominatim,
     photon,
-    wikidata,
+    wikidata: unknown,
     // The last instance's probe answers first, so the look's query goes to it; none is found busy.
     overpass: (query, index) => (index !== 2 && isProbe(query) ? { after: 300, reply: answer([]) } : overpass(query)),
   })
@@ -303,7 +319,7 @@ test("a search asks first the Overpass instance that answered the call before it
   try {
     assert.ok((await engine.call("probe", { area: "bbox:24.93,121.36,24.96,121.39", tags: ["building"] })).ok)
     const before = services.asked.length
-    assert.ok((await engine.call("search", { name: "國立臺北大學" })).ok)
+    assert.ok((await engine.call("search", WEAK)).ok)
     const first = services.asked.slice(before).find((request) => request.service === "overpass")
     // Guards against each search waiting out first an instance the call before it found busy.
     assert.equal(first && instanceOf(first), 2)
@@ -318,7 +334,7 @@ test("a search does not ask an instance an earlier call found busy", { skip: !py
   const services = await serve({
     nominatim,
     photon,
-    wikidata,
+    wikidata: unknown,
     overpass: (query, index) => {
       if (index === 0) return { status: 503, body: "busy" }
       // The look's query goes to the last instance, whose probe answers first; the search finds it busy.
@@ -331,7 +347,7 @@ test("a search does not ask an instance an earlier call found busy", { skip: !py
     assert.ok((await engine.call("probe", { area: "bbox:24.93,121.36,24.96,121.39", tags: ["building"] })).ok)
     searching = true
     const before = services.asked.length
-    assert.ok((await engine.call("search", { name: "國立臺北大學" })).ok)
+    assert.ok((await engine.call("search", WEAK)).ok)
     const asked = services.asked.slice(before).filter((request) => request.service === "overpass")
     // Guards against a search asking at once the instance a call before it found busy, as the policy asks not to.
     assert.ok(!asked.some((request) => instanceOf(request) === 0), JSON.stringify(asked.map(instanceOf)))
@@ -349,17 +365,335 @@ test(
     const services = await serve({
       nominatim,
       photon,
-      wikidata,
+      wikidata: unknown,
       overpass: (query, index) => (index === 0 ? { status: 429, body: "rate limited" } : overpass(query)),
     })
     const engine = await start(python3!, services.services, { pause: 10 })
     try {
-      assert.ok((await engine.call("search", { name: "國立臺北大學" })).ok)
+      assert.ok((await engine.call("search", WEAK)).ok)
       const before = services.asked.length
       assert.ok((await engine.call("probe", { area: "bbox:24.93,121.36,24.96,121.39", tags: ["building"] })).ok)
       const asked = services.asked.slice(before).filter((request) => request.service === "overpass")
       // Guards against a search's 429 going unheeded: the next call would ask that instance at once.
       assert.ok(!asked.some((request) => instanceOf(request) === 0), JSON.stringify(asked.map(instanceOf)))
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
+/** Nominatim describing a university at a place, as a search with its details or a lookup does. */
+const university = (id: number, name: string, lat: number, extra: object = {}) => ({
+  osm_type: "relation",
+  osm_id: id,
+  importance: 0.4,
+  category: "amenity",
+  type: "university",
+  lat: String(lat),
+  lon: "121.37",
+  boundingbox: [String(lat), String(lat + 0.01), "121.36", "121.38"],
+  namedetails: { name },
+  extratags: {},
+  address: { country: "Taiwan" },
+  ...extra,
+})
+
+/** The box Overpass gives an object at a latitude, as the university's above. */
+const box = (lat: number) => ({ minlat: lat, minlon: 121.36, maxlat: lat + 0.01, maxlon: 121.38 })
+
+test("a context is taken as a settlement first, then as any place of that name", { skip: !python3 }, async () => {
+  const city = { ...university(9, "臺北市", 25.0), category: "boundary", type: "administrative" }
+  const station = { ...university(8, "臺北", 25.04), category: "railway", type: "station" }
+  const services = await serve({
+    nominatim: (where, params) => {
+      if (where !== "search" || !["臺北", "陽明山"].includes(params.get("q") ?? "")) return { json: [] }
+      if (params.get("q") === "陽明山") return { json: params.get("featureType") ? [] : [city] }
+      return { json: [params.get("featureType") === "settlement" ? city : station] }
+    },
+    wikidata: unknown,
+  })
+  const engine = await start(python3!, services.services)
+  try {
+    for (const context of ["臺北", "陽明山"]) assert.ok((await engine.call("search", { name: "某大學", context })).ok)
+    const asked = services.asked.filter(
+      (request) => request.service === "nominatim" && request.params.get("limit") === "1",
+    )
+    // Guards against a city's name taken as its main station's, whose box of a few hundred metres is no city.
+    assert.deepEqual(
+      asked.map((request) => [request.params.get("q"), request.params.get("featureType")]),
+      [
+        ["臺北", "settlement"],
+        ["陽明山", "settlement"],
+        ["陽明山", null],
+      ],
+    )
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
+test(
+  "a short name is found through Wikidata's place by its full name, Overpass not asked",
+  { skip: !python3 },
+  async () => {
+    const services = await serve({
+      // Nominatim knows the place by its full name alone, tagged with its Wikidata item.
+      nominatim: (where, params) =>
+        where === "search" && params.get("q") === "南洋理工大學"
+          ? { json: [university(9, "Nanyang Technological University", 1.34, { extratags: { wikidata: "Q721064" } })] }
+          : { json: [] },
+      wikidata: (params) => {
+        if (params.get("action") === "query") return located("Q721064")
+        if (params.get("action") !== "wbsearchentities") return { json: {} }
+        // A licence matches the short name first; it is no place.
+        return {
+          json: {
+            search: [
+              { id: "Q334661", label: "MIT許可證" },
+              { id: "Q721064", label: "南洋理工大學", match: { type: "alias", text: "南洋理工" } },
+            ],
+          },
+        }
+      },
+      overpass: () => ({ status: 504, body: "busy" }),
+    })
+    const engine = await start(python3!, services.services)
+    try {
+      const done = await engine.call("search", { name: "南洋理工" })
+      assert.ok(done.ok, JSON.stringify(done))
+      // Guards against a short name finding nothing unless the model wrote it out in full first.
+      assert.deepEqual(ids(done.result), ["R9"])
+      assert.equal((done.result as { incomplete: boolean }).incomplete, false)
+      // Guards against waiting on Overpass once a place matches well: it is often busy.
+      assert.deepEqual(
+        services.asked.filter((request) => request.service === "overpass"),
+        [],
+      )
+      // Guards against asking Nominatim for what is no place, as a licence named alike.
+      const searched = services.asked.filter((request) => request.service === "nominatim").map((r) => r.params.get("q"))
+      assert.ok(!searched.includes("MIT許可證"), JSON.stringify(searched))
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
+test("a context and a category put candidates first, and hide none", { skip: !python3 }, async () => {
+  // Two places of one name: a university in the context's place, and a park far from it.
+  const here = university(1, "中山", 24.94)
+  const park = { ...university(2, "中山", 39.9), category: "leisure", type: "park" }
+  const services = await serve({
+    nominatim: (where, params) => {
+      if (where === "lookup") {
+        const asked = (params.get("osm_ids") ?? "").split(",")
+        return { json: [here, park].filter((place) => asked.includes(`R${place.osm_id}`)) }
+      }
+      return { json: [here] }
+    },
+    photon: () => ({ json: { features: [{ properties: { osm_type: "R", osm_id: 2 } }] } }),
+    wikidata: unknown,
+  })
+  const engine = await start(python3!, services.services)
+  try {
+    const near = await engine.call("search", { name: "中山", context: "R1" })
+    assert.ok(near.ok, JSON.stringify(near))
+    // Guards against dropping what lies outside the context: a context written too small or wrong hid the place.
+    assert.deepEqual(ids(near.result), ["R1", "R2"])
+    services.asked.length = 0
+    const parks = await engine.call("search", { name: "中山", category: "leisure=park" })
+    assert.ok(parks.ok, JSON.stringify(parks))
+    // Guards against a category hiding what does not meet it: a wrong one hid the right place.
+    assert.deepEqual(ids(parks.result), ["R2", "R1"])
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
+test("Nominatim's requests start a second apart, the next sent while one is answered", { skip: !python3 }, async () => {
+  // Three of Wikidata's places to find in OSM at once, each answered two seconds after it is asked.
+  const places = ["Q1", "Q2", "Q3"]
+  const services = await serve({
+    nominatim: () => ({ after: 2000, reply: { json: [] } }),
+    wikidata: (params) => {
+      if (params.get("action") === "query") return located(...places)
+      return { json: { search: places.map((id) => ({ id, label: `大學${id}` })) } }
+    },
+  })
+  const engine = await start(python3!, services.services)
+  try {
+    assert.ok((await engine.call("search", { name: "大學" })).ok)
+    const times = services.asked
+      .filter((request) => request.service === "nominatim" && (request.params.get("q") ?? "").startsWith("大學Q"))
+      .map((request) => request.at)
+    assert.ok(times.length >= 3, String(times.length))
+    const gaps = times.slice(1).map((at, index) => at - times[index])
+    // Guards against a request waiting on the answer to the one before it, which the policy does not ask.
+    assert.ok(
+      gaps.every((gap) => gap >= 990 && gap < 1500),
+      JSON.stringify(gaps),
+    )
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
+test(
+  "a place Nominatim misses near its coordinates is found by Photon, and only Wikidata's first place matches well",
+  { skip: !python3 },
+  async () => {
+    // MIT: Wikidata's first place for the name; a town named alike comes later.
+    const mit = university(65066, "Massachusetts Institute of Technology", 42.36, { extratags: { wikidata: "Q49108" } })
+    const town = { ...university(414696, "Mittweida", 50.98, { extratags: { wikidata: "Q71170" } }), category: "place" }
+    let photonKnows = true
+    const services = await serve({
+      nominatim: (where, params) => {
+        if (where === "lookup") return { json: (params.get("osm_ids") ?? "").includes("R65066") ? [mit] : [] }
+        // Near MIT, Nominatim gives only a college of a like name.
+        if (params.get("q") === "Massachusetts Institute of Technology")
+          return { json: [university(3067394, "Wentworth Institute of Technology", 42.34)] }
+        return { json: params.get("q") === "MIT" ? [town] : [] }
+      },
+      photon: (params) =>
+        photonKnows && params.get("q") === "Massachusetts Institute of Technology" && params.get("lat")
+          ? {
+              json: {
+                // Where the fake Wikidata puts every place.
+                features: [
+                  {
+                    properties: { osm_type: "R", osm_id: 65066, name: mit.namedetails.name },
+                    geometry: { type: "Point", coordinates: [121.37, 24.94] },
+                  },
+                ],
+              },
+            }
+          : { json: { features: [] } },
+      wikidata: (params) => {
+        if (params.get("action") === "query") return located("Q49108", "Q71170")
+        if (params.get("action") !== "wbsearchentities") return { json: {} }
+        return {
+          json: {
+            search: [
+              { id: "Q49108", label: "Massachusetts Institute of Technology", match: { type: "alias", text: "MIT" } },
+              { id: "Q71170", label: "Mittweida", match: { type: "label", text: "Mittweida" } },
+            ],
+          },
+        }
+      },
+      overpass: () => ({ status: 504, body: "busy" }),
+    })
+    const engine = await start(python3!, services.services)
+    try {
+      const found = await engine.call("search", { name: "MIT" })
+      assert.ok(found.ok, JSON.stringify(found))
+      // Guards against taking only Nominatim's answer near a place: it ranks a college of a like name above it.
+      assert.equal(ids(found.result)[0], "R65066")
+      assert.equal(services.asked.filter((request) => request.service === "overpass").length, 0)
+      photonKnows = false
+      assert.ok((await engine.call("search", { name: "MIT" })).ok)
+      // Guards against a town only named alike, later in Wikidata's order, passing for a match: Overpass, the last
+      // way to the place, would not be asked.
+      assert.ok(services.asked.some((request) => request.service === "overpass"))
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
+test(
+  "in a context, a place of the name elsewhere is no match, and a wrong category hides no match there",
+  { skip: !python3 },
+  async () => {
+    // A park of the name in the context's place, and one of the same name far away.
+    const here = { ...university(1, "中山公园", 24.94), category: "leisure", type: "park" }
+    const far = { ...university(2, "中山公园", 31.2), category: "leisure", type: "park" }
+    const services = await serve({
+      nominatim: (where, params) => {
+        if (where === "lookup") {
+          const asked = (params.get("osm_ids") ?? "").split(",")
+          return { json: [here, far].filter((park) => asked.includes(`R${park.osm_id}`)) }
+        }
+        return { json: [] }
+      },
+      // Photon finds the one far away; only Overpass, matching names in the context's box, finds the one there.
+      photon: () => ({ json: { features: [{ properties: { osm_type: "R", osm_id: 2 } }] } }),
+      wikidata: unknown,
+      overpass: (query) =>
+        query.includes('["name"~')
+          ? answer([{ type: "relation", id: 1, tags: { leisure: "park", name: "中山公园" }, bounds: box(24.94) }])
+          : answer([]),
+    })
+    const engine = await start(python3!, services.services)
+    try {
+      const done = await engine.call("search", { name: "中山公园", context: "R1" })
+      assert.ok(done.ok, JSON.stringify(done))
+      // Guards against the park of the name in another city answering for the one asked: Overpass went unasked.
+      assert.equal(ids(done.result)[0], "R1")
+      const wrong = await engine.call("search", { name: "中山公园", context: "R1", category: "amenity=university" })
+      assert.ok(wrong.ok, JSON.stringify(wrong))
+      // Guards against a wrong category putting a list of its kind in place of the place the name matched.
+      assert.equal((wrong.result as { fallback: boolean }).fallback, false)
+      assert.equal(ids(wrong.result)[0], "R1")
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
+test(
+  "a common name is no proof far from Wikidata's place, and items without coordinates go to Overpass",
+  { skip: !python3 },
+  async () => {
+    const services = await serve({
+      // Nominatim describes the far park, as it would any object it is asked about.
+      nominatim: (where) =>
+        where === "lookup"
+          ? { json: [{ ...university(9, "中山公园", 39.9), osm_type: "way", category: "leisure", type: "park" }] }
+          : { json: [] },
+      // A park of the name thousands of kilometres from Wikidata's place, found by name alone.
+      photon: (params) =>
+        params.get("lat")
+          ? {
+              json: {
+                features: [
+                  {
+                    properties: { osm_type: "W", osm_id: 9, name: "中山公园" },
+                    geometry: { type: "Point", coordinates: [116.4, 39.9] },
+                  },
+                ],
+              },
+            }
+          : { json: { features: [] } },
+      wikidata: (params) => {
+        if (params.get("action") === "query") return located("Q1")
+        if (params.get("action") !== "wbsearchentities") return { json: {} }
+        // A park that is a place, and an institution whose item has no coordinates.
+        return {
+          json: {
+            search: [
+              { id: "Q1", label: "中山公园" },
+              { id: "Q2", label: "中山公园管理处" },
+            ],
+          },
+        }
+      },
+      overpass: () => answer([]),
+    })
+    const engine = await start(python3!, services.services)
+    try {
+      const done = await engine.call("search", { name: "中山公园" })
+      assert.ok(done.ok, JSON.stringify(done))
+      // Guards against another place of a common name being taken for Wikidata's.
+      assert.ok(!ids(done.result).includes("W9"), JSON.stringify(ids(done.result)))
+      const items = queriesOf(services.asked).find((request) => request.query.includes('"wikidata"'))
+      // Guards against an institution, whose item has no coordinates, never being looked for.
+      assert.ok(items?.query.includes('"wikidata"="Q2"'), items?.query)
     } finally {
       await engine.stop()
       await services.close()

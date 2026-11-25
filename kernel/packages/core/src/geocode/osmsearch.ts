@@ -15,15 +15,15 @@ export const description = DESCRIPTION
 export const Input = Schema.Struct({
   name: Schema.String.annotate({
     description:
-      'The name to search for, as OSM writes it, such as "Massachusetts Institute of Technology", "武汉大学" or "香港大學". Only the name: give where the place is in "context"',
+      'The name to search for, as the user says it, such as "MIT", "武大" or "香港大學". Only the name: give where the place is in "context"',
   }),
   context: Schema.optionalKey(Schema.String).annotate({
     description:
-      'Where the place is, to tell places of the same name apart: its city, such as "Cambridge, United States", "武汉" or "香港". Not a district or a smaller place. Objects far from it are left out',
+      'Where the place is, to tell places of the same name apart, such as "Cambridge, United States", "武汉" or "大安區": candidates there rank higher',
   }),
   category: Schema.optionalKey(Schema.String).annotate({
     description:
-      'A tag filter for what the place is, such as "amenity=university", or "aeroway" for any value. Only objects meeting it are returned, so a wrong filter hides the right one. With "context", if nothing found meets it, lists named objects of this kind there instead',
+      'A tag filter for what the place is, such as "amenity=university", or "aeroway" for any value: candidates meeting it rank higher',
   }),
 })
 
@@ -89,30 +89,25 @@ const candidateLines = (candidate: typeof Candidate.Type, index: number) => {
 }
 
 const answer = (found: typeof Found.Type) => {
-  const within = found.context && found.context_found ? ` in ${found.context}` : ""
-  const narrowed = [
-    ...(found.context && found.context_found === false
-      ? [`No place named "${found.context}" was found, so the search was not narrowed to it.`]
-      : []),
-    ...(found.context && found.context_found === null
-      ? [`"${found.context}" could not be looked up, so the search was not narrowed to it.`]
-      : []),
+  const unplaced = [
+    ...(found.context && found.context_found === false ? [`No place named "${found.context}" was found.`] : []),
+    ...(found.context && found.context_found === null ? [`"${found.context}" could not be looked up.`] : []),
   ]
-  const none = `No ${found.category ? `${found.category} object` : "object"} named "${found.name}"${within} was found`
+  const none = `No ${found.category ? `${found.category} object` : "object"} named "${found.name}" was found`
   // Said apart from a search that completed: the object may well be there.
   const missed = found.incomplete
     ? `${none}, but part of the search did not complete, so it may still exist.`
     : `${none}.`
   const listed = found.candidates.length
-  if (!listed) return [...narrowed, missed].join("\n")
+  if (!listed) return [...unplaced, missed].join("\n")
   const opening = found.fallback
     ? `${missed} These are ${found.total > listed ? `${listed} of the` : "the"} named ${found.category} objects there:`
     : found.total > listed
-      ? `${found.total} candidates for "${found.name}"${within}; the ${listed} best:`
-      : `${found.total} candidate${found.total === 1 ? "" : "s"} for "${found.name}"${within}:`
+      ? `${found.total} candidates for "${found.name}"; the ${listed} best:`
+      : `${found.total} candidate${found.total === 1 ? "" : "s"} for "${found.name}":`
   // A list the search fell back to says already that the search did not complete.
   return [
-    ...narrowed,
+    ...unplaced,
     ...(found.incomplete && !found.fallback
       ? ["Part of the search did not complete, so these candidates may be incomplete."]
       : []),
