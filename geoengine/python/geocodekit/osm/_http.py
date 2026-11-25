@@ -1,7 +1,7 @@
 """Requests to the public services the OSM tools use, as their usage policies ask: naming
 GeoCode, Nominatim at most once a second however many of the app's calls ask it, and a look's or a download's query
-given to an Overpass instance a probe found free, one query at a time each. Proxies are the environment's to set:
-urllib follows its proxy variables."""
+given to one Overpass instance at a time, one query at a time each. Proxies are the environment's to set: urllib follows
+its proxy variables."""
 
 import http.client
 import itertools
@@ -26,14 +26,16 @@ else:
     import fcntl
 
 # Set by the run from its request: who is asking, where each service is, the folder of the app's lock files, how long
-# a call may go without progress before it stops, how long an instance that said it was busy
-# is not asked again, and how long a probe is waited for.
+# a call may go without progress, every instance turning it away, before it stops, how long an instance that said it
+# was busy is not asked again, how long an instance may hold a query and send nothing before it is set aside, and how
+# long one set aside is not asked again.
 agent = "GeoCode"
 services = {}
 locks = ""
 stall = 0
 pause = 0
-probe_seconds = 0
+held = 0
+held_pause = 0
 
 # An instance whose data is older than this answers from a stale copy, without saying so.
 STALE = timedelta(days=7)
@@ -44,9 +46,6 @@ OTHER_BYTES = 16 * 1024 * 1024
 MARGIN = 30
 # The time limit a download's queries declare, the longest of any call's.
 DOWNLOAD_SECONDS = 180
-# The least an instance can answer, with the time of its data. It declares a download's time limit: an instance takes
-# a query or turns it away by the time it declares.
-PROBE = "[out:json][timeout:%d];node(1);out ids;" % DOWNLOAD_SECONDS
 # What a request that got no answer in time raises: socket.timeout is not yet TimeoutError before Python 3.10.
 TIMEOUTS = (TimeoutError, socket.timeout)
 # How a request fails, but for an HTTP status: no connection, no answer in time, or an answer broken off or corrupt.
@@ -63,17 +62,16 @@ NOMINATIM_FILE = "osm-nominatim"
 # How often a run says it is waiting, while a request is: GeoEngine ends a run silent for long.
 BEAT_SECONDS = 10
 
-# The instances as this call knows them: free, in the order their probes answered, the one that last answered a query
-# first; being asked a query; being probed; not to be asked until a time; and not to be asked again.
+# The instances as this call knows them: being asked a query; having turned it away at least once; not to be asked
+# until a time; and not to be asked again. A query goes first to the instance that last answered one.
 _instances = threading.Condition()
-_free = []
 _asking = set()
-_probing = set()
+_turned = set()
 _paused = {}
 _dropped = set()
 _sticky = 0
-# Whether every instance the call may ask was last found busy, no query having been asked since; and what the row was
-# last told the call waits on.
+# Whether every instance the call may ask turned it away, none being asked; and what the row was last told the call
+# waits on.
 _all_busy = False
 _state_told = None
 
@@ -109,20 +107,24 @@ class Stalled(Exception):
 
 def start(request):
     """Takes who is asking, where the services and lock files are and how long to wait from the run's request; and,
-    from the calls before this one, which Overpass instance answered last, where a search starts, and for how long
-    each instance found busy is still not to be asked."""
-    global agent, services, locks, stall, pause, probe_seconds, _sticky, _steady
+    from the calls before this one, which Overpass instance answered last, where a call starts, and for how long
+    each instance found busy, or holding queries, is still not to be asked."""
+    global agent, services, locks, stall, pause, held, held_pause, _sticky, _steady
     agent = request["agent"]
     services = request["services"]
     locks = request["locks"]
     stall = request["stall"]
     pause = request["pause"]
-    probe_seconds = request["probe"]
+    held = request["held"]
+    held_pause = request["heldPause"]
     _sticky = request["overpass"] % len(services["overpass"])
     _steady = time.monotonic()
     for index, left in enumerate(request["paused"]):
         if left > 0:
             _paused[index] = _steady + left
+        # Longer than a busy instance's pause: one an earlier call set aside, which this call does not wait for.
+        if left > pause:
+            _dropped.add(index)
     threading.Thread(target=_beat, daemon=True).start()
 
 
@@ -162,9 +164,9 @@ def _arrived(ticket, size):
 
 
 def _settled(ticket, kept, progress):
-    """Ends an answer's arriving: its bytes are kept when it was taken, and its arriving stays progress unless it was
-    turned down. One broken off as it arrived was progress, though its bytes are not kept. The instance's release,
-    which follows, tells the row what the call then waits on."""
+    """Ends an answer's arriving, and says how many of its bytes had come: they are kept when it was taken, and its
+    arriving stays progress unless it was turned down. One broken off as it arrived was progress, though its bytes are
+    not kept. The instance's release, which follows, tells the row what the call then waits on."""
     global _received, _steady
     with _progress_lock:
         size, when = _arriving.pop(ticket, (0, 0.0))
@@ -174,6 +176,7 @@ def _settled(ticket, kept, progress):
             _steady = max(_steady, when)
     if size:
         _tell_received(force=True)
+    return size
 
 
 def _tell_received(force=False):
@@ -315,99 +318,59 @@ def _body(query):
 
 
 def _put(index, verdict):
-    """Notes what an instance was found to be, under the lock: free, busy for a while, or not to be asked again. A
-    pause is told to GeoEngine, which keeps it for the calls after this one: the official instance's policy asks for
-    30 seconds before a new request, from this computer, whichever call makes it."""
-    if verdict == "free":
-        _free.insert(0, index)
-    elif verdict == "busy":
-        _paused[index] = time.monotonic() + pause
+    """Notes what an instance was found to be, under the lock: free, busy for a while, set aside, or not to be asked
+    again. A pause is told to GeoEngine, which keeps it for the calls after this one: the official instance's policy
+    asks for 30 seconds before a new request, from this computer, whichever call makes it. One set aside, as one that
+    held a query and gave no answer or answered from old data, is not asked again by this call, nor by those after it
+    for a while: it would do the same to theirs."""
+    if verdict in ("busy", "aside"):
+        seconds = pause if verdict == "busy" else held_pause
+        _paused[index] = time.monotonic() + seconds
         if _tool.report:
-            _tool.report({"type": "paused", "index": index, "seconds": pause})
-    else:
+            _tool.report({"type": "paused", "index": index, "seconds": seconds})
+    if verdict in ("aside", "dropped"):
         _dropped.add(index)
     _instances.notify_all()
 
 
-def _probe(index):
-    endpoint = services["overpass"][index]
-    why = None
-    try:
-        text = _fetch(endpoint, _body(PROBE), probe_seconds, OTHER_BYTES, time.monotonic() + probe_seconds)
-        answer, why = _current(text)
-        verdict = "free" if answer is not None else "dropped"
-    except urllib.error.HTTPError as error:
-        why = "HTTP %d" % error.code
-        verdict = "busy" if _busy_status(error.code) else "dropped"
-    except FAILURES + (TooLarge,) as error:
-        why = "%s: %s" % (type(error).__name__, error)
-        # One that cannot be reached will not be soon; one that did not answer in time, or broke off, may be.
-        verdict = "dropped" if _unreachable(error) else "busy"
-    with _instances:
-        _probing.discard(index)
-        # Free instances go last, after those that answered first.
-        if verdict == "free":
-            _free.append(index)
-            _instances.notify_all()
-        else:
-            _put(index, verdict)
-    if why:
-        _passed(endpoint, why)
-
-
-def _probe_others(now):
-    """Probes, all at once, the instances not known to be free and not paused or dropped; under the lock."""
-    for index in range(len(services["overpass"])):
-        known = index in _free or index in _asking or index in _probing or index in _dropped
-        if not known and _paused.get(index, 0) <= now:
-            _probing.add(index)
-            threading.Thread(target=_probe, args=(index,), daemon=True).start()
-
-
-def warm():
-    """Starts probing the Overpass instances, so a call finds out which is free while it does other things."""
-    with _instances:
-        _probe_others(time.monotonic())
-
-
-def answering():
-    """Whether an Overpass instance is free, before the call asks any, waiting for the probes until one is or all have
-    answered."""
-    with _instances:
-        _probe_others(time.monotonic())
-        while not _free and _probing:
-            _instances.wait()
-        return bool(_free)
-
-
 def _lease():
-    """An instance free to be asked a query, the one that last answered a query first, else the first whose probe
-    answered. While each is asked, probed or paused, those that may be are probed and the call waits, until it has made
-    no progress for as long as it may; with none asked or probed, every instance it may ask is busy."""
+    """An instance to ask a query: the one that last answered a query first, then the others in turn, of those not
+    being asked, paused or passed over. While each is asked or paused the call waits. Once every instance turned it away
+    and none is being asked, it stops when it has made no progress for as long as it may: one that held a query long
+    does not stop it before the others are asked. With none left to ask, as when none can be reached, it stops at
+    once."""
     global _all_busy
     with _instances:
         while True:
             now = time.monotonic()
+            count = len(services["overpass"])
             left = _progressed() + stall - now
-            if left <= 0 or len(_dropped) == len(services["overpass"]):
+            turned = not _asking and all(index in _turned or index in _dropped for index in range(count))
+            if len(_dropped) == count or turned and left <= 0:
                 # The call asks Overpass no more, as when a download by id goes on with what Nominatim has: it waits
                 # on no busy instance.
                 _all_busy = False
                 _tell_state()
-                if left <= 0:
-                    raise Stalled("no progress for %d seconds" % stall)
-                raise Unanswered("no Overpass instance answered")
-            if _free:
-                index = _free.pop(0)
+                if len(_dropped) == count:
+                    raise Unanswered("no Overpass instance answered")
+                raise Stalled("no progress for %d seconds" % stall)
+            ready = [
+                index
+                for index in ((_sticky + step) % count for step in range(count))
+                if index not in _asking and index not in _dropped and _paused.get(index, 0) <= now
+            ]
+            if ready:
+                index = ready[0]
                 _asking.add(index)
                 _all_busy = False
                 break
-            _probe_others(now)
-            if not _asking and not _probing and not _all_busy:
+            if not _asking and not _all_busy:
                 _all_busy = True
                 _tell_state()
-            resumes = [until - now for until in _paused.values() if until > now]
-            _instances.wait(min([left] + resumes))
+            # Until a pause ends or a query is answered; and, every instance having turned the call away, until it
+            # has made no progress for as long as it may.
+            timeouts = [until - now for until in _paused.values() if until > now] + ([left] if turned else [])
+            _instances.wait(min(timeouts) if timeouts else None)
     _tell_state()
     return index
 
@@ -415,6 +378,11 @@ def _lease():
 def _release(index, verdict):
     with _instances:
         _asking.discard(index)
+        # Since the call's last answer: an instance that turned it away before then may answer it now.
+        if verdict == "free":
+            _turned.clear()
+        else:
+            _turned.add(index)
         _put(index, verdict)
     _tell_state()
 
@@ -422,25 +390,28 @@ def _release(index, verdict):
 def overpass(query, seconds, tries=None):
     """Overpass's answer to a query. Given `tries`, as for a query whose answer can be done without, at most that many
     instances not paused are asked in turn, from the one that answered last, each waited for `seconds`. Otherwise the
-    query goes to an instance a probe found free and is waited for its time limit and a margin; one that fails it, but
-    for a query written wrong, passes it to another, until the call has made no progress for `stall` seconds."""
+    query goes to one instance at a time, from the one that answered last, and is waited for its time limit and a
+    margin: an instance holding it may be working on it, or only queueing it, and nothing tells the two apart. One that
+    fails it, but for a query written wrong, passes it to another, until every instance turned the call away and it has
+    made no progress for `stall` seconds."""
     if tries is not None:
         return _in_turn(query, seconds, tries)
     body = _body(query)
     while True:
         index = _lease()
         endpoint = services["overpass"][index]
-        whole = seconds + MARGIN
-        wait = max(0.1, min(whole, _progressed() + stall - time.monotonic()))
         ticket = next(_tickets)
+        asked = time.monotonic()
         try:
-            text = _fetch(endpoint, body, wait, ANSWER_BYTES, None, ticket)
+            text = _fetch(endpoint, body, seconds + MARGIN, ANSWER_BYTES, None, ticket)
         except urllib.error.HTTPError as error:
             _settled(ticket, False, False)
             if error.code == 400:
                 _release(index, "free")
                 raise Refused(_said(error.read()))
-            _release(index, "busy" if _busy_status(error.code) else "dropped")
+            # One that said it was busy only after holding the query long would hold the next as long.
+            holding = time.monotonic() - asked >= held
+            _release(index, ("aside" if holding else "busy") if _busy_status(error.code) else "dropped")
             _passed(endpoint, "HTTP %d" % error.code)
             continue
         except TooLarge:
@@ -449,18 +420,18 @@ def overpass(query, seconds, tries=None):
             _release(index, "free")
             raise
         except FAILURES as error:
-            # An answer broken off as it arrived was progress: its silence was timed from its request. One that kept
-            # the query waiting its whole time would keep it as long again, and one that cannot be reached will not
-            # be soon; one waited for less, as the call had less left, or that broke off, may answer later.
-            _settled(ticket, False, True)
-            waited_out = _silent(error) and wait >= whole
-            _release(index, "dropped" if waited_out or _unreachable(error) else "busy")
+            # An answer broken off as it arrived was progress: its silence was timed from its request. One that cannot
+            # be reached will not be soon; one that held the query long and sent nothing would hold the next as long.
+            arrived = _settled(ticket, False, True)
+            holding = time.monotonic() - asked >= held and not arrived
+            _release(index, "dropped" if _unreachable(error) else "aside" if holding else "busy")
             _passed(endpoint, "%s: %s" % (type(error).__name__, error))
             continue
         answer, why = _current(text)
         if answer is None:
+            # Old data stays old for days, and what is no answer stays so: set aside for the calls after this one too.
             _settled(ticket, False, False)
-            _release(index, "dropped")
+            _release(index, "aside")
             _passed(endpoint, why)
             continue
         _settled(ticket, True, True)
@@ -548,8 +519,8 @@ def _nominatim_turn():
 
 
 def get(service, path, params):
-    """A JSON answer of Nominatim, Photon or Wikidata; None when there is none, as when it cannot be reached. Nominatim's
-    requests start a second apart, as its policy counts them; one may be answered while the next is sent."""
+    """A JSON answer of Nominatim, Photon or Wikidata; None when there is none, as when it cannot be reached.
+    Nominatim's requests start a second apart, as its policy counts them; one may be answered while the next is sent."""
     url = "%s%s?%s" % (services[service], path, urllib.parse.urlencode(params))
     if service == "nominatim":
         with _nominatim_lock:

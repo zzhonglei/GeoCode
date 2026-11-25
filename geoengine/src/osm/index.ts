@@ -50,12 +50,19 @@ const IDLE_SECONDS = 300
 
 /** How long calls wait, in seconds. */
 export const TIMING = {
-  /** How long a call may make no progress before it stops: longer than Overpass may compute and send nothing. */
-  stall: 300,
+  /**
+   * How long a call may make no progress, every Overpass instance having turned it away, before it stops. A busy
+   * instance often takes a query within a minute or two; a call that waits longer is better told the servers are busy.
+   */
+  stall: 120,
   /** How long an Overpass instance that said it was busy is not asked again, as the official one's policy asks. */
   pause: 30,
-  /** How long a probe of an instance is waited for: a server holds a request it has no slot for 15 seconds at most. */
-  probe: 20,
+  /**
+   * How long an Overpass instance may hold a query and give no answer before calls stop asking it, and for how long:
+   * a busy one queues a query for a minute or so, one that holds it for two would hold the next call's too.
+   */
+  held: 60,
+  heldPause: 600,
   /**
    * How long a look may take, its wait behind a download included: GeoAgent is told then, not left waiting on a long
    * download. The kernel's osm.ts says it in minutes.

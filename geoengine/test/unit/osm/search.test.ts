@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Geocodekit } from "../../../src/python/geocodekit.ts"
-import { answer, instanceOf, isProbe, queriesOf, serve, start, type Reply } from "../../support/osm.ts"
+import { answer, instanceOf, queriesOf, serve, start, type Reply } from "../../support/osm.ts"
 import { python3 } from "../../support/common.ts"
 
 const campus = { lat: "24.9387", lon: "121.3615" }
@@ -308,16 +308,19 @@ test(
 )
 
 test("a search asks first the Overpass instance that answered the call before it", { skip: !python3 }, async () => {
+  // The first two instances are busy while the look asks, so the last answers it; their pauses are over by the search.
+  let looking = true
   const services = await serve({
     nominatim,
     photon,
     wikidata: unknown,
-    // The last instance's probe answers first, so the look's query goes to it; none is found busy.
-    overpass: (query, index) => (index !== 2 && isProbe(query) ? { after: 300, reply: answer([]) } : overpass(query)),
+    overpass: (query, index) => (looking && index !== 2 ? { status: 503, body: "busy" } : overpass(query)),
   })
-  const engine = await start(python3!, services.services)
+  const engine = await start(python3!, services.services, { pause: 0.1 })
   try {
     assert.ok((await engine.call("probe", { area: "bbox:24.93,121.36,24.96,121.39", tags: ["building"] })).ok)
+    looking = false
+    await new Promise((resolve) => setTimeout(resolve, 200))
     const before = services.asked.length
     assert.ok((await engine.call("search", WEAK)).ok)
     const first = services.asked.slice(before).find((request) => request.service === "overpass")
@@ -337,9 +340,9 @@ test("a search does not ask an instance an earlier call found busy", { skip: !py
     wikidata: unknown,
     overpass: (query, index) => {
       if (index === 0) return { status: 503, body: "busy" }
-      // The look's query goes to the last instance, whose probe answers first; the search finds it busy.
-      if (index === 1) return isProbe(query) ? { after: 300, reply: answer([]) } : overpass(query)
-      return searching ? { status: 503, body: "busy" } : overpass(query)
+      // The second instance answers the look; the search finds it busy, and goes on to the third.
+      if (index === 1) return searching ? { status: 503, body: "busy" } : overpass(query)
+      return overpass(query)
     },
   })
   const engine = await start(python3!, services.services, { pause: 10 })
@@ -351,7 +354,7 @@ test("a search does not ask an instance an earlier call found busy", { skip: !py
     const asked = services.asked.slice(before).filter((request) => request.service === "overpass")
     // Guards against a search asking at once the instance a call before it found busy, as the policy asks not to.
     assert.ok(!asked.some((request) => instanceOf(request) === 0), JSON.stringify(asked.map(instanceOf)))
-    assert.deepEqual([...new Set(asked.map(instanceOf))], [2, 1])
+    assert.deepEqual([...new Set(asked.map(instanceOf))], [1, 2])
   } finally {
     await engine.stop()
     await services.close()

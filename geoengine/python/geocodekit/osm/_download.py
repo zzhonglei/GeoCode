@@ -252,11 +252,11 @@ def objects(request):
     _output.ready(request["output"])
     _steps.step("download")
     # Nominatim first: it answers at once and Overpass is often busy. It keeps every tag but the addresses and a
-    # relation's type, so a call naming those, or every tag, asks Overpass first, unless no instance is free. What
-    # Nominatim lacks, or gives as a point alone, is left to Overpass.
+    # relation's type, so a call naming those, or every tag, asks Overpass first, and Nominatim only once Overpass
+    # cannot be asked. What Nominatim lacks, or gives as a point alone, is left to Overpass.
     asked = request.get("fields") or []
     whole = _records.ALL in asked or any(key.startswith("addr:") or key == "type" for key in asked)
-    looked_up = not whole or not _http.answering()
+    looked_up = not whole
     looked = _lookup.objects(refs) if looked_up else {}
     rest = [ref for ref in refs if ref not in looked]
     elements, remark, stamps, unasked = [], None, [], None

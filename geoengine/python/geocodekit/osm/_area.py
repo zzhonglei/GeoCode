@@ -151,8 +151,6 @@ def _found(refs):
 
     from geocodekit.osm import _geometry, _lookup
 
-    # The Overpass instances are probed while Nominatim is asked, in case it lacks some of the objects.
-    _http.warm()
     looked = _lookup.objects(refs)
     rest = [ref for ref in refs if ref not in looked]
     have = {}

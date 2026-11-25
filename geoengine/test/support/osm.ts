@@ -7,13 +7,14 @@ import { start as engineStart, pythonReady } from "./engine.ts"
 
 /**
  * What one of the fake services answers: JSON, or a status with a body of its own; or nothing at all, the request
- * held until the services close; or JSON sent in pieces, one every `every` milliseconds; or another reply, `after`
- * milliseconds.
+ * held until the services close; or no answer, the connection closed after `hangup` milliseconds; or JSON sent in
+ * pieces, one every `every` milliseconds; or another reply, `after` milliseconds.
  */
 export type Reply =
   | { readonly json: unknown }
   | { readonly status: number; readonly body: string }
   | { readonly silent: true }
+  | { readonly hangup: number }
   | { readonly trickle: unknown; readonly pieces: number; readonly every: number }
   | { readonly after: number; readonly reply: Reply }
 
@@ -40,15 +41,11 @@ export interface Handlers {
 
 export const INSTANCES = 3
 
-/** Whether a query is the probe that finds an instance free, rather than one a call asks for its own sake. */
-export const isProbe = (query: string) => query.includes("node(1);out ids;")
-
 /** The Overpass instance a request went to, by its place in the list. */
 export const instanceOf = (request: Asked) => Number(request.where.split("/")[0])
 
-/** The requests that asked an Overpass instance a call's own query, not a probe. */
-export const queriesOf = (asked: readonly Asked[]) =>
-  asked.filter((request) => request.service === "overpass" && !isProbe(request.query))
+/** The requests that asked an Overpass instance a query. */
+export const queriesOf = (asked: readonly Asked[]) => asked.filter((request) => request.service === "overpass")
 
 /** What the engine sent, as the tests read it. */
 type Sent = readonly { type: string; id?: number; data?: unknown }[]
@@ -85,6 +82,7 @@ const empty: Reply = { json: [] }
 
 const respond = (response: http.ServerResponse, reply: Reply): void => {
   if ("silent" in reply) return
+  if ("hangup" in reply) return void setTimeout(() => response.destroy(), reply.hangup)
   if ("after" in reply) return void setTimeout(() => respond(response, reply.reply), reply.after)
   if ("trickle" in reply) {
     const text = JSON.stringify(reply.trickle)

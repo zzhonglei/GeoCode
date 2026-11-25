@@ -9,7 +9,6 @@ import {
   answer,
   counts,
   instanceOf,
-  isProbe,
   queriesOf,
   serve,
   start,
@@ -225,7 +224,6 @@ test(
     const quarter = /\)\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\);/
     const services = await serve({
       overpass: (query) => {
-        if (isProbe(query)) return answer([])
         const box = quarter.exec(query)
         if (query.includes("out count")) return counts(box ? 30000 : 120000)
         const [south, west] = box!.slice(1).map(Number)
@@ -426,7 +424,7 @@ const district = (where: string): Reply =>
 test("objects come from Nominatim, and Overpass is asked only for those it lacks", { skip: missing }, async () => {
   const services = await serve({
     nominatim: district,
-    overpass: (query) => (isProbe(query) ? answer([]) : answer([building(2, 0.3, 0.3, 0.4, 0.4)])),
+    overpass: () => answer([building(2, 0.3, 0.3, 0.4, 0.4)]),
   })
   const engine = await start(base, services.services)
   try {
@@ -455,7 +453,7 @@ test("objects whose address tags are asked for come from Overpass, which keeps t
     type: "way",
     tags: { building: "yes", "addr:street": "Main" },
   }
-  const services = await serve({ nominatim: district, overpass: (query) => answer(isProbe(query) ? [] : [addressed]) })
+  const services = await serve({ nominatim: district, overpass: () => answer([addressed]) })
   const engine = await start(base, services.services)
   try {
     const done = await engine.call("objects", {
@@ -514,7 +512,6 @@ test(
     let total = 1
     const services = await serve({
       overpass: (query) => {
-        if (isProbe(query)) return answer([])
         // The whole area counts `total`; each part of it, a box within the box, one.
         if (query.includes("out count")) return counts(query.includes(")(") ? 1 : total)
         return answer(query.includes("pivot.held0") ? [lake] : [])
@@ -579,7 +576,7 @@ test("an area of many parts finds what holds each by a point inside the part its
       },
     })),
   }
-  const services = await serve({ overpass: (query) => (isProbe(query) ? answer([]) : counts(1)) })
+  const services = await serve({ overpass: () => counts(1) })
   const engine = await start(base, services.services)
   try {
     const file = path.join(engine.directory, "islands.geojson")
@@ -602,6 +599,43 @@ test("an area of many parts finds what holds each by a point inside the part its
     await services.close()
   }
 })
+
+test(
+  "instances that turned a call away before it got an answer do not stop it later, when one holds its next query",
+  { skip: missing },
+  async () => {
+    const turned = [false, false]
+    const services = await serve({
+      overpass: (query, index) => {
+        // The area, a way Nominatim lacks: the first two instances are busy once, and the third answers.
+        if (query.includes("way(id:5)")) {
+          if (index < 2 && !turned[index]) return ((turned[index] = true), { status: 503, body: "busy" })
+          return answer([
+            {
+              type: "way",
+              id: 5,
+              tags: { name: "Campus", amenity: "university" },
+              geometry: square(24.93, 121.36, 24.96, 121.39),
+            },
+          ])
+        }
+        // The count: the instance that answered holds it and hangs up; the others answer.
+        return index === 2 ? { hangup: 1500 } : counts(4)
+      },
+    })
+    const engine = await start(base, services.services, { stall: 1, pause: 0.1, held: 1 })
+    try {
+      const done = await engine.call("probe", { area: "W5", tags: ["building"] })
+      // Guards against counting the instances that turned the call away before its first answer as turning it away
+      // still: the one holding the count would stop the call before the others were asked.
+      assert.ok(done.ok, JSON.stringify(done))
+      assert.equal((done.result as { rows: { total: number }[] }).rows[0].total, 4)
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
 
 test("around an object is the object itself and all within that distance of it", { skip: missing }, async () => {
   // A square of about 11 km, and 1 km around it: its middle, 5 km from its edge, is in; 10 km out is not.
@@ -773,7 +807,6 @@ test(
       // twice being written twice.
       assert.ok(!("linked_place" in tags) && !("_place_name:ja" in tags), JSON.stringify(tags))
       assert.equal(file.polygons.rows.length, 1)
-      assert.deepEqual(queries(services.asked), [])
       // Guards against the row still saying the servers are busy once the download goes on without them.
       assert.deepEqual(waitedOn(engine.sent).at(-1), { asking: false, arriving: false, busy: false })
     } finally {
@@ -784,11 +817,11 @@ test(
 )
 
 test(
-  "a download by id of every tag Overpass keeps turning away, though its probes answered, still writes what Nominatim has",
+  "a download by id of every tag Overpass keeps turning away still writes what Nominatim has",
   { skip: missing },
   async () => {
     const services = await serve({
-      overpass: (query) => (isProbe(query) ? answer([]) : { status: 429, body: "rate limited" }),
+      overpass: () => ({ status: 429, body: "rate limited" }),
       nominatim: (where) =>
         where === "lookup"
           ? looked(place("way", 1, "building=yes", polygon(0, 0, 0.01, 0.01), { namedetails: { name: "Library" } }))
