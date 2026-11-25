@@ -96,7 +96,8 @@ def _bounds(context):
         refs = ",".join(_elements.name(_elements.parse(part)) for part in parts)
         hits = _http.get("nominatim", "lookup", {"osm_ids": refs, "format": "jsonv2"})
     else:
-        hits = _http.get("nominatim", "search", {"q": context, "format": "jsonv2", "limit": 1, "featureType": "settlement"})
+        settlement = {"q": context, "format": "jsonv2", "limit": 1, "featureType": "settlement"}
+        hits = _http.get("nominatim", "search", settlement)
         # A context that is no settlement, as a park or a region, is the place of that name whatever it is.
         if hits == []:
             hits = _http.get("nominatim", "search", {"q": context, "format": "jsonv2", "limit": 1})
@@ -304,7 +305,8 @@ def _land(item, label, found):
             kind = OSM_TYPES.get(properties.get("osm_type"))
             ref = "%s%d" % (kind, properties["osm_id"]) if kind else None
             point = (feature.get("geometry") or {}).get("coordinates") or [None, None]
-            close = None not in point and abs(point[1] - near["lat"]) <= NEARBY and abs(point[0] - near["lon"]) <= NEARBY
+            longitude, latitude = point
+            close = None not in point and max(abs(latitude - near["lat"]), abs(longitude - near["lon"])) <= NEARBY
             tags = {properties.get("osm_key") or "": properties.get("osm_value")}
             kept(ref, tags, [properties.get("name")], named=close)
 
