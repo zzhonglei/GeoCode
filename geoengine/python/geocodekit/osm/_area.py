@@ -10,7 +10,6 @@ from geocodekit.osm._elements import Invalid
 
 # Overpass slows with each vertex of a polygon it filters by: a ring with more is queried by its convex hull, and an
 # area of more parts than this by the box around them all. Either holds the area whole, and is narrowed back after.
-# The kernel tells GeoAgent of the parts (Area in kernel/packages/core/src/geocode/osm.ts).
 RING_VERTICES = 1000
 PARTS = 8
 # The kinds of element an area holding a part of the study area may be, for the kinds a statement selects.

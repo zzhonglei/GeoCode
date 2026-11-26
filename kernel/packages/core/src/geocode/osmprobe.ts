@@ -17,11 +17,11 @@ export const Input = Schema.Struct({
   area: GeoOsm.Area,
   term: Schema.optionalKey(Schema.String).annotate({
     description:
-      'An everyday word or phrase for a kind of thing, in English, whatever language the user writes in, such as "hospital" or "bus stop"',
+      'An everyday English word for a kind of thing, such as "hospital" or "bus stop": counts every tag OSM uses for it',
   }),
   tags: Schema.optionalKey(GeoOsm.Tags),
   keys: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMinLength(1), Schema.isMaxLength(5))).annotate({
-    description: 'Up to 5 tag keys whose values to list, such as ["amenity", "shop"]',
+    description: 'Tag keys, such as ["amenity", "shop"]: counts the values each takes',
   }),
   theme: Schema.optionalKey(GeoOsm.Theme),
 })
@@ -81,8 +81,14 @@ const WHY = {
   deprecated: (preset: string) => `deprecated tagging of ${preset}`,
 }
 
+/** Why a server stopped early, in plain words, as its remark says: what to do about each differs. */
+const cause = (remark: string) =>
+  /timed out/i.test(remark) ? " (it ran out of time)" : /out of memory/i.test(remark) ? " (it ran out of memory)" : ""
+
 const answer = (looked: typeof Looked.Type) => {
-  const stopped = looked.remark ? [`The server stopped early, so the counts may be low: ${looked.remark}`] : []
+  const stopped = looked.remark
+    ? [`The server stopped before it finished counting${cause(looked.remark)}, so the counts may be low.`]
+    : []
   const uncounted =
     "uncounted" in looked && looked.uncounted.length
       ? [`Not counted before the server stopped: ${looked.uncounted.join(", ")}`]
@@ -94,7 +100,7 @@ const answer = (looked: typeof Looked.Type) => {
     const found = looked.rows.filter((row) => row.total > 0)
     const none = looked.rows.filter((row) => row.total === 0)
     return [
-      `Tags for "${looked.term}" in ${looked.area}, by OSM's tagging conventions, with how many features carry each:`,
+      `Tags OSM uses for "${looked.term}", with how many features in ${looked.area} carry each:`,
       ...found.map((row) => `${row.filter}: ${counted(row)}, ${WHY[row.why](row.preset)}`),
       ...(none.length
         ? [`None in the area: ${none.map((row) => `${row.filter} (${WHY[row.why](row.preset)})`).join(", ")}`]
@@ -119,7 +125,7 @@ const answer = (looked: typeof Looked.Type) => {
       const others = key.others ? `; ${key.others} other values on ${key.others_features} features` : ""
       return `${key.key}, on ${key.features.toLocaleString("en-US")} features: ${values || "none"}${others}`
     }),
-    ...(looked.sampled ? ["The area has more features than were read; these are the values of those read."] : []),
+    ...(looked.sampled ? ["The area has many features; these values are from part of them."] : []),
     ...stopped,
   ].join("\n")
 }

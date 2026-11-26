@@ -1,8 +1,6 @@
-Count what an area holds in OpenStreetMap (OSM), to choose what to download from it. Returns counts, not the features. Give "area" and exactly one of:
+Count the OpenStreetMap (OSM) features in an area, to choose what to download. Returns counts, not the features. Give exactly one of "term", "tags", "keys" and "theme".
 
-- "term": an everyday English word or phrase, such as "hospital", "park" or "bus stop". Returns the tags of up to 6 kinds of thing matching it, some of them unrelated, each with how many features in the area carry it.
-- "tags": tag filters. Returns how many features in the area meet each, and how many meet any of them.
-- "theme": a common kind of data, such as "poi" or "roads". Returns how many features of it the area holds.
-- "keys": up to 5 tag keys, such as ["amenity", "shop"]. Returns each key's 30 most common values in the area, with how many features have each.
-
-Download with every tag of the kind wanted that has features, not only the most common. A download sizes itself, so there is no need to look before every one: look to choose tags, or to tell the user how much data there is.
+Examples:
+  {"area": "R65066", "term": "cafe"}
+  {"area": "bbox:25.01,121.53,25.03,121.55", "tags": ["amenity=hospital", "healthcare=hospital"]}
+  {"area": "around:25.0340,121.5645,1000", "keys": ["amenity", "shop"]}

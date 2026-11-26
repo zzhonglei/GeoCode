@@ -9,14 +9,13 @@ import { GeoEngine } from "./geoengine.js"
 
 /** The parameters the OSM tools share, as GeoAgent reads them. */
 export const Area = Schema.String.annotate({
-  // Its 8 parts are PARTS in geoengine/python/geocodekit/osm/_area.py.
   description:
-    'Where to look: the id of an area found with osmsearch, such as "R65066", or several joined by commas; "bbox:south,west,north,east" in degrees; "around:latitude,longitude,meters"; "around:<id>,meters" for an object and everything within that distance of it; or "file:<path>" of a boundary file in any coordinate system, with "|layername=<name>" for one of its layers. Latitude always comes first. An area of more than 8 separate parts is counted and asked for as the box around them all, so places far apart are better looked at and downloaded one at a time.',
+    'Where to look: the id of an area found with osmsearch, such as "R65066", or several joined by commas; "bbox:south,west,north,east" in degrees; "around:latitude,longitude,meters"; "around:<id>,meters" for an object and everything within that distance of it; or "file:<path>" of a boundary file in any coordinate system, with "|layername=<name>" for one of its layers. Latitude always comes first.',
 })
 
 export const Tags = Schema.Array(Schema.String).check(Schema.isMinLength(1)).annotate({
   description:
-    'Tag filters, any of which a feature may meet: "key=value"; "key" for any value; "key~regex"; "key!~regex" for the key with a value not matching, such as "amenity!~bench|waste_basket"; or conditions in brackets that must all hold, such as "[natural=water][water=reservoir]". Regexes are unanchored and case-sensitive. A candidate\'s category from osmsearch can be given as it stands.',
+    'Tag filters, any of which a feature may meet: "key=value"; "key" for any value; "key~regex"; "key!~regex" for the key with a value not matching, such as "amenity!~bench|waste_basket"; or conditions in brackets that must all hold, such as "[natural=water][water=reservoir]". Regexes are unanchored and case-sensitive.',
 })
 
 // The themes of THEMES in geoengine/python/geocodekit/osm/_themes.py; the interface names them by OSM_THEMES in
@@ -28,12 +27,12 @@ export const Theme = Schema.Literals(["poi", "aoi", "roads", "buildings", "water
 
 export const Fields = Schema.Array(Schema.String).annotate({
   description:
-    'Tag keys to keep as columns besides those kept anyway, such as ["name:en", "addr:full"]; ["*"] keeps every tag, in one column, osm_tags.',
+    'Tag keys to keep as columns besides those kept anyway, such as ["name:en", "addr:full"]: a download says which keys it dropped. ["*"] keeps every tag, in one column, osm_tags.',
 })
 
 export const Output = Schema.String.annotate({
   description:
-    'The GeoPackage to write, absolute or relative to the session\'s directory, such as "data/campus.gpkg". A file already there is never overwritten: the new one gets a number after its name.',
+    'The GeoPackage to write, absolute or relative to the session\'s directory, such as "data/campus.gpkg". A file already there is not overwritten: the new one is numbered.',
 })
 
 export const Label = Schema.String.annotate({
@@ -62,9 +61,8 @@ const failureMessage = (failure: GeoEngine.Failure, tool: string) => {
       : ""
     return `The look took longer than 5 minutes and was stopped.${queued}`
   }
-  if (failure.code === "too-large") {
-    return `OpenStreetMap's answer was too large to take (${failure.message}).${download ? " Nothing was written." : ""}`
-  }
+  if (failure.code === "too-large")
+    return `OpenStreetMap's answer was too large to take.${download ? " Nothing was written." : ""}`
   if (failure.code === "unwritable") return `Nothing was downloaded: no file can be written in ${failure.message}.`
   return `Something went wrong inside GeoCode${download ? ", and nothing was written" : ""}.`
 }

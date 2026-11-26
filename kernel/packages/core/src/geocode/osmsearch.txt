@@ -1,7 +1,1 @@
-Find OpenStreetMap (OSM) objects by name, such as a place, a campus, a lake, a park or a district. Returns up to 10 candidates, best first, each with its OSM id, what it is, its size, its names, where it is and its centre.
-
-Pass a candidate's id to osmgetobjects to download its shape, or an area's id as the area of osmprobe and osmgetfeatures. To find every object of a kind, such as all the cafés on a campus, use osmprobe and osmgetfeatures instead.
-
-- Search one name at a time, as the user says it.
-- Candidates include things named after the place, such as its stops, buildings or other campuses. Check what each is, where it is and how large before using its id. If more than one fits the user's words, ask the user which.
-- If nothing fits, try another form of the name, such as the full official name or the local name instead of an English one.
+Find OpenStreetMap (OSM) objects by name, such as a place, a campus, a lake, a park or a district, and return the candidates, best first. To find every object of a kind, such as all the cafés on a campus, use osmprobe and osmgetfeatures instead.

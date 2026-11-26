@@ -15,11 +15,11 @@ export const description = DESCRIPTION
 export const Input = Schema.Struct({
   name: Schema.String.annotate({
     description:
-      'The name to search for, as the user says it, such as "MIT", "武大" or "香港大學". Only the name: give where the place is in "context"',
+      'One name, as the user says it, such as "MIT", "武大" or "香港大學". Only the name: give where the place is in "context"',
   }),
   context: Schema.optionalKey(Schema.String).annotate({
     description:
-      'Where the place is, to tell places of the same name apart, such as "Cambridge, United States", "武汉" or "大安區": candidates there rank higher',
+      'Where the place is, such as "Cambridge, United States", "武汉" or "大安區": candidates there rank higher',
   }),
   category: Schema.optionalKey(Schema.String).annotate({
     description:
@@ -90,13 +90,17 @@ const candidateLines = (candidate: typeof Candidate.Type, index: number) => {
 
 const answer = (found: typeof Found.Type) => {
   const unplaced = [
-    ...(found.context && found.context_found === false ? [`No place named "${found.context}" was found.`] : []),
-    ...(found.context && found.context_found === null ? [`"${found.context}" could not be looked up.`] : []),
+    ...(found.context && found.context_found === false
+      ? [`The context "${found.context}" matched no place, so it did not narrow the search.`]
+      : []),
+    ...(found.context && found.context_found === null
+      ? [`The context "${found.context}" could not be looked up, so it did not narrow the search.`]
+      : []),
   ]
   const none = `No ${found.category ? `${found.category} object` : "object"} named "${found.name}" was found`
   // Said apart from a search that completed: the object may well be there.
   const missed = found.incomplete
-    ? `${none}, but part of the search did not complete, so it may still exist.`
+    ? `${none}, but the search could not be completed, so it may still exist.`
     : `${none}.`
   const listed = found.candidates.length
   if (!listed) return [...unplaced, missed].join("\n")
@@ -109,7 +113,7 @@ const answer = (found: typeof Found.Type) => {
   return [
     ...unplaced,
     ...(found.incomplete && !found.fallback
-      ? ["Part of the search did not complete, so these candidates may be incomplete."]
+      ? ["The search could not be completed, so some candidates may be missing."]
       : []),
     opening,
     "",

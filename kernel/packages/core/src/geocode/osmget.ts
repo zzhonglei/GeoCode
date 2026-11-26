@@ -19,10 +19,15 @@ export const ObjectsInput = Schema.Struct({
   // GeoEngine refuses more as well, by IDS in geoengine/python/geocodekit/osm/_download.py.
   ids: Schema.Array(Schema.String).check(Schema.isMinLength(1), Schema.isMaxLength(25)).annotate({
     description:
-      'OSM ids found with osmsearch, such as ["R65066", "W427818536"]: R for a relation, W for a way, N for a node. At most 25',
+      'OSM ids found with osmsearch, such as ["R65066", "W427818536"]: R for a relation, W for a way, N for a node',
   }),
   output: GeoOsm.Output,
-  fields: Schema.optionalKey(GeoOsm.Fields),
+  fields: Schema.optionalKey(
+    GeoOsm.Fields.annotate({
+      description:
+        'Tag keys to keep as columns besides those kept anyway, such as ["name:en", "addr:full"]: a download says which keys it dropped. ["*"] keeps every tag, in one column, osm_tags. Address tags (addr:*) come only when named here.',
+    }),
+  ),
   description: GeoOsm.Label,
 })
 
@@ -32,7 +37,7 @@ export const FeaturesInput = Schema.Struct({
   theme: Schema.optionalKey(GeoOsm.Theme),
   geometry: Schema.optionalKey(Schema.Literals(["original", "point"])).annotate({
     description:
-      '"original" (the default, but for the theme "poi") keeps each feature as mapped; "point" makes each one a point on or inside it, and records whether it was mapped as a point, a line or an area in a column, original_geometry',
+      '"original" (the default, but for the theme "poi") keeps each feature as mapped; "point" makes each one a point on or inside it: use it for places, which are mapped as points and areas alike',
   }),
   fields: Schema.optionalKey(GeoOsm.Fields),
   output: GeoOsm.Output,

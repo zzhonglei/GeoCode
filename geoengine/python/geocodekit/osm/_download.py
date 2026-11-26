@@ -208,12 +208,22 @@ def _counted(area, theme, total, tasks):
     return (total if total is not None else None if uncounted else summed), sorted(parts)
 
 
+def _stopped(remark):
+    """That the server stopped early, and why, in plain words, as its remark says: what to do about each differs."""
+    if "timed out" in remark:
+        return "OpenStreetMap's server stopped before it answered (it ran out of time)"
+    if "out of memory" in remark:
+        return "OpenStreetMap's server stopped before it answered (it ran out of memory)"
+    return "OpenStreetMap's server stopped before it answered"
+
+
 def _missing(gaps):
     """What is missing, in English, for the answer and the file's description."""
     texts = []
     for gap in gaps:
         if "part" in gap:
-            texts.append("the part %s: %s" % (",".join("%.5f" % value for value in gap["part"]), gap["said"]))
+            box = ",".join("%.5f" % value for value in gap["part"])
+            texts.append("the features in %s: %s" % (box, _stopped(gap["said"])))
         elif "absent" in gap:
             texts.append("OSM has no %s" % ", ".join(gap["absent"]))
         elif "unassembled" in gap:
@@ -226,7 +236,7 @@ def _missing(gaps):
             )
             texts.append("%s could not be downloaded: %s" % (", ".join(gap["undownloaded"]), why))
         else:
-            texts.append(gap["said"])
+            texts.append(_stopped(gap["said"]))
     return texts
 
 
