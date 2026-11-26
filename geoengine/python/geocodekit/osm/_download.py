@@ -398,6 +398,7 @@ def features(request):
         return {"refused": many.count, "limit": LIMIT}
     _steps.counted(total, len(parts))
     elements, gaps, stamps = _download(area, alternatives, parts, first)
+    _http.done()
     _steps.step("assemble")
     features, unassembled = _features(elements, area.exact)
     if unassembled:

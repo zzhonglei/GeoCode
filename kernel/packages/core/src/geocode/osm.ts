@@ -51,7 +51,7 @@ const failureMessage = (failure: GeoEngine.Failure, tool: string) => {
     // A look's limit, TIMING.look in GeoEngine's osm/index.ts.
     const minutes = Math.round((waitedFor(failure) ?? 0) / 60)
     const queued = minutes
-      ? ` It waited ${minutes} minute${minutes === 1 ? "" : "s"} for a download to finish first.`
+      ? ` It waited ${minutes} minute${minutes === 1 ? "" : "s"} behind another look or download.`
       : ""
     return `The look took longer than 5 minutes and was stopped.${queued}`
   }

@@ -387,6 +387,12 @@ def _release(index, verdict):
     _tell_state()
 
 
+def done():
+    """Tells GeoEngine the call asks Overpass no more: the look or download waiting behind it may begin."""
+    if _tool.report:
+        _tool.report({"type": "released"})
+
+
 def overpass(query, seconds, tries=None):
     """Overpass's answer to a query. Given `tries`, as for a query whose answer can be done without, at most that many
     instances not paused are asked in turn, from the one that answered last, each waited for `seconds`. Otherwise the

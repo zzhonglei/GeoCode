@@ -136,6 +136,8 @@ const Event = Schema.Union([
   Shown,
   Schema.Struct({ type: Schema.Literal("overpass"), index: Schema.Number }),
   Schema.Struct({ type: Schema.Literal("paused"), index: Schema.Number, seconds: Schema.Number }),
+  // The call asks Overpass no more: the one waiting behind it may begin.
+  Schema.Struct({ type: Schema.Literal("released") }),
   Schema.Struct({ type: Schema.Literal("partial"), path: Schema.String }),
   Schema.Struct({ type: Schema.Literal("result"), result: Schema.Unknown }),
   Schema.Struct({
@@ -194,8 +196,9 @@ export const capability = (locks: string, services: Services = SERVICES, timing:
     const status = yield* Status.Service
     const runtime = yield* Runtime.Service
     const environment = yield* Deferred.make<string>()
-    // Looks and downloads ask Overpass, whose public instances give an IP address a few slots and whose policy rules
-    // out parallel scripts: one at a time, each spreading its own queries over the instances.
+    // Looks and downloads by area ask Overpass, whose public instances give an IP address a few slots and whose policy
+    // rules out parallel scripts: one at a time, each spreading its own queries over the instances, until it asks
+    // Overpass no more.
     const asking = yield* Semaphore.make(1)
     // The Overpass instance that answered last, where the next search starts rather than waiting out one found busy;
     // and when each instance found busy may be asked again, by any call.
@@ -227,7 +230,7 @@ export const capability = (locks: string, services: Services = SERVICES, timing:
       ),
     )
 
-    const call = (action: Action, params: object, context: Engine.MethodContext) =>
+    const call = (action: Action, params: object, context: Engine.MethodContext, released: () => void = () => {}) =>
       Effect.gen(function* () {
         const python = yield* base
         const request = {
@@ -249,21 +252,23 @@ export const capability = (locks: string, services: Services = SERVICES, timing:
           paused: (index, seconds) => {
             pausedUntil[index] = Date.now() + seconds * 1000
           },
+          released,
         })
       })
 
     /**
-     * A look or a download, once the one before it has ended. Its row is told, besides what the Python tells, when it
-     * waits and when it begins.
+     * A look or a download by area, once the one before it has ended or asks Overpass no more. Its row is told,
+     * besides what the Python tells, when it waits and when it begins.
      */
     const queued = (
-      running: Effect.Effect<unknown, Engine.Failure>,
+      running: (released: () => void) => Effect.Effect<unknown, Engine.Failure>,
       context: Engine.MethodContext,
       begins: () => void = () => {},
     ) =>
       Effect.suspend(() => {
         // Given back by whether it was taken, not by how far the call got: a look's limit may end it in between.
         let held = false
+        const give = Effect.suspend(() => (held ? ((held = false), Semaphore.release(asking, 1)) : Effect.void))
         return Effect.gen(function* () {
           held = yield* Semaphore.takeIfAvailable(asking, 1)
           if (!held) {
@@ -273,8 +278,8 @@ export const capability = (locks: string, services: Services = SERVICES, timing:
             context.progress({ osm: { type: "started" } })
           }
           begins()
-          return yield* running
-        }).pipe(Effect.ensuring(Effect.suspend(() => (held ? Semaphore.release(asking, 1) : Effect.void))))
+          return yield* running(() => Effect.runSync(give))
+        }).pipe(Effect.ensuring(give))
       })
 
     const method =
@@ -282,9 +287,10 @@ export const capability = (locks: string, services: Services = SERVICES, timing:
       (raw, context) =>
         Effect.gen(function* () {
           const params = yield* validate(action, raw)
-          const running = call(action, params, context)
-          // A search's queries can be done without and are brief: it does not wait behind a download.
-          if (action === "search") return yield* running
+          const running = (released: () => void) => call(action, params, context, released)
+          // A search, and a download by id, ask Nominatim first, and Overpass at most once, for few objects or names:
+          // they do not wait behind a download.
+          if (action === "search" || action === "objects") return yield* call(action, params, context)
           if (action !== "probe") return yield* queued(running, context)
           const asked = Date.now()
           let begun: number | undefined
@@ -335,10 +341,14 @@ function cancelled(signal: AbortSignal) {
   })
 }
 
-/** What a call's Python tells of the Overpass instances, which GeoEngine keeps for the calls after it. */
+/**
+ * What a call's Python tells of the Overpass instances, which GeoEngine keeps for the calls after it, and when it asks
+ * them no more.
+ */
 interface Learned {
   readonly answered: (index: number) => void
   readonly paused: (index: number, seconds: number) => void
+  readonly released: () => void
 }
 
 /** Runs a call's Python, passing what it tells on to its row and what it learns of the instances to `learned`. */
@@ -367,6 +377,7 @@ function execute(
     if (isShown(event)) context.progress({ osm: event })
     if (event.type === "overpass") learned.answered(event.index)
     if (event.type === "paused") learned.paused(event.index, event.seconds)
+    if (event.type === "released") learned.released()
     if (event.type === "partial" && PARTIAL.test(path.basename(event.path))) partials.add(event.path)
     if (event.type === "result") outcome = { result: event.result }
     if (event.type === "failure") outcome = event

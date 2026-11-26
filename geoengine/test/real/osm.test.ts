@@ -910,3 +910,68 @@ test("a download by id no service has an object for asks Nominatim for it once",
     await services.close()
   }
 })
+
+test("a download by id does not wait behind a download by area", { skip: missing }, async () => {
+  const services = await serve({
+    nominatim: (where) =>
+      where === "lookup" ? looked(place("way", 1, "building=yes", polygon(0, 0, 0.01, 0.01))) : { json: {} },
+    // The download by area waits three seconds for Overpass's answer.
+    overpass: (query) => ({ after: 3000, reply: first(query, 1, [building(2, 0.1, 0.1, 0.2, 0.2)]) }),
+  })
+  const engine = await start(base, services.services)
+  try {
+    const ended: string[] = []
+    const area = engine
+      .response(
+        engine.send("features", {
+          area: "bbox:0,0,1,1",
+          tags: ["building"],
+          output: path.join(engine.directory, "area.gpkg"),
+        }),
+      )
+      .finally(() => ended.push("area"))
+    const byId = await engine.call("objects", { ids: ["W1"], output: path.join(engine.directory, "w1.gpkg") })
+    ended.push("id")
+    assert.ok(byId.ok, JSON.stringify(byId))
+    assert.ok((await area).ok)
+    // Guards against a download Nominatim answers at once waiting for the download by area to end.
+    assert.deepEqual(ended, ["id", "area"])
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
+test(
+  "a download by area lets the call waiting behind it begin once it asks Overpass no more",
+  { skip: missing },
+  async () => {
+    // Many buildings, which the download takes a while to assemble and write once Overpass has answered.
+    const buildings = Array.from({ length: 3000 }, (_, index) => {
+      const [south, west] = [Math.floor(index / 60) * 0.015, (index % 60) * 0.015]
+      return building(index + 1, south, west, south + 0.005, west + 0.005)
+    })
+    const services = await serve({
+      overpass: (query) => (isFirst(query) ? first(query, buildings.length, buildings) : counts(4)),
+    })
+    const engine = await start(base, services.services)
+    try {
+      const download = engine.send("features", {
+        area: "bbox:0,0,1,1",
+        tags: ["building"],
+        output: path.join(engine.directory, "many.gpkg"),
+      })
+      const look = engine.send("probe", { area: "bbox:0,0,1,1", tags: ["amenity"] })
+      const downloaded = await engine.response(download)
+      const ended = Date.now()
+      assert.ok(downloaded.ok, JSON.stringify(downloaded))
+      assert.ok((await engine.response(look)).ok)
+      const looking = queriesOf(services.asked).find((request) => !isFirst(request.query))!
+      // Guards against the look waiting while the download assembles and writes what it asks Overpass for no more.
+      assert.ok(looking.at < ended, `asked ${looking.at - ended} ms after the download ended`)
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
