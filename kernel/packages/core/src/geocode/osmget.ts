@@ -28,10 +28,11 @@ export const ObjectsInput = Schema.Struct({
 
 export const FeaturesInput = Schema.Struct({
   area: GeoOsm.Area,
-  tags: GeoOsm.Tags,
+  tags: Schema.optionalKey(GeoOsm.Tags),
+  theme: Schema.optionalKey(GeoOsm.Theme),
   geometry: Schema.optionalKey(Schema.Literals(["original", "point"])).annotate({
     description:
-      '"original" (the default) keeps each feature as mapped; "point" makes each one a point on or inside it, and records whether it was mapped as a point, a line or an area in a column, original_geometry',
+      '"original" (the default, but for the theme "poi") keeps each feature as mapped; "point" makes each one a point on or inside it, and records whether it was mapped as a point, a line or an area in a column, original_geometry',
   }),
   fields: Schema.optionalKey(GeoOsm.Fields),
   output: GeoOsm.Output,
@@ -134,16 +135,25 @@ export const makeFeatures = (
   execute: (input: typeof FeaturesInput.Type, context: Tool.Context) =>
     run(
       Effect.gen(function* () {
+        // Refused before the user is asked, as the download itself would refuse it.
+        if ((input.tags === undefined) === (input.theme === undefined)) {
+          const invalid = new GeoEngine.Failure({
+            code: "invalid-params",
+            message: "give exactly one of tags and theme",
+          })
+          return yield* GeoOsm.failed(featuresName, context)(invalid)
+        }
         const output = yield* access.resolve({ path: input.output, kind: "file" })
         const area = yield* GeoOsm.resolveArea(access, input.area)
         const params = {
           area,
-          tags: input.tags,
+          ...(input.tags ? { tags: input.tags } : {}),
+          ...(input.theme ? { theme: input.theme } : {}),
           output: output.absolute,
           ...(input.geometry ? { geometry: input.geometry } : {}),
           ...(input.fields ? { fields: input.fields } : {}),
         }
-        const what = `${input.tags.join(", ")} in ${input.area}`
+        const what = `${input.theme ? `the ${input.theme} theme` : (input.tags ?? []).join(", ")} in ${input.area}`
         return { tool: featuresName, action: "features", label: input.description, output, params, what } as const
       }),
       permission,

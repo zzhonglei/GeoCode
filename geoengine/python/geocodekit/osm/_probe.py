@@ -1,9 +1,9 @@
 """Looking at what an area holds before downloading: the tags an English word names and how
-many of each, how many features tag filters meet, or which values some keys take."""
+many of each, how many features tag filters or a theme meet, or which values some keys take."""
 
 from collections import Counter
 
-from geocodekit.osm import _area, _filters, _http, _presets
+from geocodekit.osm import _area, _filters, _http, _presets, _themes
 from geocodekit.osm._elements import Invalid
 
 SECONDS = 120
@@ -25,11 +25,15 @@ def _counted(area, alternatives):
     if len(alternatives) > 1:
         statements += "%s;out count;" % area.select(alternatives)
     answer = _http.overpass("[out:json][timeout:%d];%s" % (SECONDS, statements), SECONDS)
-    counts = [
+    return _tallied(answer), answer
+
+
+def _tallied(answer):
+    """The counts of an answer to `out count`, one for each statement the server got to, in order."""
+    return [
         {kind: int(element["tags"][kind]) for kind in ("nodes", "ways", "relations", "total")}
         for element in answer["elements"]
     ]
-    return counts, answer
 
 
 def _rows(term):
@@ -54,9 +58,9 @@ def _rows(term):
 
 
 def probe(request):
-    asked = [name for name in ("term", "tags", "keys") if request.get(name)]
+    asked = [name for name in ("term", "tags", "keys", "theme") if request.get(name)]
     if len(asked) != 1:
-        raise Invalid("give exactly one of term, tags and keys")
+        raise Invalid("give exactly one of term, tags, keys and theme")
     area = _area.parse(request["area"])
     # Those the server stopped before counting are named apart: not counted is not that none are there.
     if asked == ["term"]:
@@ -89,6 +93,15 @@ def probe(request):
             "together": together,
             "remark": answer.get("remark"),
         }
+    if asked == ["theme"]:
+        theme = _themes.named(request["theme"])
+        statement = "%s;out count;" % area.select(theme.alternatives, elements=theme.elements)
+        answer = _http.overpass("[out:json][timeout:%d];%s" % (SECONDS, statement), SECONDS)
+        counts = _tallied(answer)
+        rows = [dict(counts[0], filter=request["theme"])] if counts else []
+        uncounted = [] if counts else [request["theme"]]
+        remark = answer.get("remark")
+        return {"area": area.text, "rows": rows, "uncounted": uncounted, "together": None, "remark": remark}
     keys = request["keys"]
     if len(keys) > KEYS:
         raise Invalid("%d keys is more than %d; look at them in turns" % (len(keys), KEYS))

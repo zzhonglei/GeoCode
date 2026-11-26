@@ -1147,3 +1147,70 @@ test(
     }
   },
 )
+
+test("a theme of roads asks for ways alone and keeps their lines", { skip: missing }, async () => {
+  // A street, a crossing on it, and a pedestrian square: highway tags all three, only the first is a road.
+  const street = {
+    type: "way",
+    id: 1,
+    tags: { highway: "residential" },
+    geometry: ring([
+      [0.1, 0.1],
+      [0.1, 0.5],
+    ]),
+  }
+  const crossing = { type: "node", id: 2, lat: 0.1, lon: 0.3, tags: { highway: "crossing" } }
+  const plaza = {
+    type: "way",
+    id: 3,
+    tags: { highway: "pedestrian", area: "yes" },
+    geometry: square(0.2, 0.2, 0.3, 0.3),
+  }
+  const services = await serve({ overpass: overpass(3, [street, crossing, plaza]) })
+  const engine = await start(base, services.services)
+  try {
+    const done = await engine.call("features", {
+      area: "bbox:0,0,1,1",
+      theme: "roads",
+      output: path.join(engine.directory, "roads.gpkg"),
+    })
+    assert.ok(done.ok, JSON.stringify(done))
+    // Guards against the crossings, signals and stops of a city's streets downloaded and written as roads.
+    assert.deepEqual((done.result as { layers: object }).layers, { lines: 1 })
+    const [asked] = queries(services.asked)
+    assert.match(asked, /\(way\["highway"\]/)
+    assert.doesNotMatch(asked, /nwr\["highway"\]/)
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
+test("a theme of all the data keeps every tag and asks for no relation but areas", { skip: missing }, async () => {
+  const cafe = { type: "node", id: 1, lat: 0.5, lon: 0.5, tags: { amenity: "cafe", "name:ja": "カフェ" } }
+  const services = await serve({ overpass: overpass(2, [cafe, building(2, 0.1, 0.1, 0.2, 0.2)]) })
+  const engine = await start(base, services.services)
+  try {
+    const done = await engine.call("features", {
+      area: "bbox:0,0,1,1",
+      theme: "all",
+      output: path.join(engine.directory, "all.gpkg"),
+    })
+    assert.ok(done.ok, JSON.stringify(done))
+    const result = done.result as { fields: string[]; dropped: unknown[] }
+    // Guards against tags of every kind dropped, or each made a column of its own.
+    assert.ok(result.fields.includes("osm_tags"), JSON.stringify(result.fields))
+    assert.deepEqual(result.dropped, [])
+    // Guards against the routes, boundaries and islands passing through the area, or holding it, downloaded whole,
+    // far beyond it.
+    const [asked] = queries(services.asked)
+    assert.match(asked, /\(nw\[~"\."~"\."\]\(/)
+    assert.match(asked, /;rel\["type"="multipolygon"\]\[!"place"\]\(/)
+    assert.doesNotMatch(asked, /nwr\[~/)
+    assert.doesNotMatch(asked, /rel\(pivot\.held\d+\)\[~/)
+    assert.match(asked, /rel\(pivot\.held0\)\["type"="multipolygon"\]\[!"place"\];/)
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})

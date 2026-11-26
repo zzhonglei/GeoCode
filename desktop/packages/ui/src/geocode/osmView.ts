@@ -4,7 +4,7 @@ import type { Locale } from '@/lib/i18n';
 import type { Part, ToolPart } from '@/lib/opencode/model';
 
 import type { GeoTool } from './geoTools';
-import { type Kind, OSM_STEPS, osmText, type OsmStep, type OsmText } from './osmText';
+import { type Kind, OSM_STEPS, OSM_THEMES, osmText, type OsmStep, type OsmText } from './osmText';
 import { descriptionOf, wasDeclined, wasInterrupted } from './runLines';
 
 /** The OSM tools, each call a row of its own. */
@@ -23,7 +23,15 @@ const NETWORK: readonly OsmStep[] = ['area', 'download'];
 const filled = z.string().trim().min(1).optional().catch(undefined);
 const list = z.array(z.string()).optional().catch(undefined);
 const callInput = z
-  .object({ name: filled, context: filled, category: filled, term: filled, tags: list, keys: list })
+  .object({
+    name: filled,
+    context: filled,
+    category: filled,
+    term: filled,
+    tags: list,
+    keys: list,
+    theme: z.enum(OSM_THEMES).optional().catch(undefined),
+  })
   .catch({});
 
 /** How a call failed, as the kernel kept it: its kind, the server's words, and how long a stalled call waited. */
@@ -255,12 +263,16 @@ export const osmProbeView = (part: ToolPart, locale: Locale) => {
       });
     }
   } else if (result && 'rows' in result) {
-    const bars = result.rows.filter((row) => row.total > 0).map((row) => ({ label: row.filter, count: row.total }));
+    // A theme's one count, by the theme's name.
+    const labelled = (filter: string) => (input.theme ? words.themes[input.theme] : filter);
+    const bars = result.rows
+      .filter((row) => row.total > 0)
+      .map((row) => ({ label: labelled(row.filter), count: row.total }));
     groups.push({
       bars,
       shown: bars.length,
-      zeros: result.rows.filter((row) => row.total === 0).map((row) => row.filter),
-      uncounted: result.uncounted,
+      zeros: result.rows.filter((row) => row.total === 0).map((row) => labelled(row.filter)),
+      uncounted: result.uncounted.map(labelled),
       // Not the sum: a feature may carry several of the tags.
       foot: result.together ? words.anyOf(count(result.together.total)) : undefined,
     });
@@ -280,7 +292,11 @@ export const osmProbeView = (part: ToolPart, locale: Locale) => {
   if (result?.remark) notes.push({ tone: 'warning', text: words.stoppedEarly, said: result.remark });
   return {
     title: words.probe,
-    description: input.term ?? input.tags?.join(', ') ?? (input.keys ? words.values(input.keys.join(', ')) : ''),
+    description:
+      input.term ??
+      input.tags?.join(', ') ??
+      (input.theme ? words.themes[input.theme] : undefined) ??
+      (input.keys ? words.values(input.keys.join(', ')) : ''),
     running,
     doing: running && parsed?.queued ? words.queued : undefined,
     bad: error !== undefined,
@@ -474,7 +490,12 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
     if (!result.gaps.some((gap) => 'said' in gap || 'unassembled' in gap)) {
       notes.push({
         tone: 'info',
-        text: part.tool === 'osmgetfeatures' ? words.empty((input.tags ?? []).join(', ')) : words.emptyObjects,
+        text:
+          part.tool === 'osmgetfeatures'
+            ? input.theme
+              ? words.emptyTheme(words.themes[input.theme])
+              : words.empty((input.tags ?? []).join(', '))
+            : words.emptyObjects,
       });
     }
     notes.push(...result.gaps.map((missing) => gapNote(words, missing)));

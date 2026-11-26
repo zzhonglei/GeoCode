@@ -13,6 +13,8 @@ from geocodekit.osm._elements import Invalid
 # The kernel tells GeoAgent of the parts (Area in kernel/packages/core/src/geocode/osm.ts).
 RING_VERTICES = 1000
 PARTS = 8
+# The kinds of element an area holding a part of the study area may be, for the kinds a statement selects.
+HOLDING = {"nwr": ("way", "rel"), "wr": ("way", "rel"), "nw": ("way",), "way": ("way",), "rel": ("rel",)}
 # Below what a degree of latitude spans anywhere, so the box around a circle always holds it.
 METERS_PER_DEGREE = 110000.0
 SECONDS = 120
@@ -35,15 +37,17 @@ class Area:
         self.points = points
         self.exact = exact
 
-    def select(self, alternatives, cell=None):
-        """The union of the features meeting any alternative in the area, within a cell of it when given one. With
-        them, the areas holding a point inside a part: one holding the whole part has none of its ways in it, so no
-        box or polygon filter finds it, as a lake around a study area on it. A point is asked in the cell holding it,
-        so that an area many cells lie in is downloaded once."""
+    def select(self, alternatives, cell=None, elements=None):
+        """The union of the features meeting any alternative in the area, each of the kinds of element given for it
+        as Overpass writes them, every kind when none is, within a cell of the area when given one. With them, the
+        areas holding a point inside a part: one holding the whole part has none of its ways in it, so no box or
+        polygon filter finds it, as a lake around a study area on it. A point is asked in the cell holding it, so that
+        an area many cells lie in is downloaded once."""
         within = "" if cell is None else "(%s)" % ",".join("%.7f" % value for value in cell)
+        kinds = elements or ["nwr"] * len(alternatives)
         statements = [
-            "nwr%s%s%s;" % (_filters.clause(alternative), clause, within)
-            for alternative in alternatives
+            "%s%s%s%s;" % (kind, _filters.clause(alternative), clause, within)
+            for alternative, kind in zip(alternatives, kinds)
             for clause in self.clauses
         ]
         holding = []
@@ -52,9 +56,9 @@ class Area:
                 continue
             holding.append("is_in(%.7f,%.7f)->.held%d;" % (latitude, longitude, index))
             statements += [
-                "%s(pivot.held%d)%s;" % (kind, index, _filters.clause(alternative))
-                for alternative in alternatives
-                for kind in ("way", "rel")
+                "%s(pivot.held%d)%s;" % (element, index, _filters.clause(alternative))
+                for alternative, kind in zip(alternatives, kinds)
+                for element in HOLDING[kind]
             ]
         return "%s(%s)" % ("".join(holding), "".join(statements))
 

@@ -1,4 +1,4 @@
-"""The two downloads: OSM objects by id, and the features meeting tag filters in an area. A
+"""The two downloads: OSM objects by id, and the features of a theme, or meeting tag filters, in an area. A
 download's first query counts its features, and brings them too when one request can: one with more is split into parts
 by the counts of a grid of cells the same query gives, a part that still fails is split again, and one too large for
 the public services altogether is refused before anything is downloaded. The parts are downloaded on every Overpass
@@ -8,7 +8,19 @@ import threading
 from collections import deque
 from datetime import datetime, timezone
 
-from geocodekit.osm import _area, _elements, _filters, _geometry, _http, _lookup, _output, _presets, _records, _steps
+from geocodekit.osm import (
+    _area,
+    _elements,
+    _filters,
+    _geometry,
+    _http,
+    _lookup,
+    _output,
+    _presets,
+    _records,
+    _steps,
+    _themes,
+)
 
 # How many features one request asks for at most, and a download at most; deeper than DEPTH, a part is not split.
 PART = 200000
@@ -32,8 +44,8 @@ class TooMany(Exception):
         self.count = count
 
 
-def _query(area, alternatives, cell, output, seconds):
-    return "[out:json][timeout:%d];%s;%s" % (seconds, area.select(alternatives, cell), output)
+def _query(area, theme, cell, output, seconds):
+    return "[out:json][timeout:%d];%s;%s" % (seconds, area.select(theme.alternatives, cell, theme.elements), output)
 
 
 def _quarters(box):
@@ -57,14 +69,14 @@ def _cells(node):
     return [cell for quarter in quarters for cell in _cells(quarter)] if quarters else [box]
 
 
-def _first(area, alternatives, cells):
+def _first(area, theme, cells):
     """The first query of a download: how many features there are; then the features themselves when one request can
     download them, else each cell's count, unless there are more than a download may have."""
     grid = "".join("nwr.all(%s);out count;" % ",".join("%.7f" % value for value in cell) for cell in cells)
     return (
         "[out:json][timeout:%d];%s->.all;.all out count;"
         "if (all.count(nwr) <= %d) {.all out geom;} else {if (all.count(nwr) <= %d) {%s}}"
-        % (SECONDS, area.select(alternatives), PART, LIMIT, grid)
+        % (SECONDS, area.select(theme.alternatives, elements=theme.elements), PART, LIMIT, grid)
     )
 
 
@@ -89,8 +101,8 @@ def _gridded(area, node, counts):
     return parts, dense
 
 
-def _count(area, alternatives, cell):
-    answer = _http.overpass(_query(area, alternatives, cell, "out count;", COUNT_SECONDS), COUNT_SECONDS)
+def _count(area, theme, cell):
+    answer = _http.overpass(_query(area, theme, cell, "out count;", COUNT_SECONDS), COUNT_SECONDS)
     if answer.get("remark"):
         return None
     return int(answer["elements"][0]["tags"]["total"])
@@ -137,13 +149,13 @@ def _shared(tasks, work):
             raise failure
 
 
-def plan(area, alternatives):
+def plan(area, theme):
     """How many features there are, None when the server could not count them; the parts to download, each a box of the
     area or None for all of it; and the first query's answer when it brought them all."""
     tree = _tree(area.bounds)
     cells = _cells(tree)
     try:
-        answer = _http.overpass(_first(area, alternatives, cells), SECONDS)
+        answer = _http.overpass(_first(area, theme, cells), SECONDS)
     except _http.TooLarge:
         # Few enough to be asked for at once, but more than one answer may hold.
         return None, _quarters(area.bounds), None
@@ -151,7 +163,7 @@ def plan(area, alternatives):
     remark = answer.get("remark")
     if not counts:
         # The server stopped before it had counted them: the quarters are counted next.
-        return _counted(area, alternatives, None, [(quarter, 1) for quarter in _quarters(area.bounds)]) + (None,)
+        return _counted(area, theme, None, [(quarter, 1) for quarter in _quarters(area.bounds)]) + (None,)
     total = counts[0]
     if total > LIMIT:
         raise TooMany(total)
@@ -160,13 +172,13 @@ def plan(area, alternatives):
         return (total, _quarters(area.bounds), None) if remark else (total, [None], answer)
     if remark or len(counts) != 1 + len(cells):
         # The server stopped before it had counted every cell: the quarters are counted next.
-        return _counted(area, alternatives, total, [(quarter, 1) for quarter in _quarters(area.bounds)]) + (None,)
+        return _counted(area, theme, total, [(quarter, 1) for quarter in _quarters(area.bounds)]) + (None,)
     parts, dense = _gridded(area, tree, dict(zip(cells, counts[1:])))
     tasks = [(quarter, GRID + 1) for cell in dense for quarter in _quarters(cell)]
-    return total, sorted(parts + _counted(area, alternatives, total, tasks)[1]), None
+    return total, sorted(parts + _counted(area, theme, total, tasks)[1]), None
 
 
-def _counted(area, alternatives, total, tasks):
+def _counted(area, theme, total, tasks):
     """The parts the boxes of the tasks are downloaded in, counting each and, when it has too many for one request, its
     quarters; with how many features there are: `total`, or, when it is None, what the parts count, as long as every
     part was counted. A feature crossing a part's edge is counted in each."""
@@ -178,7 +190,7 @@ def _counted(area, alternatives, total, tasks):
     def counted(task):
         nonlocal summed, uncounted
         box, depth = task
-        count = _count(area, alternatives, box)
+        count = _count(area, theme, box)
         if count == 0:
             return []
         if count is not None and count <= PART or depth == DEPTH:
@@ -218,7 +230,7 @@ def _missing(gaps):
     return texts
 
 
-def _download(area, alternatives, parts, first):
+def _download(area, theme, parts, first):
     """The elements of the parts, each once and in Overpass's order, what is missing and the times of their data. A part
     the server stopped early is split again; the tool row is told how many parts are done as each is. The first query's
     answer, when it brought them all, is the only part's."""
@@ -238,7 +250,7 @@ def _download(area, alternatives, parts, first):
         nonlocal done
         index, box, depth = task
         try:
-            answer = _http.overpass(_query(area, alternatives, box, "out geom;", SECONDS), SECONDS)
+            answer = _http.overpass(_query(area, theme, box, "out geom;", SECONDS), SECONDS)
             remark = answer.get("remark")
         except _http.TooLarge as error:
             answer, remark = None, str(error)
@@ -403,27 +415,32 @@ def objects(request):
 
 
 def features(request):
-    alternatives = _filters.parse_all(request["tags"])
-    geometry = request.get("geometry", "original")
+    theme = _themes.asked(request)
+    geometry = request.get("geometry", theme.geometry)
     _output.ready(request["output"])
     _steps.step("area")
     area = _area.parse(request["area"])
     _steps.step("download")
     try:
-        total, parts, first = plan(area, alternatives)
+        total, parts, first = plan(area, theme)
     except TooMany as many:
         return {"refused": many.count, "limit": LIMIT}
     _steps.counted(total, len(parts))
-    elements, gaps, stamps = _download(area, alternatives, parts, first)
+    elements, gaps, stamps = _download(area, theme, parts, first)
     _http.done()
     _steps.step("assemble")
     features, unassembled = _features(elements, area.exact)
+    if theme.kinds is not None:
+        features = [feature for feature in features if feature.kind in theme.kinds]
     if unassembled:
         gaps.append({"unassembled": unassembled})
     if not features:
         return {"empty": True, "missing": _missing(gaps), "gaps": gaps, "timestamp": min(stamps) if stamps else None}
-    named = _filters.keys(alternatives)
+    alternatives = theme.alternatives
+    named = [] if theme.every else _filters.keys(alternatives)
     # The kind the filters name, not what each feature also is: a building that is a restaurant is downloaded as one.
     worth = [key for alternative in alternatives for key in _presets.keys(_filters.exact(alternative) or {})]
-    what = "%s in %s" % (", ".join(_filters.text(alternative) for alternative in alternatives), _area.shown(area.text))
-    return _save(request["output"], features, named, worth, request.get("fields"), geometry, what, stamps, gaps)
+    asked = ([_records.ALL] if theme.every else []) + (request.get("fields") or [])
+    written = theme.title or ", ".join(_filters.text(alternative) for alternative in alternatives)
+    what = "%s in %s" % (written, _area.shown(area.text))
+    return _save(request["output"], features, named, worth, asked, geometry, what, stamps, gaps)

@@ -23,6 +23,7 @@ export const Input = Schema.Struct({
   keys: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMinLength(1), Schema.isMaxLength(5))).annotate({
     description: 'Up to 5 tag keys whose values to list, such as ["amenity", "shop"]',
   }),
+  theme: Schema.optionalKey(GeoOsm.Theme),
 })
 
 const Counted = Schema.Struct({
@@ -133,9 +134,9 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
     Effect.gen(function* () {
       const failed = GeoOsm.failed(name, context)
       // Refused before the user is asked, as the look itself would refuse it.
-      if ([input.term, input.tags, input.keys].filter(Boolean).length !== 1) {
+      if ([input.term, input.tags, input.keys, input.theme].filter(Boolean).length !== 1) {
         return yield* failed(
-          new GeoEngine.Failure({ code: "invalid-params", message: "give exactly one of term, tags and keys" }),
+          new GeoEngine.Failure({ code: "invalid-params", message: "give exactly one of term, tags, keys and theme" }),
         )
       }
       // A boundary file is only where to look, which GeoAgent has most likely read already: read's rules do not ask.

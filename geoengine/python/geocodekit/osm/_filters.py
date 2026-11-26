@@ -55,11 +55,17 @@ def quoted(text):
 
 
 def clause(alternative):
-    """The Overpass filter for an alternative; key!~regex holds only where the key is there."""
+    """The Overpass filter for an alternative; key!~regex holds only where the key is there, and the operator "!",
+    which only the themes write, where it is not. An alternative of no condition is met by any element that has a
+    tag."""
+    if not alternative:
+        return '[~"."~"."]'
     written = []
     for key, operator, value in alternative:
         if operator is None:
             written.append("[%s]" % quoted(key))
+        elif operator == "!":
+            written.append("[!%s]" % quoted(key))
         elif operator == "!~":
             written.append("[%s][%s!~%s]" % (quoted(key), quoted(key), quoted(value)))
         else:
@@ -70,6 +76,10 @@ def clause(alternative):
 def meets(alternative, tags):
     """Whether tags meet an alternative, as Overpass would judge them."""
     for key, operator, value in alternative:
+        if operator == "!":
+            if key in tags:
+                return False
+            continue
         if key not in tags:
             return False
         if operator == "=" and tags[key] != value:

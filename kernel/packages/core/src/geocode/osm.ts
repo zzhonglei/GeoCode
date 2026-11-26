@@ -19,6 +19,13 @@ export const Tags = Schema.Array(Schema.String).check(Schema.isMinLength(1)).ann
     'Tag filters, any of which a feature may meet: "key=value"; "key" for any value; "key~regex"; "key!~regex" for the key with a value not matching, such as "amenity!~bench|waste_basket"; or conditions in brackets that must all hold, such as "[natural=water][water=reservoir]". Regexes are unanchored and case-sensitive. A candidate\'s category from osmsearch can be given as it stands.',
 })
 
+// The themes of THEMES in geoengine/python/geocodekit/osm/_themes.py; the interface names them by OSM_THEMES in
+// desktop/packages/ui/src/geocode/osmText.ts.
+export const Theme = Schema.Literals(["poi", "aoi", "roads", "buildings", "water", "landuse", "all"]).annotate({
+  description:
+    'A common kind of data, instead of tag filters: "poi" for points of interest, "aoi" for named areas such as campuses, parks and housing estates, "roads", "buildings", "water", "landuse" for land use and land cover, or "all" for all of OSM\'s data but routes, boundaries and islands',
+})
+
 export const Fields = Schema.Array(Schema.String).annotate({
   description:
     'Tag keys to keep as columns besides those kept anyway, such as ["name:en", "addr:full"]; ["*"] keeps every tag, in one column, osm_tags.',

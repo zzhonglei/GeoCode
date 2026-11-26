@@ -9,6 +9,14 @@ export const OSM_STEPS = ['area', 'download', 'assemble', 'write'] as const;
 export type OsmStep = (typeof OSM_STEPS)[number];
 
 /**
+ * The themes a look or a download by area may name, as Theme in kernel/packages/core/src/geocode/osm.ts and THEMES in
+ * geoengine/python/geocodekit/osm/_themes.py list them.
+ */
+export const OSM_THEMES = ['poi', 'aoi', 'roads', 'buildings', 'water', 'landuse', 'all'] as const;
+
+export type OsmTheme = (typeof OSM_THEMES)[number];
+
+/**
  * What the OSM tools' rows say, in the interface's language: the tools' results are facts
  * the interface words itself. What a server said stays as it said it.
  */
@@ -26,6 +34,7 @@ export type OsmText = {
   card: {
     objects: string;
     tags: string;
+    theme: string;
     area: string;
     geometry: string;
     point: string;
@@ -41,9 +50,12 @@ export type OsmText = {
     /** The words before and after the tags a look counts. */
     counts: readonly [string, string];
     term: (term: string) => string;
+    /** What a look at a theme is about. */
+    themeCount: (theme: string) => string;
   };
   /** What a look at keys is about. */
   values: (keys: string) => string;
+  themes: Record<OsmTheme, string>;
   kinds: Record<Kind, string>;
   layers: Record<Layer, string>;
   moreCandidates: (count: number) => string;
@@ -89,6 +101,7 @@ export type OsmText = {
   undownloaded: (ids: string, minutes: number | undefined) => string;
   serverStopped: string;
   empty: (tags: string) => string;
+  emptyTheme: (theme: string) => string;
   emptyObjects: string;
   refused: (count: string, limit: string) => string;
   failures: {
@@ -126,6 +139,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     card: {
       objects: 'Objects',
       tags: 'Tags',
+      theme: 'Theme',
       area: 'Area',
       geometry: 'Geometry',
       point: 'one point per feature',
@@ -138,8 +152,18 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       file: (path, layer) => (layer ? `layer ${layer} of the boundary file ${path}` : `the boundary file ${path}`),
       counts: ['how many have ', ''],
       term: (term) => `how OSM tags “${term}”`,
+      themeCount: (theme) => `the count of ${theme}`,
     },
     values: (keys) => `values of ${keys}`,
+    themes: {
+      poi: 'points of interest',
+      aoi: 'areas of interest',
+      roads: 'roads',
+      buildings: 'buildings',
+      water: 'water',
+      landuse: 'land use and land cover',
+      all: 'all OpenStreetMap data',
+    },
     kinds: { point: 'point', line: 'line', area: 'area' },
     layers: { points: 'points', lines: 'lines', polygons: 'polygons' },
     moreCandidates: (count) => `${count} more ${count === 1 ? 'candidate' : 'candidates'}`,
@@ -190,6 +214,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
         : `${ids} could not be downloaded: OpenStreetMap’s public servers made no progress for ${minutes} minutes, and may be too busy.`,
     serverStopped: 'The server stopped early, so the data may be incomplete.',
     empty: (tags) => `There is no ${tags} here, so no file was written.`,
+    emptyTheme: (theme) => `Nothing of the theme “${theme}” is here, so no file was written.`,
     emptyObjects: 'OSM has none of these objects, so no file was written.',
     refused: (count, limit) =>
       `About ${count} features, more than an online download can take (${limit}), so nothing was downloaded. Try a smaller area, or fewer kinds of features at a time.`,
@@ -226,6 +251,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     card: {
       objects: '对象',
       tags: '标签',
+      theme: '专题',
       area: '范围',
       geometry: '几何',
       point: '每个要素取一个点',
@@ -238,8 +264,18 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       file: (path, layer) => (layer ? `边界文件 ${path} 的图层 ${layer}` : `边界文件 ${path}`),
       counts: ['', ' 的数量'],
       term: (term) => `“${term}”的写法`,
+      themeCount: (theme) => `${theme}的数量`,
     },
     values: (keys) => `${keys} 的取值`,
+    themes: {
+      poi: '兴趣点（POI）',
+      aoi: '面状兴趣区（AOI）',
+      roads: '道路',
+      buildings: '建筑',
+      water: '水系',
+      landuse: '土地利用与覆盖',
+      all: '全部 OSM 数据',
+    },
     kinds: { point: '点', line: '线', area: '面' },
     layers: { points: '点', lines: '线', polygons: '面' },
     moreCandidates: (count) => `还有 ${count} 个候选`,
@@ -285,6 +321,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
         : `${ids} 没能下载：OpenStreetMap 的公共服务器 ${minutes} 分钟没有进展，可能太忙。`,
     serverStopped: '服务器中途停下了，数据可能不全。',
     empty: (tags) => `这个范围里没有 ${tags} 的要素，没有写文件。`,
+    emptyTheme: (theme) => `这个范围里没有${theme}，没有写文件。`,
     emptyObjects: 'OSM 里没有这些对象，没有写文件。',
     refused: (count, limit) =>
       `约 ${count} 个要素，超过在线下载的上限 ${limit} 个，没有下载。可以缩小范围，或一次少下几种要素。`,
@@ -320,6 +357,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
     card: {
       objects: '物件',
       tags: '標籤',
+      theme: '專題',
       area: '範圍',
       geometry: '幾何',
       point: '每個圖徵取一個點',
@@ -332,8 +370,18 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       file: (path, layer) => (layer ? `邊界檔案 ${path} 的圖層 ${layer}` : `邊界檔案 ${path}`),
       counts: ['', ' 的數量'],
       term: (term) => `「${term}」的寫法`,
+      themeCount: (theme) => `${theme}的數量`,
     },
     values: (keys) => `${keys} 的取值`,
+    themes: {
+      poi: '興趣點（POI）',
+      aoi: '面狀興趣區（AOI）',
+      roads: '道路',
+      buildings: '建築',
+      water: '水系',
+      landuse: '土地利用與覆蓋',
+      all: '全部 OSM 資料',
+    },
     kinds: { point: '點', line: '線', area: '面' },
     layers: { points: '點', lines: '線', polygons: '面' },
     moreCandidates: (count) => `還有 ${count} 個候選`,
@@ -379,6 +427,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
         : `${ids} 無法下載：OpenStreetMap 的公共伺服器 ${minutes} 分鐘沒有進展，可能太忙。`,
     serverStopped: '伺服器中途停下了，資料可能不完整。',
     empty: (tags) => `這個範圍裡沒有 ${tags} 的圖徵，沒有寫入檔案。`,
+    emptyTheme: (theme) => `這個範圍裡沒有${theme}，沒有寫入檔案。`,
     emptyObjects: 'OSM 裡沒有這些物件，沒有寫入檔案。',
     refused: (count, limit) =>
       `約 ${count} 個圖徵，超過線上下載的上限 ${limit} 個，沒有下載。可以縮小範圍，或一次少下載幾種圖徵。`,

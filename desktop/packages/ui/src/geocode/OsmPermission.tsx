@@ -10,7 +10,7 @@ import type { State } from '@/sync/types';
 import type { PermissionRequest } from '@/types/permission';
 
 import { geoCardText } from './geoTools';
-import { osmText, type OsmText } from './osmText';
+import { OSM_THEMES, osmText, type OsmText } from './osmText';
 import { isOsmId, osmArea, osmNames } from './osmView';
 import { Labelled, Warning } from './QgisRunPermission';
 
@@ -29,6 +29,7 @@ const asking = z.object({
   term: filled,
   tags: list,
   keys: list,
+  theme: z.enum(OSM_THEMES).optional().catch(undefined),
   area: filled,
   ids: list,
   geometry: filled,
@@ -144,6 +145,7 @@ export const OsmPermissionBody: React.FC<{
             </>
           ) : null}
           {call.keys ? all.values(call.keys.join(', ')) : null}
+          {call.theme ? words.themeCount(all.themes[call.theme]) : null}
         </Labelled>
         {area}
       </div>
@@ -167,6 +169,7 @@ export const OsmPermissionBody: React.FC<{
           {call.tags.join(', ')}
         </Labelled>
       ) : null}
+      {call.theme ? <Labelled label={words.theme}>{all.themes[call.theme]}</Labelled> : null}
       {area}
       {call.geometry === 'point' ? <Labelled label={label(words.geometry)}>{words.point}</Labelled> : null}
       {call.output ? (

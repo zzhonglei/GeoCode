@@ -95,11 +95,13 @@ const ProbeParams = Schema.Struct({
   term: Schema.optionalKey(Schema.String),
   tags: Schema.optionalKey(Names),
   keys: Schema.optionalKey(Names),
+  theme: Schema.optionalKey(Schema.String),
 })
 const ObjectsParams = Schema.Struct({ ids: Names, output: Schema.String, fields: Schema.optionalKey(Names) })
 const FeaturesParams = Schema.Struct({
   area: Schema.String,
-  tags: Names,
+  tags: Schema.optionalKey(Names),
+  theme: Schema.optionalKey(Schema.String),
   geometry: Schema.optionalKey(Schema.Literals(["original", "point"])),
   fields: Schema.optionalKey(Names),
   output: Schema.String,
