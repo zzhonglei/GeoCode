@@ -34,6 +34,34 @@ const callInput = z
   })
   .catch({});
 
+/** What a look or a download waits on, as the kernel keeps it while the call runs. */
+const waits = z.object({
+  progressed: z.number().optional().catch(undefined),
+  asking: z.boolean().catch(false),
+  arriving: z.boolean().catch(false),
+  busy: z.boolean().catch(false),
+  queued: z.boolean().catch(false),
+});
+
+/**
+ * What a running look or download waits on at `now`, `network` while it is on a server. `held` is what its row says,
+ * once it has waited a while.
+ */
+const waiting = (words: OsmText, state: z.infer<typeof waits> | undefined, now: number, network: boolean) => {
+  const quiet = state?.progressed === undefined ? 0 : Math.max(0, Math.floor((now - state.progressed) / 1000));
+  // While a query is out and its answer has not begun to arrive, the server is working on it: what has come so far is
+  // only the answer's head, or nothing.
+  const querying = network && state?.asking && !state.arriving ? words.querying(words.duration(quiet)) : undefined;
+  const blocked = state?.queued
+    ? words.queued
+    : state?.busy
+      ? words.busy
+      : network && !querying && quiet >= WAITING_AFTER_S
+        ? words.waiting(words.duration(quiet))
+        : undefined;
+  return { querying, blocked, held: blocked ?? (querying && quiet >= WAITING_AFTER_S ? querying : undefined) };
+};
+
 /** How a call failed, as the kernel kept it: its kind, the server's words, and how long a stalled call waited. */
 const failure = z.object({
   code: z.string(),
@@ -215,10 +243,9 @@ const looked = z.union([
   }),
 ]);
 
-const probeMetadata = z.object({
+const probeMetadata = waits.extend({
   looked: looked.optional().catch(undefined),
   failure: failure.optional().catch(undefined),
-  queued: z.boolean().catch(false),
 });
 
 /** How many of the values a look at keys shows before the rest are folded away. */
@@ -238,8 +265,8 @@ export type Counts = {
   readonly foot?: string;
 };
 
-/** What a look's row shows: that it waits for the call before it while it does; then its counts, and how it went. */
-export const osmProbeView = (part: ToolPart, locale: Locale) => {
+/** What a look's row shows at `now`: what it waits on while it does; then its counts, and how it went. */
+export const osmProbeView = (part: ToolPart, locale: Locale, now: number) => {
   const words = osmText(locale);
   const { running, error, metadata } = stateOf(part);
   const input = callInput.parse(part.state.input);
@@ -298,7 +325,8 @@ export const osmProbeView = (part: ToolPart, locale: Locale) => {
       (input.theme ? words.themes[input.theme] : undefined) ??
       (input.keys ? words.values(input.keys.join(', ')) : ''),
     running,
-    doing: running && parsed?.queued ? words.queued : undefined,
+    // The kernel tells a look's waits once it has asked a server.
+    doing: running ? waiting(words, parsed, now, true).held : undefined,
     bad: error !== undefined,
     groups,
     notes,
@@ -316,7 +344,7 @@ const gap = z.union([
   z.object({ said: z.string() }),
 ]);
 
-const downloadMetadata = z.object({
+const downloadMetadata = waits.extend({
   started: z.number().optional().catch(undefined),
   steps: z
     .array(
@@ -330,11 +358,6 @@ const downloadMetadata = z.object({
   counted: z.object({ features: z.number().nullable(), parts: z.number() }).optional().catch(undefined),
   part: z.object({ part: z.number(), parts: z.number() }).optional().catch(undefined),
   received: z.number().optional().catch(undefined),
-  progressed: z.number().optional().catch(undefined),
-  asking: z.boolean().catch(false),
-  arriving: z.boolean().catch(false),
-  busy: z.boolean().catch(false),
-  queued: z.boolean().catch(false),
   result: z
     .union([
       z.object({
@@ -415,22 +438,9 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
   const state = downloadMetadata.safeParse(metadata).data;
   const order = part.tool === 'osmgetfeatures' ? OSM_STEPS : OSM_STEPS.slice(1);
   const current = state?.steps.at(-1);
-  const quiet = state?.progressed === undefined ? 0 : Math.max(0, Math.floor((now - state.progressed) / 1000));
   const network = current !== undefined && current.ended === undefined && NETWORK.includes(current.step);
-  // While a query is out and its answer has not begun to arrive, the server is working on it: what has come so far is
-  // only the answer's head, or nothing.
-  const querying = network && state?.asking && !state.arriving ? words.querying(words.duration(quiet)) : undefined;
-  // Said on the step, and on the row: waiting for the call before it, for a free server, or for a server gone silent.
-  const blocked = !running
-    ? undefined
-    : state?.queued
-      ? words.queued
-      : state?.busy
-        ? words.busy
-        : network && !querying && quiet >= WAITING_AFTER_S
-          ? words.waiting(words.duration(quiet))
-          : undefined;
-  const held = blocked ?? (querying && quiet >= WAITING_AFTER_S ? querying : undefined);
+  // What it waits on is said on the step, and on the row.
+  const { querying, blocked, held } = waiting(words, state, now, network);
   const downloading = current?.step === 'download' && current.ended === undefined ? state?.part : undefined;
   const share = downloading ? Math.round(((downloading.part - 1) / downloading.parts) * 100) : undefined;
   const received = state?.received === undefined ? undefined : words.received(size(state.received));

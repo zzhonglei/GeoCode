@@ -1439,6 +1439,25 @@ describe("GeoCode: the OSM tools", () => {
     }),
   )
 
+  it.effect("a download of points of interest asks for points unless told otherwise, and says so on its card", () =>
+    Effect.gen(function* () {
+      reset()
+      answer = started(() => [JSON.stringify({ type: "result", ok: true, result: { refused: 2, limit: 1 } })])
+      const registry = yield* Tool.Service
+      const download = (input: Record<string, unknown>) =>
+        executeTool(registry, osm("osmgetfeatures", { area: "R1", output: "a.gpkg", description: "下载", ...input }))
+      yield* download({ theme: "poi" })
+      yield* download({ theme: "poi", geometry: "original" })
+      yield* download({ theme: "roads" })
+      // Guards against the card's geometry and the download's parting ways, and roads made points.
+      const features = (geometry: string) => ({ method: "osm.features", params: { theme: "poi", geometry } })
+      expect(calls.map((made) => made.body)).toMatchObject([{}, features("point"), {}, features("original"), {}, {}])
+      expect(calls[5].body).toMatchObject({ method: "osm.features", params: { theme: "roads" } })
+      expect(calls[5].body).not.toHaveProperty("params.geometry")
+      expect(assertions.map((input) => input.metadata?.geometry)).toEqual(["point", "original", undefined])
+    }),
+  )
+
   // Guards against a look asking to read its boundary file, which GeoEngine reads only to know where to look.
   it.effect("a boundary file outside the project is used as where to look, without asking to read it", () =>
     Effect.gen(function* () {
@@ -1673,14 +1692,17 @@ describe("GeoCode: the OSM tools", () => {
     }),
   )
 
-  it.effect("a look tells its tool row while it waits for the call before it", () =>
+  it.effect("a look tells its tool row what it waits on: the call before it, then a server", () =>
     Effect.gen(function* () {
       reset()
       const looked = { area: "R1", rows: [], uncounted: [], together: null, remark: null }
       answer = started(() => [
         progress({ osm: { type: "queued" } }),
-        progress({ osm: { type: "received", bytes: 512 } }),
         progress({ osm: { type: "started" } }),
+        progress({ osm: { type: "server", asking: true, arriving: false, busy: false } }),
+        progress({ osm: { type: "received", bytes: 512 } }),
+        progress({ osm: { type: "waiting", quiet: 40 } }),
+        progress({ osm: { type: "server", asking: false, arriving: false, busy: true } }),
         JSON.stringify({ type: "result", ok: true, result: looked }),
       ])
       const updates: Tool.Metadata[] = []
@@ -1690,8 +1712,19 @@ describe("GeoCode: the OSM tools", () => {
         progress: (update) => Effect.sync(() => void updates.push(update)),
       })
       expect(done.status).toBe("completed")
-      // Guards against a look's row sitting silent behind a download, and against it saying more than that.
-      expect(updates).toEqual([{ queued: true }, { queued: false }])
+      // Guards against a look's row sitting silent behind a download, or while a server works on its query or is busy;
+      // and against it timing a wait from before it asked one, as while it read a boundary file.
+      expect(updates.slice(0, 2)).toEqual([{ queued: true }, { queued: false }])
+      expect(updates.slice(2)).toMatchObject([
+        { queued: false, asking: true, arriving: false, busy: false },
+        { asking: true },
+        { asking: true },
+        { asking: false, busy: true },
+      ])
+      const [asked, received, quiet, busy] = updates.slice(2).map((update) => Number(update.progressed))
+      expect(received).toBeGreaterThanOrEqual(asked)
+      expect(quiet).toBeLessThan(received - 30_000)
+      expect(busy).toBe(quiet)
       expect(done.metadata).toEqual({ looked })
     }),
   )

@@ -158,7 +158,7 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
         agent: context.agent,
         source: { type: "tool", messageID: context.messageID, id: context.id },
       })
-      const result = yield* GeoEngine.call("osm.probe", { ...input, area }, GeoOsm.queue(context)).pipe(
+      const result = yield* GeoEngine.call("osm.probe", { ...input, area }, GeoOsm.look(context)).pipe(
         Effect.catch(failed),
       )
       const looked = decodeLooked(result)

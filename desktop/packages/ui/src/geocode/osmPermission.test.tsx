@@ -7,6 +7,7 @@ import type { PermissionRequest } from '@/types/permission';
 
 import { geoCardText, reviewInApp } from './geoTools';
 import { OsmPermissionBody } from './OsmPermission';
+import { osmText } from './osmText';
 import { osmArea, osmNames } from './osmView';
 
 const HOME = '/Users/me';
@@ -44,6 +45,22 @@ describe("GeoCode: the OSM tools' permission cards", () => {
     const warning = geoCardText('en').outside('~/Desktop/osm');
     expect(download(`${outside}/poi.gpkg`, [outside])).toContain(warning);
     expect(download(`${HOME}/thesis/poi.gpkg`, [])).not.toContain(warning);
+  });
+
+  test('a download or a look by theme names it on a line of its own, and points as points', () => {
+    // Guards against the theme run into its label, and features downloaded as points with no word of it.
+    const en = osmText('en');
+    const read = (html: string) => html.replace(/<[^>]+>/g, '\n');
+    const download = (geometry: Metadata = {}) =>
+      read(card(asking('osmgetfeatures', { area: 'R1', theme: 'poi', output: 'poi.gpkg', external: [], ...geometry })));
+    const lines = download({ geometry: 'point' }).split('\n');
+    expect(lines).toContain(`${en.card.theme}: `);
+    expect(lines).toContain(en.themes.poi);
+    expect(lines).toContain(en.card.point);
+    expect(download({ geometry: 'original' })).not.toContain(en.card.point);
+    expect(read(card(asking('osmprobe', { area: 'R1', theme: 'buildings' })))).toContain(
+      en.card.themeCount(en.themes.buildings),
+    );
   });
 
   test('an id is shown with the name the session found for it, in either case, and alone when none was', () => {

@@ -169,7 +169,7 @@ export const OsmPermissionBody: React.FC<{
           {call.tags.join(', ')}
         </Labelled>
       ) : null}
-      {call.theme ? <Labelled label={words.theme}>{all.themes[call.theme]}</Labelled> : null}
+      {call.theme ? <Labelled label={label(words.theme)}>{all.themes[call.theme]}</Labelled> : null}
       {area}
       {call.geometry === 'point' ? <Labelled label={label(words.geometry)}>{words.point}</Labelled> : null}
       {call.output ? (

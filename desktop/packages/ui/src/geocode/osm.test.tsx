@@ -142,9 +142,31 @@ describe("GeoCode: the OSM tools' rows", () => {
       metadata: { queued: true },
       time: { start: NOW, end: NOW },
     });
-    expect(osmProbeView(looking({ queued: true }), 'zh-CN').doing).toBe(zh.queued);
-    expect(osmProbeView(looking({ queued: false }), 'zh-CN').doing).toBeUndefined();
-    expect(osmProbeView(looked, 'zh-CN').doing).toBeUndefined();
+    expect(osmProbeView(looking({ queued: true }), 'zh-CN', NOW).doing).toBe(zh.queued);
+    expect(osmProbeView(looking({ queued: false }), 'zh-CN', NOW).doing).toBeUndefined();
+    expect(osmProbeView(looked, 'zh-CN', NOW).doing).toBeUndefined();
+  });
+
+  // Guards against a look a busy server keeps for minutes sitting silent on its row, and one moving along saying it
+  // waits.
+  test('a look says on its row what keeps it waiting, as a download does', () => {
+    const zh = osmText('zh-CN');
+    const looking = (quiet: number, waits: Waits) =>
+      osmProbeView(
+        call('osmprobe', {
+          status: 'running',
+          input: { area: 'R1', theme: 'poi' },
+          metadata: { progressed: NOW - quiet * 1000, queued: false, ...waits },
+          time: { start: NOW - quiet * 1000 },
+        }),
+        'zh-CN',
+        NOW,
+      ).doing;
+    expect(looking(12, { asking: true })).toBeUndefined();
+    expect(looking(80, { asking: true })).toBe(zh.querying(zh.duration(80)));
+    expect(looking(5, { busy: true })).toBe(zh.busy);
+    expect(looking(80, {})).toBe(zh.waiting(zh.duration(80)));
+    expect(looking(80, { asking: true, arriving: true })).toBe(zh.waiting(zh.duration(80)));
   });
 
   // Guards against a file missing a part reading as complete, and the count leaving out a layer.
@@ -207,6 +229,7 @@ describe("GeoCode: the OSM tools' rows", () => {
         failure: { code: 'refused', said: 'line 1: parse error: Invalid regular expression' },
       }),
       'zh-CN',
+      NOW,
     );
     expect(refused.notes).toEqual([
       { tone: 'error', text: zh.failures.refused, said: 'line 1: parse error: Invalid regular expression' },
@@ -350,6 +373,7 @@ describe("GeoCode: the OSM tools' rows", () => {
           time: { start: 0, end: 1 },
         }),
         'en',
+        NOW,
       );
     const term = looked({
       area: 'R1',
@@ -407,5 +431,47 @@ describe("GeoCode: the OSM tools' rows", () => {
     // Guards against a word the server stopped before counting reading as one OSM has no tags for.
     expect(uncounted.notes.map((note) => note.text)).not.toContain(en.noTerm('hospital'));
     expect(uncounted.groups[0].uncounted).toEqual(['amenity=hospital', 'healthcare=hospital']);
+  });
+
+  // Guards against a theme's count, or a download of one finding nothing, named by the theme's key, not by what it is.
+  test('a look at a theme and a download of one with nothing name the theme as the interface calls it', () => {
+    const zh = osmText('zh-CN');
+    const byTheme = (looked: Metadata) =>
+      osmProbeView(
+        call('osmprobe', {
+          status: 'completed',
+          input: { area: 'R1', theme: 'poi' },
+          output: '…',
+          metadata: { looked },
+          time: { start: 0, end: 1 },
+        }),
+        'zh-CN',
+        NOW,
+      );
+    const counted = byTheme({
+      area: 'R1',
+      rows: [{ filter: 'poi', total: 2590, nodes: 2100, ways: 480, relations: 10 }],
+      uncounted: [],
+      together: null,
+      remark: null,
+    });
+    expect(counted.description).toBe(zh.themes.poi);
+    expect(counted.groups).toEqual([
+      { bars: [{ label: zh.themes.poi, count: 2590 }], shown: 1, zeros: [], uncounted: [], foot: undefined },
+    ]);
+    const none = byTheme({ area: 'R1', rows: [], uncounted: ['poi'], together: null, remark: 'runtime error: …' });
+    expect(none.groups[0].uncounted).toEqual([zh.themes.poi]);
+    const empty = osmDownloadView(
+      call('osmgetfeatures', {
+        status: 'completed',
+        input: { area: 'R1', theme: 'water', output: 'w.gpkg', description: '下载水系' },
+        output: '…',
+        metadata: { result: { empty: true, gaps: [] } },
+        time: { start: 0, end: 1 },
+      }),
+      'zh-CN',
+      NOW,
+    );
+    expect(empty.notes).toEqual([{ tone: 'info', text: zh.emptyTheme(zh.themes.water) }]);
   });
 });

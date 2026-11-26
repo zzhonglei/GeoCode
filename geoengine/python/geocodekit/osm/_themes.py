@@ -110,6 +110,7 @@ THEMES = {
     ),
     "poi": Theme(
         [_place(key) for key in PLACES] + [(station,) for station in STATIONS],
+        # makeFeatures in kernel/packages/core/src/geocode/osmget.ts writes it out, so that the card says so.
         geometry="point",
         title="points of interest",
     ),

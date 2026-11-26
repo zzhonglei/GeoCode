@@ -403,7 +403,9 @@ const OsmSearchRow: React.FC<{ part: ToolPart }> = ({ part }) => {
 
 const OsmProbeRow: React.FC<{ part: ToolPart }> = ({ part }) => {
   const locale = useI18nStore((state) => state.locale);
-  const view = osmProbeView(part, locale);
+  const running = part.state.status === 'pending' || part.state.status === 'running';
+  const now = useDurationTickerNow(running);
+  const view = osmProbeView(part, locale, now);
   const words = osmText(locale);
   return (
     <OsmCallRow

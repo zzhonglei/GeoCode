@@ -155,7 +155,13 @@ export const makeFeatures = (
           ...(input.tags ? { tags: input.tags } : {}),
           ...(input.theme ? { theme: input.theme } : {}),
           output: output.absolute,
-          ...(input.geometry ? { geometry: input.geometry } : {}),
+          // Points of interest are points unless asked otherwise, as THEMES in geoengine/python/geocodekit/osm/_themes.py
+          // has them: written out, so that the card says so.
+          ...(input.geometry
+            ? { geometry: input.geometry }
+            : input.theme === "poi"
+              ? { geometry: "point" as const }
+              : {}),
           ...(input.fields ? { fields: input.fields } : {}),
         }
         const what = `${input.theme ? `the ${input.theme} theme` : (input.tags ?? []).join(", ")} in ${input.area}`

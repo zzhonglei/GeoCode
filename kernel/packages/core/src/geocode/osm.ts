@@ -200,13 +200,52 @@ const Progress = Schema.Struct({
 const decodeProgress = Schema.decodeUnknownExit(Progress)
 
 /**
- * A look's state as its tool row shows it while it runs: whether it waits for the call before it.
+ * What a look or a download waits on, as its tool row shows it: when it last made progress, whether a query is out,
+ * whether an answer has begun to arrive, whether every instance is busy, and whether it waits for the call before it.
  */
-export const queue = (context: Tool.Context) => (data: unknown) => {
-  const decoded = decodeProgress(data)
-  if (Exit.isFailure(decoded)) return Effect.void
-  const type = decoded.value.osm.type
-  return type === "queued" || type === "started" ? context.progress({ queued: type === "queued" }) : Effect.void
+const waits = () => {
+  let progressed = Date.now()
+  let asking = false
+  let arriving = false
+  let busy = false
+  let queued = false
+  const state = () => ({ progressed, asking, arriving, busy, queued })
+  const moved = () => {
+    progressed = Date.now()
+  }
+  const heed = (event: (typeof Progress.Type)["osm"]) => {
+    if (event.type === "server") {
+      asking = event.asking
+      arriving = event.arriving
+      busy = event.busy
+    }
+    queued = event.type === "queued"
+    // The Python knows when it last made progress: an answer it turned down was received, but was none.
+    if (event.type === "waiting") progressed = Date.now() - event.quiet * 1000
+    else if (event.type !== "server") moved()
+  }
+  return { state, heed, moved }
+}
+
+/**
+ * A look's state as its tool row shows it while it runs: whether it waits for the call before it; then, once it first
+ * asks a server, what it waits on, timed from then. Before, it reads its area, perhaps from a file, and no server keeps
+ * it waiting.
+ */
+export const look = (context: Tool.Context) => {
+  const waiting = waits()
+  let asked = false
+  return (data: unknown) => {
+    const decoded = decodeProgress(data)
+    if (Exit.isFailure(decoded)) return Effect.void
+    const event = decoded.value.osm
+    if (event.type === "server" && !asked) {
+      asked = true
+      waiting.moved()
+    }
+    waiting.heed(event)
+    return context.progress(asked ? waiting.state() : { queued: waiting.state().queued })
+  }
 }
 
 /**
@@ -279,11 +318,7 @@ export const watch = (context: Tool.Context, label: string) => {
   let counted: { features: number | null; parts: number } | undefined
   let part: { part: number; parts: number } | undefined
   let received: number | undefined
-  let progressed = started
-  let asking = false
-  let arriving = false
-  let busy = false
-  let queued = false
+  const waiting = waits()
 
   const state = () => ({
     description: label,
@@ -292,15 +327,8 @@ export const watch = (context: Tool.Context, label: string) => {
     ...(counted ? { counted } : {}),
     ...(part ? { part } : {}),
     ...(received === undefined ? {} : { received }),
-    progressed,
-    asking,
-    arriving,
-    busy,
-    queued,
+    ...waiting.state(),
   })
-  const moved = () => {
-    progressed = Date.now()
-  }
   const heed = (data: unknown) => {
     const decoded = decodeProgress(data)
     if (Exit.isFailure(decoded)) return Effect.void
@@ -313,15 +341,7 @@ export const watch = (context: Tool.Context, label: string) => {
     if (event.type === "counted") counted = { features: event.features, parts: event.parts }
     if (event.type === "part") part = { part: event.part, parts: event.parts }
     if (event.type === "received") received = event.bytes
-    if (event.type === "server") {
-      asking = event.asking
-      arriving = event.arriving
-      busy = event.busy
-    }
-    queued = event.type === "queued"
-    // The Python knows when it last made progress: an answer it turned down was received, but was none.
-    if (event.type === "waiting") progressed = Date.now() - event.quiet * 1000
-    if (event.type !== "waiting" && event.type !== "server") moved()
+    waiting.heed(event)
     return context.progress(state())
   }
   /** The state once the download has ended, its last step closed. */
