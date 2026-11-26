@@ -268,18 +268,35 @@ def _download(area, alternatives, parts, first):
     return elements, gaps, stamps
 
 
+def _outlined(element, found):
+    """Whether an element is a building relation whose outline is among those found: the relation groups a building's
+    outline and its parts, and the outline, a building itself, stands for it."""
+    tags = element.get("tags") or {}
+    return (
+        element["type"] == "relation"
+        and tags.get("type") == "building"
+        and any(
+            member.get("role") == "outline" and (member["type"], member["ref"]) in found
+            for member in element.get("members", [])
+        )
+    )
+
+
 def _features(elements, exact):
-    """The elements' features, inside the area's polygon when it has one, and the ids of those with no geometry."""
+    """The elements' features, inside the area's polygon when it has one, and the ids of those with no geometry but
+    building relations whose outline is a feature of its own."""
     inside = None
     if exact is not None:
         from shapely.prepared import prep
 
         inside = prep(exact)
+    found = {(element["type"], element["id"]) for element in elements}
     features, unassembled = [], []
     for element in elements:
         kind, geometry = _geometry.of(element)
         if kind is None:
-            unassembled.append(_elements.ref(element))
+            if not _outlined(element, found):
+                unassembled.append(_elements.ref(element))
             continue
         if inside is not None and not inside.intersects(geometry):
             continue

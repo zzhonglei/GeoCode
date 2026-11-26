@@ -975,3 +975,175 @@ test(
     }
   },
 )
+
+/** A member way of a relation, as Overpass gives it with `out geom`. */
+const member = (ref: number, role: string, points: readonly (readonly [number, number])[]) => ({
+  type: "way",
+  ref,
+  role,
+  geometry: ring(points),
+})
+
+test("a multipolygon whose rings touch at a node is assembled whole", { skip: missing }, async () => {
+  // Two buildings that share a wall, each closing its ring with a way of its own along it.
+  const pair = {
+    type: "relation",
+    id: 1,
+    tags: { type: "multipolygon", building: "hospital" },
+    members: [
+      member(11, "outer", [
+        [0, 0.5],
+        [0, 0],
+        [1, 0],
+        [1, 0.5],
+      ]),
+      member(12, "outer", [
+        [1, 0.5],
+        [0, 0.5],
+      ]),
+      member(13, "outer", [
+        [0, 0.5],
+        [0, 1],
+        [1, 1],
+        [1, 0.5],
+      ]),
+      member(14, "outer", [
+        [1, 0.5],
+        [0, 0.5],
+      ]),
+    ],
+  }
+  // A courtyard whose ring touches the building's at a corner, both rings of two ways that meet there.
+  const court = {
+    type: "relation",
+    id: 2,
+    tags: { type: "multipolygon", building: "yes" },
+    members: [
+      member(21, "outer", [
+        [2, 2],
+        [2, 3],
+        [3, 3],
+      ]),
+      member(22, "outer", [
+        [3, 3],
+        [3, 2],
+        [2, 2],
+      ]),
+      member(23, "inner", [
+        [2, 2],
+        [2.1, 2.3],
+        [2.3, 2.3],
+      ]),
+      member(24, "inner", [
+        [2.3, 2.3],
+        [2.3, 2.1],
+        [2, 2],
+      ]),
+    ],
+  }
+  // A courtyard sharing two walls with the building around it, each ring with ways of its own along them, its ways in
+  // an order that walks from the building's ring on into the courtyard's.
+  const walls = {
+    type: "relation",
+    id: 3,
+    tags: { type: "multipolygon", building: "yes" },
+    members: [
+      member(31, "outer", [
+        [8, 8],
+        [5, 8],
+        [5, 6],
+      ]),
+      member(33, "outer", [
+        [6, 5],
+        [5, 5],
+        [5, 6],
+      ]),
+      member(34, "inner", [
+        [5, 6],
+        [6, 6],
+        [6, 5],
+      ]),
+      member(32, "outer", [
+        [8, 8],
+        [8, 5],
+        [6, 5],
+      ]),
+      member(35, "inner", [
+        [6, 5],
+        [5, 5],
+        [5, 6],
+      ]),
+    ],
+  }
+  const services = await serve({ overpass: overpass(3, [pair, court, walls]) })
+  const engine = await start(base, services.services)
+  try {
+    const done = await engine.call("features", {
+      area: "bbox:-1,-1,9,9",
+      tags: ["building"],
+      output: path.join(engine.directory, "touching.gpkg"),
+    })
+    assert.ok(done.ok, JSON.stringify(done))
+    // Guards against a multipolygon lost, and said to be missing, for rings that meet at a node more than two of
+    // their ways end at.
+    assert.deepEqual((done.result as { missing: string[] }).missing, [])
+    const polygons = read((done.result as { path: string }).path).polygons
+    const wkt = (id: string) => polygons.wkt[polygons.rows.findIndex((row) => row.osm_id === id)]
+    assert.doesNotMatch(wkt("R1"), /\), \(/)
+    assert.equal(wkt("R2").split("), (").length, 2, wkt("R2"))
+    // Guards against the courtyard filled, and nothing said, where a ring walked on into the one inside it: its
+    // corner at 5,5 is then the building's.
+    assert.doesNotMatch(wkt("R3"), /\b5 5\b/)
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
+
+test(
+  "a building relation is not said to be missing when its outline was downloaded as a building of its own",
+  { skip: missing },
+  async () => {
+    // A building of several parts whose outline is a building itself, and one whose outline the download did not get.
+    const relation = (id: number, outline: number) => ({
+      type: "relation",
+      id,
+      tags: { type: "building", building: "yes" },
+      members: [
+        member(outline, "outline", [
+          [0, 0],
+          [0, 0.1],
+          [0.1, 0.1],
+          [0.1, 0],
+          [0, 0],
+        ]),
+        member(outline + 1, "part", [
+          [0, 0],
+          [0, 0.05],
+          [0.05, 0.05],
+          [0.05, 0],
+          [0, 0],
+        ]),
+      ],
+    })
+    const services = await serve({
+      overpass: overpass(3, [building(30, 0, 0, 0.1, 0.1), relation(3, 30), relation(4, 40)]),
+    })
+    const engine = await start(base, services.services)
+    try {
+      const done = await engine.call("features", {
+        area: "bbox:-1,-1,1,1",
+        tags: ["building"],
+        output: path.join(engine.directory, "parts.gpkg"),
+      })
+      assert.ok(done.ok, JSON.stringify(done))
+      // Guards against a building said to be missing when its outline is in the file, and against one whose outline
+      // is not left out unsaid.
+      assert.deepEqual((done.result as { missing: string[] }).missing, ["no geometry could be assembled for R4"])
+      assert.deepEqual((done.result as { layers: object }).layers, { polygons: 1 })
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)

@@ -39,20 +39,63 @@ def _lines(members):
     return [LineString(points) for points in found if len(points) > 1]
 
 
+def _loops(ring):
+    """A closed walk cut into rings that pass no point twice: one that went on from where two rings touch into the
+    other, made valid whole, would fill the hole between them rather than count each ring once."""
+    loops, path, at = [], [], {}
+    for point in ring:
+        if point in at:
+            start = at[point]
+            loops.append(path[start:] + [point])
+            for passed in path[start + 1 :]:
+                del at[passed]
+            del path[start + 1 :]
+        else:
+            at[point] = len(path)
+            path.append(point)
+    return loops
+
+
+def _rings(lines):
+    """The rings the lines make joined end to end, each as its points and passing no point twice; None when one is left
+    open. Where more than two lines meet, as where two rings touch, any of them may be taken on: with every ring
+    closed, the walk comes back to where it began however it goes on."""
+    pieces = [list(line.coords) for line in lines]
+    ends = {}
+    for index, points in enumerate(pieces):
+        for end in (points[0], points[-1]):
+            ends.setdefault(end, []).append(index)
+    used = [False] * len(pieces)
+    rings = []
+    for start, points in enumerate(pieces):
+        if used[start]:
+            continue
+        used[start] = True
+        ring = list(points)
+        while ring[-1] != ring[0]:
+            index = next((other for other in ends.get(ring[-1], []) if not used[other]), None)
+            if index is None:
+                return None
+            used[index] = True
+            following = pieces[index]
+            ring += following[1:] if following[0] == ring[-1] else following[-2::-1]
+        rings += _loops(ring)
+    return rings
+
+
 def _assembled(members):
     """A multipolygon from its member ways, whatever their roles say: each face of their rings is inside when an odd
-    number of rings holds it, so islands in lakes and lakes on islands come out right. None when a ring is open."""
+    number of rings holds it, so islands in lakes and lakes on islands come out right. None when a ring is open. A ring
+    that holds nothing, as one going along a wall two ways share and back, holds no face."""
     lines = _lines(members)
-    if not lines:
+    rings = _rings(lines) if lines else None
+    if rings is None:
         return None
-    merged = linemerge(lines)
-    rings = list(merged.geoms) if merged.geom_type == "MultiLineString" else [merged]
-    if not all(_closed(list(ring.coords)) for ring in rings):
-        return None
-    holders = [prep(Polygon(ring)) for ring in rings]
+    areas = (_polygonal(Polygon(ring)) for ring in rings if _closed(ring))
+    holders = [prep(area) for area in areas if area is not None]
     kept = [
         face
-        for face in polygonize(rings)
+        for face in polygonize(unary_union([LineString(ring) for ring in rings]))
         if sum(holder.contains(face.representative_point()) for holder in holders) % 2 == 1
     ]
     return _polygonal(unary_union(kept)) if kept else None
