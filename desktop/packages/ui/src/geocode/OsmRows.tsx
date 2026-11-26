@@ -268,7 +268,7 @@ const Written: React.FC<{ file: FileCard }> = ({ file }) => (
     <div className="flex flex-wrap gap-1.5 px-1.5 pb-1 pt-0.5">
       {file.layers.map((layer) => (
         <span
-          key={layer.kind}
+          key={layer.layer}
           className="inline-flex items-center gap-1.5 rounded-[7px] border border-border bg-background px-2 py-0.5"
         >
           <GeometryMark kind={layer.kind} label={layer.label} />

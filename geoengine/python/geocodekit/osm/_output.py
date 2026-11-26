@@ -1,13 +1,13 @@
-"""Writing downloaded features into one GeoPackage: a layer for each family of geometry, each
-described with the attribution OSM's licence asks for, when its data is from and what was downloaded. The file is
-written beside its place under a hidden name and moved there once whole, numbered rather than over a file there."""
+"""Writing downloaded features into one GeoPackage: a layer for each family of geometry, or a road network's edges
+and nodes, each described with the attribution OSM's licence asks for, when its data is from and what was downloaded.
+The file is written beside its place under a hidden name and moved there once whole, numbered rather than over a file
+there."""
 
 import os
 import tempfile
 
 from geocodekit import _files, _tool
 
-LAYERS = ("points", "lines", "polygons")
 EXTENSION = ".gpkg"
 ATTRIBUTION = "OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright."
 
@@ -42,9 +42,9 @@ def describe(what, timestamp, missing):
     return " ".join(lines)
 
 
-def write(path, layers, columns, description):
-    """Writes the layers, each a list of (attributes, geometry) by its name, into a new file at path or numbered beside
-    it; returns the path written and how many features each layer has."""
+def write(path, layers, description):
+    """Writes the layers, each (name, columns, a list of (attributes, geometry)), into a new file at path or numbered
+    beside it, leaving out those with no features; returns the path written and how many features each layer has."""
     import geopandas
     import pyogrio
 
@@ -56,8 +56,7 @@ def write(path, layers, columns, description):
     _tool.partial(partial)
     counts = {}
     try:
-        for layer in LAYERS:
-            features = layers.get(layer)
+        for layer, columns, features in layers:
             if not features:
                 continue
             frame = geopandas.GeoDataFrame(

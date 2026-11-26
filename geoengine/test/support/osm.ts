@@ -78,9 +78,12 @@ const counted = (total: number) => ({
 /** Overpass's answer to `out count`, one per statement counted. */
 export const counts = (...totals: readonly number[]): Reply => answer(totals.map(counted))
 
-/** What a download's first query does once it has counted: give the features up to one number, else count cells. */
+/**
+ * What a download's first query does once it has counted: give the features, with a road network's tagged nodes, up to
+ * one number, else count cells.
+ */
 const FIRST =
-  /if \(all\.count\(nwr\) <= (\d+)\) \{\.all out geom;\} else \{if \(all\.count\(nwr\) <= (\d+)\) \{(.*)\}\}$/
+  /if \(all\.count\(nwr\) <= (\d+)\) \{\.all out geom;(?:node\(w\.all\)\[~"\."~"\."\];out;)?\} else \{if \(all\.count\(nwr\) <= (\d+)\) \{(.*)\}\}$/
 
 export const isFirst = (query: string) => FIRST.test(query)
 

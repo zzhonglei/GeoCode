@@ -199,8 +199,8 @@ describe("GeoCode: the OSM tools' rows", () => {
       name: 'ntpu_poi.gpkg',
       folder: 'data/osm/',
       layers: [
-        { kind: 'point', count: '1,234', label: zh.layers.points },
-        { kind: 'area', count: '56', label: zh.layers.polygons },
+        { layer: 'points', kind: 'point', count: '1,234', label: zh.layers.points },
+        { layer: 'polygons', kind: 'area', count: '56', label: zh.layers.polygons },
       ],
       asOf: zh.asOf('2026-10-25 08:00 UTC'),
       columns: zh.columns(4),
@@ -212,6 +212,25 @@ describe("GeoCode: the OSM tools' rows", () => {
         text: zh.partMissing('24.93, 121.36 – 24.95, 121.38'),
         said: 'runtime error: Query timed out',
       },
+    ]);
+    const network = osmDownloadView(
+      ended({
+        result: {
+          path: 'data/osm/roads.gpkg',
+          layers: { edges: 6226, nodes: 4178 },
+          timestamp: '2026-10-25T08:00:00Z',
+          fields: ['osm_id', 'name', 'category', 'u', 'v', 'length_m', 'highway'],
+          gaps: [],
+        },
+      }),
+      'zh-CN',
+      NOW,
+    );
+    // Guards against a road network's file counting its nodes among its features, or showing no layer at all.
+    expect(network.added?.count).toBe('6,226');
+    expect(network.file?.layers).toEqual([
+      { layer: 'edges', kind: 'line', count: '6,226', label: zh.layers.edges },
+      { layer: 'nodes', kind: 'point', count: '4,178', label: zh.layers.nodes },
     ]);
   });
 

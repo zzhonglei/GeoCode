@@ -22,7 +22,7 @@ export const Tags = Schema.Array(Schema.String).check(Schema.isMinLength(1)).ann
 // desktop/packages/ui/src/geocode/osmText.ts.
 export const Theme = Schema.Literals(["poi", "aoi", "roads", "buildings", "water", "landuse", "all"]).annotate({
   description:
-    'A common kind of data, instead of tag filters: "poi" for points of interest, "aoi" for named areas such as campuses, parks and housing estates, "roads", "buildings", "water", "landuse" for land use and land cover, or "all" for all of OSM\'s data but routes, boundaries and islands',
+    'A common kind of data, instead of tag filters: "poi" for points of interest, "aoi" for named areas such as campuses, parks and housing estates, "roads" for the road network (its ways cut where they meet, with their nodes, ready for network analysis), "buildings", "water", "landuse" for land use and land cover, or "all" for all of OSM\'s data but routes, boundaries and islands',
 })
 
 export const Fields = Schema.Array(Schema.String).annotate({
@@ -164,6 +164,16 @@ const Downloaded = Schema.Union([
     dropped: Schema.Array(Schema.Tuple([Schema.String, Schema.Number])),
     missing: Schema.Array(Schema.String),
     gaps: Schema.Array(Gap),
+    // A road network's: its nodes' columns, how many connected pieces it makes, the share of its length the longest
+    // holds, and its length in metres by highway value.
+    node_fields: Schema.optionalKey(Schema.Array(Schema.String)),
+    network: Schema.optionalKey(
+      Schema.Struct({
+        pieces: Schema.Number,
+        largest: Schema.Number,
+        lengths: Schema.Array(Schema.Tuple([Schema.String, Schema.Number])),
+      }),
+    ),
   }),
   Schema.Struct({
     empty: Schema.Literal(true),
@@ -280,7 +290,16 @@ export const downloadAnswer = (result: unknown, directory: string, what: string)
       timestamp: done.timestamp,
     })
   }
-  const layers = Object.entries(done.layers).map(([layer, features]) => `  ${layer}: ${count(features, "feature")}`)
+  const layers = done.network
+    ? [
+        `  edges: ${(done.layers.edges ?? 0).toLocaleString("en-US")}, the ways cut where they meet, where they end and at barriers; u and v are the osm_id of the nodes each runs from and to, in the way's direction, so oneway holds as tagged`,
+        `  nodes: ${(done.layers.nodes ?? 0).toLocaleString("en-US")}`,
+        done.network.pieces === 1
+          ? "The network is connected: one piece."
+          : `The network is in ${done.network.pieces.toLocaleString("en-US")} connected pieces; the largest holds ${(done.network.largest * 100).toFixed(1)}% of its length.`,
+        `Length by highway: ${done.network.lengths.map(([value, metres]) => `${value} ${metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres)} m`}`).join(", ")}.`,
+      ]
+    : Object.entries(done.layers).map(([layer, features]) => `  ${layer}: ${count(features, "feature")}`)
   // Every one, so that GeoAgent can name any of them in "fields".
   const dropped = done.dropped.length
     ? [
@@ -289,10 +308,11 @@ export const downloadAnswer = (result: unknown, directory: string, what: string)
     : []
   return answered(
     [
-      `Wrote ${shown(directory, done.path)}, with OpenStreetMap data as of ${minute(done.timestamp)}:`,
+      `Wrote ${shown(directory, done.path)}, ${done.network ? "a road network, " : ""}with OpenStreetMap data as of ${minute(done.timestamp)}:`,
       ...layers,
       "",
-      `Columns: ${done.fields.join(", ")}.`,
+      done.network ? `Edge columns: ${done.fields.join(", ")}.` : `Columns: ${done.fields.join(", ")}.`,
+      ...(done.node_fields ? [`Node columns: ${done.node_fields.join(", ")}.`] : []),
       ...dropped,
       ...missing,
     ].join("\n"),

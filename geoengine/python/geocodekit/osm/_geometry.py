@@ -12,6 +12,7 @@ from geocodekit.osm import _presets
 
 AREA_RELATIONS = ("multipolygon", "boundary")
 LINE_RELATIONS = ("route", "waterway", "multilinestring")
+# The layers by the kind of geometry, as LAYERS in desktop/packages/ui/src/geocode/osmView.ts names them too.
 FAMILIES = {"point": "points", "line": "lines", "area": "polygons"}
 
 

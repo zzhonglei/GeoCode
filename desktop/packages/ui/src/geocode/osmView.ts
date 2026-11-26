@@ -389,17 +389,27 @@ export type StepRow = {
 export type FileCard = {
   readonly name: string;
   readonly folder: string;
-  readonly layers: readonly { readonly kind: Kind; readonly count: string; readonly label: string }[];
+  readonly layers: readonly {
+    readonly layer: string;
+    readonly kind: Kind;
+    readonly count: string;
+    readonly label: string;
+  }[];
   readonly asOf: string;
   readonly columns: string;
   readonly fields: string;
 };
 
-/** The layers as a download writes them, with what each holds. */
+/**
+ * The layers as a download writes them, with what each holds: a road network's are its edges and nodes, as FAMILIES in
+ * geoengine/python/geocodekit/osm/_geometry.py and _network_layers in _download.py beside it name them.
+ */
 const LAYERS = [
   ['points', 'point'],
   ['lines', 'line'],
   ['polygons', 'area'],
+  ['edges', 'line'],
+  ['nodes', 'point'],
 ] as const;
 
 /** As the kernel says when OSM's data is from: "2026-10-25 08:00 UTC". */
@@ -478,13 +488,15 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
   const result = state?.result;
   if (error !== undefined) notes.push(failureNote(words, state?.failure, error, true));
   else if (result && 'path' in result) {
-    const total = Object.values(result.layers).reduce((sum, features) => sum + features, 0);
+    // A road network counts its edges: its nodes are their ends.
+    const total = result.layers.edges ?? Object.values(result.layers).reduce((sum, features) => sum + features, 0);
     added = { count: count(total), hint: words.features(count(total)) };
     const pieces = result.path.split(/[\\/]/);
     file = {
       name: pieces.at(-1) ?? result.path,
       folder: pieces.length > 1 ? `${pieces.slice(0, -1).join('/')}/` : '',
       layers: LAYERS.filter(([layer]) => result.layers[layer]).map(([layer, kind]) => ({
+        layer,
         kind,
         count: count(result.layers[layer]),
         label: words.layers[layer],

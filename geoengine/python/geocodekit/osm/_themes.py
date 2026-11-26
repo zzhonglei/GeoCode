@@ -29,6 +29,27 @@ COVER = (
     "beach",
     "mud",
 )
+# What a road network is built and routed by, kept however few of the roads carry them: speeds are seldom tagged,
+# so an analysis chooses its roads, their directions and speeds by these.
+ROAD_KEYS = (
+    "ref",
+    "oneway",
+    "junction",
+    "maxspeed",
+    "lanes",
+    "bridge",
+    "tunnel",
+    "layer",
+    "access",
+    "foot",
+    "bicycle",
+    "motor_vehicle",
+    "motorroad",
+    "service",
+    "surface",
+    "tracktype",
+    "footway",
+)
 # Street furniture and the like, which the same keys tag in great numbers: not places anyone looks for by name.
 FURNITURE = {
     "amenity": (
@@ -58,14 +79,27 @@ class Theme:
     """What a call downloads or counts: the alternatives, any of which a feature meets; the kinds of OSM element each
     selects, as Overpass writes them ("nwr", "wr", "nw", "way" or "rel"), one for all or one for each; the kinds of
     geometry kept of what they select, None for every kind; the geometry it is written with; whether every tag is
-    kept, in one column; and how a file's description names it, None for one made of tags."""
+    kept, in one column; the keys kept however few carry them; whether its lines are written as a network; and how a
+    file's description names it, None for one made of tags."""
 
-    def __init__(self, alternatives, elements="nwr", kinds=None, geometry="original", every=False, title=None):
+    def __init__(
+        self,
+        alternatives,
+        elements="nwr",
+        kinds=None,
+        geometry="original",
+        every=False,
+        keeps=(),
+        network=False,
+        title=None,
+    ):
         self.alternatives = alternatives
         self.elements = [elements] * len(alternatives) if isinstance(elements, str) else list(elements)
         self.kinds = kinds
         self.geometry = geometry
         self.every = every
+        self.keeps = keeps
+        self.network = network
         self.title = title
 
 
@@ -87,7 +121,14 @@ def _place(key):
 # desktop/packages/ui/src/geocode/osmText.ts, for the interface to name them.
 THEMES = {
     # Ways alone: highway tags crossings, signals and stops as nodes too.
-    "roads": Theme([_excluding("highway", UNBUILT)], elements="way", kinds={"line"}, title="roads"),
+    "roads": Theme(
+        [_excluding("highway", UNBUILT)],
+        elements="way",
+        kinds={"line"},
+        keeps=ROAD_KEYS,
+        network=True,
+        title="roads",
+    ),
     "buildings": Theme([(_key("building"),)], elements="wr", kinds={"area"}, title="buildings"),
     # Water areas, with tagging of them since deprecated, and waterways, mapped as lines: their stretches, not the
     # relations that gather a whole river, whose every stretch a download would bring however far it runs.

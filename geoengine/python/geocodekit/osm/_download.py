@@ -15,6 +15,7 @@ from geocodekit.osm import (
     _geometry,
     _http,
     _lookup,
+    _network,
     _output,
     _presets,
     _records,
@@ -36,6 +37,9 @@ COUNT_SECONDS = 60
 IDS = 25
 # The order Overpass gives elements in, which features keep however their parts arrived.
 ORDER = {"node": 0, "way": 1, "relation": 2}
+# The tagged nodes on a network's ways, of the set named, or of the last statement's: what a route meets there, as a
+# barrier, is a node's own tag, which the ways' geometry does not carry.
+NODES = 'node(w%s)[~"."~"."];out;'
 
 
 class TooMany(Exception):
@@ -69,14 +73,26 @@ def _cells(node):
     return [cell for quarter in quarters for cell in _cells(quarter)] if quarters else [box]
 
 
+def _geometries(theme, named=""):
+    """What a query gives of the features it selects: their geometry, and a network's tagged nodes."""
+    return "out geom;" + (NODES % named if theme.network else "")
+
+
 def _first(area, theme, cells):
     """The first query of a download: how many features there are; then the features themselves when one request can
     download them, else each cell's count, unless there are more than a download may have."""
     grid = "".join("nwr.all(%s);out count;" % ",".join("%.7f" % value for value in cell) for cell in cells)
     return (
         "[out:json][timeout:%d];%s->.all;.all out count;"
-        "if (all.count(nwr) <= %d) {.all out geom;} else {if (all.count(nwr) <= %d) {%s}}"
-        % (SECONDS, area.select(theme.alternatives, elements=theme.elements), PART, LIMIT, grid)
+        "if (all.count(nwr) <= %d) {.all %s} else {if (all.count(nwr) <= %d) {%s}}"
+        % (
+            SECONDS,
+            area.select(theme.alternatives, elements=theme.elements),
+            PART,
+            _geometries(theme, ".all"),
+            LIMIT,
+            grid,
+        )
     )
 
 
@@ -260,7 +276,7 @@ def _download(area, theme, parts, first):
         nonlocal done
         index, box, depth = task
         try:
-            answer = _http.overpass(_query(area, theme, box, "out geom;", SECONDS), SECONDS)
+            answer = _http.overpass(_query(area, theme, box, _geometries(theme), SECONDS), SECONDS)
             remark = answer.get("remark")
         except _http.TooLarge as error:
             answer, remark = None, str(error)
@@ -326,32 +342,62 @@ def _features(elements, exact):
     return features, unassembled
 
 
-def _save(path, features, named, worth, asked, geometry, what, stamps, gaps):
-    """Writes the features and says what was written."""
-    missing = _missing(gaps)
+def _layers(features, named, worth, asked, geometry):
+    """The features' layers, one for each family of geometry or one of points, and what the answer says of them."""
     extra = ["original_geometry"] if geometry == "point" else []
     chosen, dropped = _records.columns(features, named, worth, asked, extra)
-    layers = {}
+    columns = _records.CORE + extra + chosen
+    rows = {}
     for feature in features:
         values = _records.record(feature, chosen, named)
         if geometry == "point":
             values["original_geometry"] = feature.kind
-            layers.setdefault("points", []).append((values, _geometry.representative(feature.kind, feature.geometry)))
+            rows.setdefault("points", []).append((values, _geometry.representative(feature.kind, feature.geometry)))
         else:
-            layers.setdefault(_geometry.FAMILIES[feature.kind], []).append((values, feature.geometry))
+            rows.setdefault(_geometry.FAMILIES[feature.kind], []).append((values, feature.geometry))
+    layers = [(name, columns, rows.get(name)) for name in _geometry.FAMILIES.values()]
+    return layers, {"fields": columns, "dropped": dropped}
+
+
+def _network_layers(roads, tagged, named, worth, asked):
+    """The roads' network, its edges, each with its way's attributes, the nodes it runs from and to and its length in
+    metres, and those nodes; with what the answer says of it: how many connected pieces it makes, the share of its
+    length the longest holds, and its length by highway value."""
+    features = [feature for feature, _way in roads]
+    extra = ["u", "v", "length_m"]
+    chosen, dropped = _records.columns(features, named, worth, asked, extra)
+    records = {feature.ref: _records.record(feature, chosen, named) for feature in features}
+    edges = _network.cut(roads, tagged)
+
+    def node(number):
+        return _elements.name(("node", number))
+
+    rows = [
+        (dict(records[edge.feature.ref], u=node(edge.u), v=node(edge.v), length_m=round(edge.length, 2)), edge.geometry)
+        for edge in edges
+    ]
+    ends = _network.nodes(edges, tagged)
+    kept = [key for key in _network.NODE_KEYS if any(tags[key] is not None for _node, _count, _point, tags in ends)]
+    node_columns = ["osm_id", "street_count"] + kept
+    node_rows = [
+        (dict({key: tags[key] for key in kept}, osm_id=node(number), street_count=count), point)
+        for number, count, point, tags in ends
+    ]
+    pieces, largest = _network.pieces(edges)
+    # Named as LAYERS in desktop/packages/ui/src/geocode/osmView.ts names them too.
+    layers = [("edges", _records.CORE + extra + chosen, rows), ("nodes", node_columns, node_rows)]
+    told = {"fields": _records.CORE + extra + chosen, "dropped": dropped, "node_fields": node_columns}
+    told["network"] = {"pieces": pieces, "largest": round(largest, 4), "lengths": _network.by_class(edges)}
+    return layers, told
+
+
+def _save(path, layers, told, what, stamps, gaps):
+    """Writes the layers and says what was written."""
+    missing = _missing(gaps)
     timestamp = min(stamps)
     _steps.step("write")
-    description = _output.describe(what, timestamp, missing)
-    saved, counts = _output.write(path, layers, _records.CORE + extra + chosen, description)
-    return {
-        "path": saved,
-        "layers": counts,
-        "timestamp": timestamp,
-        "fields": _records.CORE + extra + chosen,
-        "dropped": dropped,
-        "missing": missing,
-        "gaps": gaps,
-    }
+    saved, counts = _output.write(path, layers, _output.describe(what, timestamp, missing))
+    return dict(told, path=saved, layers=counts, timestamp=timestamp, missing=missing, gaps=gaps)
 
 
 def objects(request):
@@ -421,7 +467,8 @@ def objects(request):
         what += " (%s from Nominatim, without address tags)" % ", ".join(
             _elements.name(ref) for ref in refs if ref in looked
         )
-    return _save(request["output"], features, [], [], request.get("fields"), "original", what, stamps, gaps)
+    layers, told = _layers(features, [], [], request.get("fields"), "original")
+    return _save(request["output"], layers, told, what, stamps, gaps)
 
 
 def features(request):
@@ -449,8 +496,19 @@ def features(request):
     alternatives = theme.alternatives
     named = [] if theme.every else _filters.keys(alternatives)
     # The kind the filters name, not what each feature also is: a building that is a restaurant is downloaded as one.
-    worth = [key for alternative in alternatives for key in _presets.keys(_filters.exact(alternative) or {})]
+    worth = list(theme.keeps) + [
+        key for alternative in alternatives for key in _presets.keys(_filters.exact(alternative) or {})
+    ]
     asked = ([_records.ALL] if theme.every else []) + (request.get("fields") or [])
     written = theme.title or ", ".join(_filters.text(alternative) for alternative in alternatives)
     what = "%s in %s" % (written, _area.shown(area.text))
-    return _save(request["output"], features, named, worth, asked, geometry, what, stamps, gaps)
+    if theme.network and geometry == "original":
+        ways = {_elements.ref(element): element for element in elements if element["type"] == "way"}
+        tagged = {
+            element["id"]: element["tags"] for element in elements if element["type"] == "node" and element.get("tags")
+        }
+        roads = [(feature, ways[feature.ref]) for feature in features]
+        layers, told = _network_layers(roads, tagged, named, worth, asked)
+    else:
+        layers, told = _layers(features, named, worth, asked, geometry)
+    return _save(request["output"], layers, told, what, stamps, gaps)

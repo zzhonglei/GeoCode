@@ -55,6 +55,8 @@ const read = (file: string) => {
     points: Layer
     lines: Layer
     polygons: Layer
+    edges: Layer
+    nodes: Layer
     descriptions: string[]
   }
 }
@@ -1154,6 +1156,7 @@ test("a theme of roads asks for ways alone and keeps their lines", { skip: missi
     type: "way",
     id: 1,
     tags: { highway: "residential" },
+    nodes: [11, 12],
     geometry: ring([
       [0.1, 0.1],
       [0.1, 0.5],
@@ -1176,7 +1179,7 @@ test("a theme of roads asks for ways alone and keeps their lines", { skip: missi
     })
     assert.ok(done.ok, JSON.stringify(done))
     // Guards against the crossings, signals and stops of a city's streets downloaded and written as roads.
-    assert.deepEqual((done.result as { layers: object }).layers, { lines: 1 })
+    assert.deepEqual((done.result as { layers: object }).layers, { edges: 1, nodes: 2 })
     const [asked] = queries(services.asked)
     assert.match(asked, /\(way\["highway"\]/)
     assert.doesNotMatch(asked, /nwr\["highway"\]/)
@@ -1185,6 +1188,123 @@ test("a theme of roads asks for ways alone and keeps their lines", { skip: missi
     await services.close()
   }
 })
+
+/**
+ * A street of four nodes with a gate on its third; a lane joining it at its second; and a bridge, one way against its
+ * drawing, passing over it between its third and fourth without a node of theirs.
+ */
+const network = () => {
+  const road = (id: number, tags: object, nodes: number[], points: [number, number][]) => ({
+    type: "way",
+    id,
+    tags,
+    nodes,
+    geometry: ring(points),
+  })
+  const street = road(
+    1,
+    { highway: "residential", motorroad: "yes" },
+    [11, 12, 13, 14],
+    [
+      [0.1, 0.1],
+      [0.1, 0.2],
+      [0.1, 0.3],
+      [0.1, 0.4],
+    ],
+  )
+  const lane = road(
+    2,
+    { highway: "service" },
+    [20, 12, 21],
+    [
+      [0.05, 0.2],
+      [0.1, 0.2],
+      [0.15, 0.2],
+    ],
+  )
+  const bridge = road(
+    3,
+    { highway: "primary", bridge: "yes", layer: "1", oneway: "-1" },
+    [30, 31],
+    [
+      [0.05, 0.35],
+      [0.15, 0.35],
+    ],
+  )
+  const gate = { type: "node", id: 13, lat: 0.1, lon: 0.3, tags: { barrier: "gate" } }
+  const signals = { type: "node", id: 21, lat: 0.15, lon: 0.2, tags: { highway: "traffic_signals" } }
+  return [street, lane, bridge, gate, signals]
+}
+
+test(
+  "a theme of roads is a network: its ways cut where they meet, end or meet a barrier, and not where they only cross",
+  { skip: missing },
+  async () => {
+    const services = await serve({ overpass: overpass(3, network()) })
+    const engine = await start(base, services.services)
+    try {
+      const output = path.join(engine.directory, "network.gpkg")
+      const done = await engine.call("features", { area: "bbox:0,0,1,1", theme: "roads", output })
+      assert.ok(done.ok, JSON.stringify(done))
+      const result = done.result as {
+        layers: object
+        fields: string[]
+        network: { pieces: number; largest: number; lengths: [string, number][] }
+      }
+      assert.deepEqual(result.layers, { edges: 6, nodes: 8 })
+      const { edges, nodes } = read(output)
+      const ends = edges.rows.map((row) => `${row.osm_id} ${row.u}-${row.v}`).sort()
+      // Guards against a way left whole past a road it meets or a gate on it, and a bridge joined to the street it
+      // passes over, or turned against the way it is drawn, which its oneway is tagged by.
+      assert.deepEqual(ends, ["W1 N11-N12", "W1 N12-N13", "W1 N13-N14", "W2 N12-N21", "W2 N20-N12", "W3 N30-N31"])
+      assert.deepEqual(result.network.pieces, 2)
+      const meeting = Object.fromEntries(nodes.rows.map((row) => [row.osm_id, row.street_count]))
+      assert.equal(meeting.N12, 4)
+      assert.equal(meeting.N13, 2)
+      const at = (id: string) => nodes.rows.find((row) => row.osm_id === id)!
+      assert.equal(at("N13").barrier, "gate")
+      assert.equal(at("N21").highway, "traffic_signals")
+      // Guards against a key few roads carry, but a network is routed by, dropped as the keys of other kinds are.
+      for (const key of ["motorroad", "bridge", "layer", "oneway"]) assert.ok(result.fields.includes(key), key)
+      // A tenth of a degree of latitude is about 11 km.
+      const bridgeEdge = edges.rows.find((row) => row.osm_id === "W3")!
+      assert.ok(Math.abs(Number(bridgeEdge.length_m) - 11060) < 60, String(bridgeEdge.length_m))
+      assert.match(queries(services.asked)[0], /node\(w\.all\)\[~"\."~"\."\];out;/)
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
+test(
+  "a road network too large for one request asks each part for its tagged nodes too",
+  { skip: missing },
+  async () => {
+    // 256,000 features spread evenly over the area: each quarter is downloaded on its own, all with the same roads.
+    const elements = network()
+    const services = await serve({
+      overpass: (query) => (isFirst(query) ? first(query, 256000, [], () => 4000) : answer(elements)),
+    })
+    const engine = await start(base, services.services)
+    try {
+      const done = await engine.call("features", {
+        area: "bbox:0,0,1,1",
+        theme: "roads",
+        output: path.join(engine.directory, "parts.gpkg"),
+      })
+      assert.ok(done.ok, JSON.stringify(done))
+      const asked = parts(services.asked)
+      assert.equal(asked.length, 4)
+      // Guards against a part's query leaving out the nodes the network is cut at, as barriers, and tells apart by.
+      for (const query of asked) assert.match(query.query, /out geom;node\(w\)\[~"\."~"\."\];out;/)
+      assert.deepEqual((done.result as { layers: object }).layers, { edges: 6, nodes: 8 })
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
 
 test("a theme of all the data keeps every tag and asks for no relation but areas", { skip: missing }, async () => {
   const cafe = { type: "node", id: 1, lat: 0.5, lon: 0.5, tags: { amenity: "cafe", "name:ja": "カフェ" } }

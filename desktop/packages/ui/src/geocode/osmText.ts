@@ -1,7 +1,7 @@
 import type { Locale } from '@/lib/i18n';
 
 export type Kind = 'point' | 'line' | 'area';
-type Layer = 'points' | 'lines' | 'polygons';
+type Layer = 'points' | 'lines' | 'polygons' | 'edges' | 'nodes';
 
 /** A download's steps, in the order it takes them. */
 export const OSM_STEPS = ['area', 'download', 'assemble', 'write'] as const;
@@ -165,7 +165,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       all: 'all OpenStreetMap data',
     },
     kinds: { point: 'point', line: 'line', area: 'area' },
-    layers: { points: 'points', lines: 'lines', polygons: 'polygons' },
+    layers: { points: 'points', lines: 'lines', polygons: 'polygons', edges: 'edges', nodes: 'nodes' },
     moreCandidates: (count) => `${count} more ${count === 1 ? 'candidate' : 'candidates'}`,
     moreValues: (count) => `${count} more`,
     contextMissing: (place) => `No place called “${place}” was found.`,
@@ -277,7 +277,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       all: '全部 OSM 数据',
     },
     kinds: { point: '点', line: '线', area: '面' },
-    layers: { points: '点', lines: '线', polygons: '面' },
+    layers: { points: '点', lines: '线', polygons: '面', edges: '边', nodes: '节点' },
     moreCandidates: (count) => `还有 ${count} 个候选`,
     moreValues: (count) => `还有 ${count} 种`,
     contextMissing: (place) => `没有找到“${place}”这个地方。`,
@@ -383,7 +383,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       all: '全部 OSM 資料',
     },
     kinds: { point: '點', line: '線', area: '面' },
-    layers: { points: '點', lines: '線', polygons: '面' },
+    layers: { points: '點', lines: '線', polygons: '面', edges: '邊', nodes: '節點' },
     moreCandidates: (count) => `還有 ${count} 個候選`,
     moreValues: (count) => `還有 ${count} 種`,
     contextMissing: (place) => `找不到「${place}」這個地方。`,
