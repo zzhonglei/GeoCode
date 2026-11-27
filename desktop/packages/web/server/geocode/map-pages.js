@@ -6,7 +6,7 @@
 
 export const MAP_PAGE_DESCRIPTION = [
   'Maps of geographic data: draw them with MapLibre GL JS, already on the page as `maplibregl` and the only map library that loads offline.',
-  'Two built-in functions read the user\'s local data for it; name each file by its complete absolute path, written as is in the page, and await the result:',
+  'Two built-in functions read the user\'s local data for it; name each file by its complete absolute path, written as is in the page, and await the result inside an async function, or at the top level of a `<script type="module">`:',
   '`geocode.vector(path, { layer, fields })` returns a GeoJSON FeatureCollection in longitude and latitude, each feature with an id.',
   'It carries only the attributes named in fields, none by default, so name every field the styles and interactions use. It does not read data of more than 500,000 features.',
   '`geocode.raster(path, { layer, bands })` returns what geotiff.js\'s readRasters does: an array with a Float32Array for each band (default [1]), and width and height on it.',
