@@ -12,6 +12,7 @@ import { Instance } from "@opencode/core/instance"
 import { Instructions } from "@opencode/core/instructions/index"
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-services"
+import { Permission } from "@opencode/core/permission"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
@@ -223,6 +224,54 @@ describe("GeoCode: Plan mode", () => {
         expect(reminder).toHaveLength(1)
         // The Plan directory is the third line; the rest must be GeoCode's text around it.
         expect(reminder[0]).toBe(GeoPlan.enter(reminder[0]?.split("\n")[2] ?? ""))
+      }),
+    ),
+  )
+})
+
+describe("GeoCode: OSM Downloader", () => {
+  const OSM = ["osmgetfeatures", "osmgetobjects", "osmprobe", "osmsearch"]
+  /** The tools an agent's sessions are offered, by name. */
+  const offered = (id: Agent.ID) =>
+    Effect.gen(function* () {
+      const agent = yield* (yield* Agent.Service).get(id)
+      if (!agent) throw new Error(`expected ${id}`)
+      return (yield* (yield* Tool.Service).snapshot(agent.permissions)).definitions.map((tool) => tool.name).toSorted()
+    })
+
+  // Guards against GeoAgent or Plan reaching OpenStreetMap themselves, around the subagent, and against the two
+  // offering different tools, which would void the provider's prompt cache as the user switches between them; and
+  // against the subagent running a shell, editing files or asking the user.
+  it.live(
+    "has the OSM tools to itself, with readgeodata, read and glob, while GeoAgent and Plan offer the same tools",
+    () =>
+      inKernel(
+        {},
+        Effect.gen(function* () {
+          const geoagent = yield* offered(GeoAgents.id)
+          expect(geoagent.filter((name) => OSM.includes(name))).toEqual([])
+          expect(yield* offered(Agent.ID.make("plan"))).toEqual(geoagent)
+          // skill stays listed, as for explore: a later rule denies one skill by name, not the whole tool; every
+          // skill is denied the subagent all the same.
+          expect((yield* offered(GeoAgents.downloader)).filter((name) => name !== "skill")).toEqual(
+            ["glob", "read", "readgeodata", ...OSM].toSorted(),
+          )
+          const downloader = yield* (yield* Agent.Service).get(GeoAgents.downloader)
+          expect(downloader?.mode).toBe("subagent")
+        }),
+      ),
+  )
+
+  // Guards against the subagent registered after the user's config, out of reach of the settings' row for the OSM
+  // tools, and against GeoAgent and Plan parting ways on it.
+  it.live("takes the user's rule for the OSM tools, as GeoAgent and Plan alike do", () =>
+    inKernel(
+      { permissions: [{ action: "osm*", resource: "*", effect: "ask" }] },
+      Effect.gen(function* () {
+        const downloader = yield* (yield* Agent.Service).get(GeoAgents.downloader)
+        expect(downloader).toBeDefined()
+        for (const tool of OSM) expect(Permission.evaluate(tool, "*", downloader?.permissions ?? []).effect).toBe("ask")
+        expect(yield* offered(Agent.ID.make("plan"))).toEqual(yield* offered(GeoAgents.id))
       }),
     ),
   )

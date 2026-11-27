@@ -1,6 +1,7 @@
 /**
  * The geo tools' rows in the tool permissions, each set for the whole tool. The four OSM tools share one row: its rule,
- * `osm*`, holds for each of them, while each still asks, and saves "always allow", as itself.
+ * `osm*`, holds for each of them, while each still asks, and saves "always allow", as itself. OSM_TOOLS in
+ * kernel/packages/core/src/geocode/agents.ts names the four, which GeoAgent and Plan leave to OSM Downloader.
  */
 export const GEO_PERMISSION_KEYS = ['qgisdoc', 'qgisrun', 'geerun', 'osm*'] as const;
 

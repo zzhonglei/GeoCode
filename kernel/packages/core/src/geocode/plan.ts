@@ -4,6 +4,7 @@ import { ToolFailure } from "@opencode/ai/effect"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect } from "effect"
 import { Agent } from "../agent.js"
+import { GeoAgents } from "./agents.js"
 import { OsmGetTools } from "./osmget.js"
 import ENTER from "./plan.txt"
 import { QgisRunTool } from "./qgisrun.js"
@@ -15,7 +16,8 @@ export const enter = (directory: string) => ENTER.trimEnd().replace("${directory
 
 /**
  * The geo tools that write data. Plan mode refuses them before they ask or run, rather than denying them, so they stay
- * on the tool list and switching to or from Plan keeps the provider's prompt cache.
+ * on the tool list and switching to or from Plan keeps the provider's prompt cache. The OSM ones are on it only where
+ * the user's rules put the OSM tools back, which GeoAgent and Plan leave to OSM Downloader.
  */
 const WRITERS: ReadonlySet<string> = new Set([QgisRunTool.name, OsmGetTools.objectsName, OsmGetTools.featuresName])
 
@@ -28,6 +30,7 @@ export const Plugin = define({
       if (!editor.get(plan)) return
       editor.update(plan, (item) => {
         item.description = "Plans geographic work with you before it is carried out."
+        item.permissions.push(...GeoAgents.leftToDownloader)
       })
     })
     yield* ctx.tool.hook("execute.before", (event) =>

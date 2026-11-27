@@ -113,6 +113,7 @@ import { useShellOutput } from './useShellOutput';
 import { useToolContentCompletion } from './useToolContentCompletion';
 import { QgisManualPage } from '@/geocode/QgisManualPage'; // GeoCode: see renderResultContent
 import { qgisManualUrl } from '@/geocode/geoTools'; // GeoCode: see renderResultContent
+import { useSubagentLabel } from '@/geocode/subagentLabel'; // GeoCode: see OpenSubtaskButton
 
 type ToolJsonViewMode = 'summary' | 'formatted' | 'raw';
 
@@ -912,7 +913,7 @@ const OpenSubtaskButton: React.FC<{
     const runtime = React.useContext(RuntimeAPIContext);
 
     const agentType = agent ?? 'subagent';
-    const agentLabel = agentType.charAt(0).toUpperCase() + agentType.slice(1);
+    const agentLabel = useSubagentLabel(agentType); // GeoCode: the subagent's name, not its ID
     const label = t('chat.toolPart.openSubtask', { type: agentLabel });
 
     const handleOpen = (event: React.MouseEvent) => {

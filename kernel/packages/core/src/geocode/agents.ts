@@ -4,8 +4,12 @@ import { define } from "@opencode/plugin/effect/plugin"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
 import { Effect } from "effect"
 import { Agent } from "../agent.js"
+import { OsmGetTools } from "./osmget.js"
+import { OsmProbeTool } from "./osmprobe.js"
+import { OsmSearchTool } from "./osmsearch.js"
 import { SessionSystemPrompt } from "../session/system-prompt.js"
 import EXPLORE from "./explore.txt"
+import DOWNLOADER from "./osm-downloader.txt"
 import PROMPT from "./system.txt"
 
 /** GeoAgent, the default agent, which takes the place of OpenCode's build agent. */
@@ -13,10 +17,26 @@ export const id = Agent.ID.make("geoagent")
 
 const explore = Agent.ID.make("explore")
 
+/** OSM Downloader, the subagent the OSM tools are given to: GeoAgent and Plan hand it their OpenStreetMap work. */
+export const downloader = Agent.ID.make("osm-downloader")
+
+/**
+ * The OSM tools, by name: a prefix would take in an MCP server's tools too, named after the server. The settings give
+ * them one row by the prefix (GEO_PERMISSION_KEYS in desktop/packages/ui/src/geocode/toolPermissions.ts), a rule of the
+ * user's own.
+ */
+const OSM_TOOLS = [OsmSearchTool.name, OsmProbeTool.name, OsmGetTools.objectsName, OsmGetTools.featuresName]
+
+const rules = (effect: "allow" | "deny") => OSM_TOOLS.map((action) => ({ action, resource: "*", effect }) as const)
+
+/** What GeoAgent and Plan leave to OSM Downloader: denied alike, so that their tool lists stay the same. */
+export const leftToDownloader = rules("deny")
+
 /**
  * Runs before OpenCode's agent plugins, so GeoAgent is the first agent registered. With build closed, that makes it
  * the default: the kernel falls back on the first primary agent where no default is named, or where the user's config
- * names one that is not there.
+ * names one that is not there. OSM Downloader is registered here too, before the user's config, whose rules it takes
+ * as every agent does.
  */
 export const Plugin = define({
   id: "geocode.agent",
@@ -27,7 +47,28 @@ export const Plugin = define({
         item.name = Agent.Name.make("GeoAgent")
         item.description = "The default agent for geographic data work."
         item.mode = "primary"
-        item.permissions.push({ action: "question", resource: "*", effect: "allow" })
+        item.permissions.push({ action: "question", resource: "*", effect: "allow" }, ...leftToDownloader)
+      }),
+    )
+    yield* ctx.agent.transform((editor) =>
+      // As AgentPlugin.Plugin gives explore its tools alone; it asks the user nothing, nor starts subagents.
+      editor.update(downloader, (item) => {
+        item.name = Agent.Name.make("OSM Downloader")
+        item.description =
+          'Downloads OpenStreetMap (OSM) data into GeoPackage files: boundaries and other objects by name, and the features of an area, such as its points of interest, its road network, its buildings or any tags; it also counts what an area holds. Give it the area, the data wanted and the file to write, such as "Download the road network of Wuhan University\'s main campus to data/whu_roads.gpkg". It asks the user nothing: when a name could mean several places, it reports them, and you continue it with its sessionID once the user has chosen.'
+        item.system = DOWNLOADER.trimEnd()
+        item.mode = "subagent"
+        item.permissions.push(
+          { action: "*", resource: "*", effect: "deny" },
+          ...rules("allow"),
+          // readgeodata asks as read.
+          { action: "read", resource: "*", effect: "allow" },
+          { action: "read", resource: "*.env", effect: "ask" },
+          { action: "read", resource: "*.env.*", effect: "ask" },
+          { action: "read", resource: "*.env.example", effect: "allow" },
+          { action: "glob", resource: "*", effect: "allow" },
+          { action: "external_directory", resource: "*", effect: "allow" },
+        )
       }),
     )
   }),
