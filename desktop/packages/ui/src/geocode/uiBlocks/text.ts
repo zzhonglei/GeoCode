@@ -14,6 +14,10 @@ export interface UiBlockText {
   done: (done: number, count: number) => string;
   failed: (count: number) => string;
   allDone: string;
+  /** A listed file that is not on disk, in place of the agent's sentence on it. */
+  fileMissing: string;
+  /** The session's own folder, heading the files that lie in it. */
+  projectFolder: string;
 }
 
 const TEXT: { en: UiBlockText } & Partial<Record<Locale, UiBlockText>> = {
@@ -28,6 +32,8 @@ const TEXT: { en: UiBlockText } & Partial<Record<Locale, UiBlockText>> = {
     done: (done, count) => `${done} of ${count} steps done`,
     failed: (count) => `${count} failed`,
     allDone: 'All done',
+    fileMissing: 'File not found',
+    projectFolder: 'Project folder',
   },
   'zh-CN': {
     matrixCorner: '分类 \\ 参考',
@@ -40,6 +46,8 @@ const TEXT: { en: UiBlockText } & Partial<Record<Locale, UiBlockText>> = {
     done: (done, count) => `${done} / ${count} 步完成`,
     failed: (count) => `${count} 步失败`,
     allDone: '全部完成',
+    fileMissing: '找不到这个文件',
+    projectFolder: '项目文件夹',
   },
   'zh-TW': {
     matrixCorner: '分類 \\ 參考',
@@ -52,6 +60,8 @@ const TEXT: { en: UiBlockText } & Partial<Record<Locale, UiBlockText>> = {
     done: (done, count) => `${done} / ${count} 步完成`,
     failed: (count) => `${count} 步失敗`,
     allDone: '全部完成',
+    fileMissing: '找不到這個檔案',
+    projectFolder: '專案資料夾',
   },
 };
 

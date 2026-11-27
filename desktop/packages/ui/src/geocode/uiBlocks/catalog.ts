@@ -59,9 +59,10 @@ export const props = {
       error: z.string().optional(),
     })),
   }),
+  Files: z.object({ files: z.array(z.object({ path: z.string(), note: z.string() })) }),
 };
 
-export const NAMES = ['Table', 'Bars', 'Plot', 'Pipeline'] as const satisfies readonly (keyof typeof props)[];
+export const NAMES = ['Table', 'Bars', 'Plot', 'Pipeline', 'Files'] as const satisfies readonly (keyof typeof props)[];
 const own: ReadonlySet<string> = new Set(NAMES);
 
 const definitions = (series: DefinedComponent['ref']): DefinedComponent[] => [
@@ -87,6 +88,12 @@ const definitions = (series: DefinedComponent['ref']): DefinedComponent[] => [
     name: 'Pipeline',
     description: 'fixed once written: a plan before the work, a record after',
     props: props.Pipeline,
+    component: null,
+  }),
+  defineComponent({
+    name: 'Files',
+    description: 'when reporting a task, lists at the end of the reply the files the work produced; path absolute or relative to the working directory, note one sentence introducing the file to the user',
+    props: props.Files,
     component: null,
   }),
 ];
@@ -135,6 +142,7 @@ export function check(name: string, value: BlockValue, errors: string[]): void {
     case 'Table': return checkTable(value, errors);
     case 'Bars': return checkBars(value, errors);
     case 'Plot': return checkPlot(value, errors);
+    case 'Files': return checkFiles(value, errors);
     default: return undefined;
   }
 }
@@ -168,4 +176,11 @@ function checkPlot(value: BlockValue, errors: string[]) {
   if (lengths(plot.data.series).some((length) => length !== plot.data.x.length)) {
     errors.push(`Plot: each series needs ${plot.data.x.length} values, one per x`);
   }
+}
+
+function checkFiles(value: BlockValue, errors: string[]) {
+  const files = props.Files.safeParse(value);
+  if (!files.success) return;
+  if (files.data.files.length === 0) errors.push('Files: list at least one file');
+  if (files.data.files.some((file) => !file.path.trim())) errors.push('Files: every file needs its path');
 }
