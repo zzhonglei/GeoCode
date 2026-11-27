@@ -55,7 +55,7 @@ export const Plugin = define({
       editor.update(downloader, (item) => {
         item.name = Agent.Name.make("OSM Downloader")
         item.description =
-          'Downloads OpenStreetMap (OSM) data into GeoPackage files: boundaries and other objects by name, and the features of an area, such as its points of interest, its road network, its buildings or any tags; it also counts what an area holds. Give it the area, the data wanted and the file to write, such as "Download the road network of Wuhan University\'s main campus to data/whu_roads.gpkg". It asks the user nothing: when a name could mean several places, it reports them, and you continue it with its sessionID once the user has chosen.'
+          'Searches and downloads OpenStreetMap (OSM) data into GeoPackage files: boundaries and other objects by name, and the features of an area, such as its points of interest, its road network, its buildings or any tags; it also counts what an area holds. It can do nothing further with the data, such as converting, clipping or measuring it, and cannot talk with the user. Give it the area, the data wanted and the file to write, such as "Download the road network of Wuhan University\'s main campus to data/whu_roads.gpkg".'
         item.system = DOWNLOADER.trimEnd()
         item.mode = "subagent"
         item.permissions.push(
