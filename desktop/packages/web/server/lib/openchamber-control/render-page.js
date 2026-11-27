@@ -3,6 +3,7 @@ import path from 'node:path';
 import { inspectLocalImage } from '../markdown-image-grants/inspect-image.js';
 import { isString } from '../shared/guards.js';
 import { OpenChamberControlError } from './error.js';
+import { refuseBrokenPageScripts } from '../../geocode/page-scripts.js'; // GeoCode: see createRenderPageAction
 
 // The page travels in the tool call's input, which OpenCode stores with the
 // message and streams to every client, and through the callback request, whose
@@ -257,6 +258,7 @@ export const createRenderPageAction = ({ isEnabled, pageAnswers, hasUnreadChat }
   if (title.length > RENDER_PAGE_MAX_TITLE_LENGTH) {
     throw new OpenChamberControlError(`title is ${title.length} characters; the limit is ${RENDER_PAGE_MAX_TITLE_LENGTH}`, 400);
   }
+  if (html) refuseBrokenPageScripts(html); // GeoCode: a page whose scripts do not compile is not shown, and the agent hears why
   const hidden = html ? await describeHiddenImages(html, directory) : null;
   const withHidden = (result, note) => (hidden
     ? { ...result, note: `${note} ${hidden.note}`, images: hidden.images }
