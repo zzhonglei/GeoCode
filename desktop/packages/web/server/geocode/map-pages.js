@@ -7,7 +7,7 @@
 export const MAP_PAGE_DESCRIPTION = [
   'GeoCode has a built-in kit for maps of geographic data in a page: MapLibre GL JS, already on the page as `maplibregl` and the only map library that loads offline, and functions that load the user\'s local geographic data and the basemap for it.',
   'A map is one element of the page, in a container of its own; the rest of the page can hold anything else.',
-  'Two of the functions read the user\'s local data; name each file by its complete absolute path, written as is in the page, and await the result inside an async function, or at the top level of a `<script type="module">`:',
+  'Two of the functions read the user\'s local data; name each file by its complete absolute path, and await the result inside an async function, or at the top level of a `<script type="module">`:',
   '`geocode.vector(path, { layer, fields })` returns a GeoJSON FeatureCollection in longitude and latitude, each feature with an id.',
   'It carries only the attributes named in fields, none by default, so name every field the styles and interactions use. It does not read data of more than 500,000 features.',
   '`geocode.raster(path, { layer, bands })` returns what geotiff.js\'s readRasters does: an array with a Float32Array for each band (default [1]), and width and height on it.',

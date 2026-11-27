@@ -213,10 +213,10 @@ type Refused = { error: string };
 type Answer = { bytes: ArrayBuffer; grid?: GeoGrid } | { style: unknown } | Refused;
 
 /**
- * As much of a page's frame as answering it takes: what the page is, the window it is answered in, and where it sits:
- * in upstream's full screen dialog or in the chat.
+ * As much of a page's frame as answering it takes: the window it is answered in, and where it sits: in upstream's full
+ * screen dialog or in the chat.
  */
-export type PageFrame = { readonly srcdoc: string; readonly contentWindow: Pick<Window, 'postMessage'> | null; closest(selector: string): Element | null };
+export type PageFrame = { readonly contentWindow: Pick<Window, 'postMessage'> | null; closest(selector: string): Element | null };
 
 const drawRequest = z.discriminatedUnion('type', [
   z.object({ type: z.literal('geocode/draw-hello') }),
@@ -310,8 +310,9 @@ const watchBasemap = () => {
 
 /**
  * Answers a page's `geocode.vector`, `geocode.raster` and `geocode.basemap`, and what its drawing tools ask, true when
- * the message was one of them. `partId` is the call the page belongs to. The page reads only data it names in full: the
- * path must stand in its document, as a local image must, so a page cannot read any file it builds a path to.
+ * the message was one of them. `partId` is the call the page belongs to. A page reads any data by its path, however the
+ * page comes to it: what it reads goes to the user's eyes alone, never to the agent, and a page may name in full any
+ * file it could build a path to.
  */
 export const answerGeoPage = (event: MessageEvent, frame: PageFrame, partId: string): boolean => {
   if (answerDrawing(event, frame, partId)) return true;
@@ -337,12 +338,6 @@ export const answerGeoPage = (event: MessageEvent, frame: PageFrame, partId: str
   const request = asked.data;
   const { id, path, layer } = request;
   const reply = replyTo(id);
-  // A Windows path in a script string has its backslashes doubled.
-  const named = [path, path.replaceAll('\\', '\\\\'), path.replaceAll('\\', '/')].some((written) => frame.srcdoc.includes(written));
-  if (!named) {
-    reply({ error: `${path} is not written in full in the page` });
-    return true;
-  }
   const answer: Promise<Answer> =
     request.type === 'geocode/vector'
       ? readGeoFeatures({ path, layer }, request.fields).then((read) => (read.ok ? { bytes: read.body } : refused(read)))

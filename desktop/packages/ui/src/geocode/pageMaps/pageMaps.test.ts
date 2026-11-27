@@ -39,29 +39,27 @@ const { answerGeoPage } = await import('./pageMaps');
 /** What a map page asks the chat for, as its kit posts it. */
 type Asked = { type: string; id: number; path: string; fields?: string[]; bands?: number[] };
 
-// Guards what a map page in the chat may read: only data whose path stands in full in its own document, so a page
-// cannot read a file it builds a path to.
-test('GeoCode: a map page reads only the data it names in full', async () => {
+// Guards against a map page refused the data it asks for by a path it built, as from a folder and a name: what it reads
+// is drawn for the user alone.
+test('GeoCode: a map page reads the data it asks for, however it wrote the path', async () => {
   const replies: { id: number; error?: string }[] = [];
   const frame: PageFrame = {
-    srcdoc: '<script>geocode.vector("/data/roads.shp"); geocode.raster("C:\\\\data\\\\dem.tif")</script>',
     contentWindow: { postMessage: (message: { id: number; error?: string }) => replies.push(message) },
     closest: () => null,
   };
   const ask = (data: Asked) => answerGeoPage(new MessageEvent('message', { data }), frame, 'part');
-  ask({ type: 'geocode/vector', id: 1, path: '/data/secret.shp', fields: [] });
-  ask({ type: 'geocode/vector', id: 2, path: '/data/roads.shp', fields: [] });
-  ask({ type: 'geocode/raster', id: 3, path: 'C:\\data\\dem.tif', bands: [1] });
+  ask({ type: 'geocode/vector', id: 1, path: '/data/work/roads.shp', fields: [] });
+  ask({ type: 'geocode/raster', id: 2, path: 'C:\\data\\dem.tif', bands: [1] });
   await new Promise((settled) => setTimeout(settled, 0));
-  expect(read).toEqual(['/data/roads.shp', 'C:\\data\\dem.tif']);
-  expect(replies.filter((reply) => reply.error !== undefined).map((reply) => reply.id)).toEqual([1]);
+  expect(read).toEqual(['/data/work/roads.shp', 'C:\\data\\dem.tif']);
+  expect(replies.filter((reply) => reply.error !== undefined)).toEqual([]);
 });
 
 // Guards against a map page keeping the basemap it was drawn on once the settings choose another: the preview follows
 // the settings, and a page's map should too.
 test('GeoCode: a page that drew the basemap is told when the settings change it', async () => {
   const told: string[] = [];
-  const frame: PageFrame = { srcdoc: '', contentWindow: { postMessage: (message: { type: string }) => told.push(message.type) }, closest: () => null };
+  const frame: PageFrame = { contentWindow: { postMessage: (message: { type: string }) => told.push(message.type) }, closest: () => null };
   answerGeoPage(new MessageEvent('message', { data: { type: 'geocode/basemap', id: 1 } }), frame, 'part');
   await new Promise((settled) => setTimeout(settled, 0));
   sendEvent({ type: 'geo-status', domain: 'qgis', revision: 1, value: {} });
