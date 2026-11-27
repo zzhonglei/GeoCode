@@ -48,9 +48,9 @@ describe('GeoCode: the files a piece of work produced', () => {
     expect(listing(groupFiles(files('/p/out/a.gpkg', 'out/b.csv'), '/p', ''))).toEqual([[null, ['a.gpkg', 'b.csv']]]);
   });
 
-  test('show a Shapefile once, as the file tree does, and a file listed twice once', () => {
-    // Guards against a card for each of a dataset's sidecars.
-    expect(listing(groupFiles(files('out/roads.shp', 'out/roads.dbf', 'out/roads.shx', 'out/roads.prj', '/p/out/roads.shp'), '/p', ''))).toEqual([[null, ['roads.shp']]]);
+  test('show every file the agent listed, a dataset’s sidecar too, and a file listed twice once', () => {
+    // Guards against hiding a file the agent chose to list, as a style beside its data, and the sentence on it.
+    expect(listing(groupFiles(files('out/roads.gpkg', 'out/roads.qml', '/p/out/roads.gpkg'), '/p', ''))).toEqual([[null, ['roads.gpkg', 'roads.qml']]]);
   });
 
   test('read a Windows path as the agent wrote it, its backslashes taken for escapes, and its drive in either case', () => {

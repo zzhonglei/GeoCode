@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { withoutListedSidecars } from '@/geocode/files/geoSidecars';
 import { getRelativeFilePath, isFilePathWithinDirectory, normalizeFilePath, toAbsoluteFilePath } from '@/lib/path-utils';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { formatPathForDisplay } from '@/lib/utils';
@@ -28,9 +27,9 @@ const comparable = (path: string) => (/^[A-Za-z]:\//.test(path) || path.startsWi
 export const isAbsolutePath = (path: string) => /^(?:[A-Za-z]:)?\//.test(path);
 
 /**
- * The files a Files block lists, by folder: each path against the session's directory, once, a Shapefile's sidecars
- * left to its main file, as the file tree shows a dataset. Grouped only when they lie in several folders, the folders
- * in the order their first file came; in one, its heading would only repeat itself.
+ * The files a Files block lists, by folder: each path against the session's directory, once. Each file the agent listed
+ * stays, a dataset's sidecar too: the agent lists one only when the user needs it. Grouped only when they lie in
+ * several folders, the folders in the order their first file came; in one, its heading would only repeat itself.
  */
 export function groupFiles(
   listed: { path: string; note: string }[],
@@ -47,14 +46,13 @@ export function groupFiles(
     seen.add(comparable(absolute));
     return [{ path: absolute, name: absolute.slice(absolute.lastIndexOf('/') + 1), note }];
   });
-  const kept = withoutListedSidecars(files);
   const folders = new Map<string, string>();
-  for (const file of kept) {
+  for (const file of files) {
     const folder = parentOf(file.path);
     if (!folders.has(comparable(folder))) folders.set(comparable(folder), folder);
   }
-  if (folders.size <= 1) return kept.length > 0 ? [{ folder: null, files: kept }] : [];
-  return [...folders].map(([key, folder]) => ({ folder, files: kept.filter((file) => comparable(parentOf(file.path)) === key) }));
+  if (folders.size <= 1) return files.length > 0 ? [{ folder: null, files }] : [];
+  return [...folders].map(([key, folder]) => ({ folder, files: files.filter((file) => comparable(parentOf(file.path)) === key) }));
 }
 
 /**
