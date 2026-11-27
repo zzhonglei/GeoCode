@@ -92,7 +92,7 @@ const definitions = (series: DefinedComponent['ref']): DefinedComponent[] => [
   }),
   defineComponent({
     name: 'Files',
-    description: 'when reporting a task, lists at the end of the reply the files the work produced; path absolute or relative to the working directory, note one sentence introducing the file to the user',
+    description: 'when reporting a task, lists the files the work produced; always the very last thing in the reply, nothing after it; path absolute or relative to the working directory, note one sentence introducing the file to the user',
     props: props.Files,
     component: null,
   }),
