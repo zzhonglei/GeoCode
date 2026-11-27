@@ -42,7 +42,8 @@ export type OsmText = {
     look: string;
     /** Between the objects a line lists. */
     separator: string;
-    only: (category: string) => string;
+    /** A search's category, which puts candidates first and hides none. */
+    preferring: (category: string) => string;
     /** The words before and after the place an area lies around. */
     around: (meters: string) => readonly [string, string];
     box: (from: string, to: string) => string;
@@ -146,7 +147,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       search: 'Search',
       look: 'Check',
       separator: ', ',
-      only: (category) => `only ${category}`,
+      preferring: (category) => `preferring ${category}`,
       around: (meters) => [`within ${meters} m of `, ''],
       box: (from, to) => `the box from ${from} to ${to}`,
       file: (path, layer) => (layer ? `layer ${layer} of the boundary file ${path}` : `the boundary file ${path}`),
@@ -258,7 +259,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       search: '检索',
       look: '查看',
       separator: '、',
-      only: (category) => `只找 ${category}`,
+      preferring: (category) => `优先找 ${category}`,
       around: (meters) => ['', ` 周围 ${meters} 米`],
       box: (from, to) => `${from} 至 ${to} 的矩形`,
       file: (path, layer) => (layer ? `边界文件 ${path} 的图层 ${layer}` : `边界文件 ${path}`),
@@ -364,7 +365,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
       search: '檢索',
       look: '查看',
       separator: '、',
-      only: (category) => `只找 ${category}`,
+      preferring: (category) => `優先找 ${category}`,
       around: (meters) => ['', ` 周圍 ${meters} 公尺`],
       box: (from, to) => `${from} 至 ${to} 的矩形`,
       file: (path, layer) => (layer ? `邊界檔案 ${path} 的圖層 ${layer}` : `邊界檔案 ${path}`),

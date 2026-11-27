@@ -292,15 +292,21 @@ def _land(item, label, found):
             latitude, longitude = near["lat"], near["lon"]
             box = (longitude - NEARBY, latitude + NEARBY, longitude + NEARBY, latitude - NEARBY)
             params.update({"viewbox": "%f,%f,%f,%f" % box, "bounded": 1})
+        hits = _http.get("nominatim", "search", params)
+        if hits is None:
+            return found.failed()
         # Anywhere, a name is no evidence: places of a common name, as a park's, are many.
-        for hit in _http.get("nominatim", "search", params) or []:
+        for hit in hits:
             tags = dict(hit.get("extratags") or {}, **{hit.get("category") or "": hit.get("type")})
             kept(_ref(hit), tags, (hit.get("namedetails") or {}).values(), hit, named=bool(near))
 
     def photon(near):
         # Photon only leans towards the coordinates: what it finds by name counts within NEARBY of them alone.
         params = {"q": label, "limit": LANDING, "lat": "%f" % near["lat"], "lon": "%f" % near["lon"]}
-        for feature in (_http.get("photon", "api/", params) or {}).get("features", []):
+        answer = _http.get("photon", "api/", params)
+        if answer is None:
+            return found.failed()
+        for feature in answer.get("features", []):
             properties = feature.get("properties", {})
             kind = OSM_TYPES.get(properties.get("osm_type"))
             ref = "%s%d" % (kind, properties["osm_id"]) if kind else None

@@ -125,7 +125,7 @@ export const OsmPermissionBody: React.FC<{
               <Place place={call.context} names={names} />
             </>
           ) : null}
-          {call.category ? ` · ${words.only(call.category)}` : null}
+          {call.category ? ` · ${words.preferring(call.category)}` : null}
         </Labelled>
       </div>
     );

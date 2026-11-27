@@ -484,6 +484,38 @@ test(
   },
 )
 
+test(
+  "a short name whose full name could not be looked up is a search said incomplete",
+  { skip: !python3 },
+  async () => {
+    const services = await serve({
+      // Both answer the short name, and neither can be reached for the full name, where the place would be.
+      nominatim: (where, params) =>
+        where === "search" && params.get("q") === "南洋理工大學" ? { status: 503, body: "busy" } : { json: [] },
+      photon: (params) =>
+        params.get("q") === "南洋理工大學" ? { status: 503, body: "busy" } : { json: { features: [] } },
+      wikidata: (params) =>
+        params.get("action") === "query"
+          ? located("Q721064")
+          : {
+              json: { search: [{ id: "Q721064", label: "南洋理工大學", match: { type: "alias", text: "南洋理工" } }] },
+            },
+      overpass: () => answer([]),
+    })
+    const engine = await start(python3!, services.services)
+    try {
+      const done = await engine.call("search", { name: "南洋理工" })
+      assert.ok(done.ok, JSON.stringify(done))
+      assert.deepEqual(ids(done.result), [])
+      // Guards against a lookup that failed reading as OSM having no such place.
+      assert.equal((done.result as { incomplete: boolean }).incomplete, true)
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
 test("a context and a category put candidates first, and hide none", { skip: !python3 }, async () => {
   // Two places of one name: a university in the context's place, and a park far from it.
   const here = university(1, "中山", 24.94)
