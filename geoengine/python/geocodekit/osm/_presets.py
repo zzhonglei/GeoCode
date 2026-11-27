@@ -81,13 +81,15 @@ def _score(preset, tags):
 
 
 def match(tags, kind):
-    """The preset a feature is, for its kind ("point", "line" or "area"), or None."""
+    """The preset a feature is, for its kind ("point", "line", "area", or "relation" for one grouping a place's parts),
+    or None. Such a relation is matched as the area it stands for: its own presets, as Site, say only that it groups
+    them."""
     data()
     relevant = tuple(sorted((key, value) for key, value in tags.items() if key in _scored or ":" in key))
     found = _matched.get((relevant, kind), False)
     if found is not False:
         return found
-    geometry = ("point", "vertex") if kind == "point" else (kind,)
+    geometry = ("point", "vertex") if kind == "point" else ("area",) if kind == "relation" else (kind,)
     best, best_score = None, 0.0
     seen = set()
     for key in tags:

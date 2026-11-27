@@ -320,9 +320,10 @@ def _outlined(element, found):
     )
 
 
-def _features(elements, exact):
+def _features(elements, exact, points=False):
     """The elements' features, inside the area's polygon when it has one, and the ids of those with no geometry but
-    building relations whose outline is a feature of its own."""
+    building relations whose outline is a feature of its own. Given `points`, as a download made points, a relation
+    with no geometry of its own is a point of its members: a site or a room grouping a place's parts is somewhere."""
     inside = None
     if exact is not None:
         from shapely.prepared import prep
@@ -332,6 +333,9 @@ def _features(elements, exact):
     features, unassembled = [], []
     for element in elements:
         kind, geometry = _geometry.of(element)
+        if kind is None and points and not _outlined(element, found):
+            geometry = _geometry.gathered(element)
+            kind = None if geometry is None else "relation"
         if kind is None:
             if not _outlined(element, found):
                 unassembled.append(_elements.ref(element))
@@ -486,7 +490,8 @@ def features(request):
     elements, gaps, stamps = _download(area, theme, parts, first)
     _http.done()
     _steps.step("assemble")
-    features, unassembled = _features(elements, area.exact)
+    # A theme keeping some kinds only would drop such a point unsaid: what it could not assemble stays missing.
+    features, unassembled = _features(elements, area.exact, points=geometry == "point" and theme.kinds is None)
     if theme.kinds is not None:
         features = [feature for feature in features if feature.kind in theme.kinds]
     if unassembled:

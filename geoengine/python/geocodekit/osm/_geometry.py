@@ -3,7 +3,7 @@ their shapes: a closed way is an area when the community's rules say so, a multi
 members' rings, and a route relation is its members' lines. An element whose rings do not close has no geometry rather
 than a part of one."""
 
-from shapely.geometry import LineString, MultiLineString, Point, Polygon, shape
+from shapely.geometry import LineString, MultiLineString, MultiPoint, Point, Polygon, shape
 from shapely.ops import linemerge, polygonize, unary_union
 from shapely.prepared import prep
 from shapely.validation import make_valid
@@ -152,6 +152,17 @@ def of_shape(kind, geojson, tags):
         lines = shape(geojson)
         return "line", lines if form == "MultiLineString" else MultiLineString([lines])
     return None, None
+
+
+def gathered(element):
+    """One point for a relation with no geometry of its own, as a site or a room grouping a place's parts: the centre
+    of its members' points; None when no member has a place."""
+    points = []
+    for member in element.get("members", []):
+        if member.get("type") == "node" and "lat" in member:
+            points.append((member["lon"], member["lat"]))
+        points.extend(_points(member.get("geometry")))
+    return MultiPoint(points).centroid if points else None
 
 
 def representative(kind, geometry):

@@ -29,6 +29,8 @@ COVER = (
     "beach",
     "mud",
 )
+# Places of interest only when named: most gardens are planting along a street or in a courtyard.
+NAMED_ONLY = {"leisure": ("garden",)}
 # What a road network is built and routed by, kept however few of the roads carry them: speeds are seldom tagged,
 # so an analysis chooses its roads, their directions and speeds by these.
 ROAD_KEYS = (
@@ -112,9 +114,10 @@ def _excluding(key, values):
     return ((key, "!~", "^(%s)$" % "|".join(values)),)
 
 
-def _place(key):
-    """A key places are tagged with, but for the furniture it also tags."""
-    return _excluding(key, FURNITURE[key]) if key in FURNITURE else (_key(key),)
+def _place(key, unnamed=()):
+    """A key places are tagged with, but for the furniture it also tags, and for the values of `unnamed`."""
+    left_out = FURNITURE.get(key, ()) + unnamed
+    return _excluding(key, left_out) if left_out else (_key(key),)
 
 
 # Listed as well by Theme in kernel/packages/core/src/geocode/osm.ts, for GeoAgent, and OSM_THEMES in
@@ -150,7 +153,9 @@ THEMES = {
         title="land use and land cover",
     ),
     "poi": Theme(
-        [_place(key) for key in PLACES] + [(station,) for station in STATIONS],
+        [_place(key, NAMED_ONLY.get(key, ())) for key in PLACES]
+        + [((key, "=", value), _key("name")) for key, values in NAMED_ONLY.items() for value in values]
+        + [(station,) for station in STATIONS],
         # makeFeatures in kernel/packages/core/src/geocode/osmget.ts writes it out, so that the card says so.
         geometry="point",
         title="points of interest",

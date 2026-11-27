@@ -1306,6 +1306,77 @@ test(
   },
 )
 
+test(
+  "points of interest leave out unnamed gardens, and a relation grouping a place's parts is a point of them",
+  { skip: missing },
+  async () => {
+    // An underground car park mapped as a site of its entrance and its ramp; and a church whose building relation
+    // groups an outline downloaded as a place of its own.
+    const site = {
+      type: "relation",
+      id: 5,
+      tags: { type: "site", amenity: "parking", name: "地下停車場" },
+      members: [
+        { type: "node", ref: 51, role: "entrance", lat: 0.5, lon: 0.4 },
+        {
+          type: "way",
+          ref: 52,
+          role: "",
+          geometry: ring([
+            [0.5, 0.5],
+            [0.5, 0.6],
+          ]),
+        },
+      ],
+    }
+    const outline = {
+      type: "way",
+      id: 61,
+      tags: { amenity: "place_of_worship", building: "church" },
+      geometry: square(0.2, 0.2, 0.3, 0.3),
+    }
+    const church = {
+      type: "relation",
+      id: 6,
+      tags: { type: "building", amenity: "place_of_worship" },
+      members: [{ type: "way", ref: 61, role: "outline", geometry: square(0.2, 0.2, 0.3, 0.3) }],
+    }
+    const services = await serve({ overpass: overpass(3, [outline, site, church]) })
+    const engine = await start(base, services.services)
+    try {
+      const output = path.join(engine.directory, "poi.gpkg")
+      const done = await engine.call("features", { area: "bbox:0,0,1,1", theme: "poi", output })
+      assert.ok(done.ok, JSON.stringify(done))
+      const rows = read(output).points.rows as { osm_id: string; original_geometry: string; category: string }[]
+      // Guards against a car park, a theatre or a site of any place lost for having no area of its own, and a church
+      // given a second point for the relation grouping its outline.
+      assert.deepEqual(rows.map((row) => [row.osm_id, row.original_geometry]).sort(), [
+        ["R5", "relation"],
+        ["W61", "area"],
+      ])
+      assert.equal(rows.find((row) => row.osm_id === "R5")!.category, "amenity=parking")
+      assert.equal(read(output).points.wkt[rows.findIndex((row) => row.osm_id === "R5")], "POINT (0.5 0.5)")
+      assert.deepEqual((done.result as { missing: string[] }).missing, [])
+      // Guards against a theme of areas alone, made points, losing a relation it could not assemble unsaid.
+      const areas = await engine.call("features", {
+        area: "bbox:0,0,1,1",
+        theme: "buildings",
+        geometry: "point",
+        output: path.join(engine.directory, "buildings.gpkg"),
+      })
+      assert.ok(areas.ok, JSON.stringify(areas))
+      assert.deepEqual((areas.result as { missing: string[] }).missing, ["no geometry could be assembled for R5"])
+      const [asked] = queries(services.asked)
+      // Guards against the planting along streets and in courtyards, tagged as gardens, counted among the places.
+      assert.match(asked, /\["leisure"!~"\^\(picnic_table\|outdoor_seating\|firepit\|garden\)\$"\]/)
+      assert.match(asked, /\["leisure"="garden"\]\["name"\]/)
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
+
 test("a theme of all the data keeps every tag and asks for no relation but areas", { skip: missing }, async () => {
   const cafe = { type: "node", id: 1, lat: 0.5, lon: 0.5, tags: { amenity: "cafe", "name:ja": "カフェ" } }
   const services = await serve({ overpass: overpass(2, [cafe, building(2, 0.1, 0.1, 0.2, 0.2)]) })
