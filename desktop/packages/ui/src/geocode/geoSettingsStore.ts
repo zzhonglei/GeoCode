@@ -6,7 +6,7 @@ import { useUIStore } from '@/stores/useUIStore';
 type GeoDomain = 'qgis' | 'gee' | 'basemap';
 
 type GeoSettingsState = {
-  /** An environment whose details the Geo environment page should open; the page takes it and clears it. */
+  /** An environment whose details the Work environment page should open; the page takes it and clears it. */
   requested: GeoDomain | null;
   request: (domain: GeoDomain | null) => void;
 };

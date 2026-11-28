@@ -124,7 +124,7 @@ interface SettingsViewProps {
 const pageOrder: SettingsPageSlug[] = [
   // 'general' group — OpenChamber
   'general',
-  'geo-environment', // GeoCode: the Geo environment page, after General
+  'geo-environment', // GeoCode: the Work environment page, after General
   'appearance',
   'chat',
   'notifications',

@@ -587,7 +587,7 @@ export function hint(state: Exclude<State, Ready>, file: string): string {
   }
   const configured = `The ID goes in the "gee" entry of ${file}: "gee": "<project ID>". It is checked as soon as the file is saved.`
   const again = "it is checked again the next time geerun is called."
-  const settings = "in GeoCode's settings, under Geo environment, Google Earth Engine"
+  const settings = "in GeoCode's settings, under Work environment, Google Earth Engine"
   const diagnostics = state.diagnostics
   if (state.status === "signed-out") {
     return `Google Earth Engine is not signed in. Only the user can sign in, with their Google account ${settings}; ${again}`

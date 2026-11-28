@@ -36,7 +36,7 @@ const SETTINGS_PAGE_TITLE_KEYS = {
   tunnel: 'settings.page.tunnel.title',
   'isolated-spaces': 'settings.openchamber.spaces.title',
   about: 'settings.page.about.title',
-} satisfies Record<Exclude<SettingsPageSlug, 'geo-environment'>, I18nKey>; // GeoCode: the Geo environment page's title is no translation key (geoEnvironmentTitle)
+} satisfies Record<Exclude<SettingsPageSlug, 'geo-environment'>, I18nKey>; // GeoCode: the Work environment page's title is no translation key (geoEnvironmentTitle)
 
 export const settingsPageTitleKey = (slug: Exclude<SettingsPageSlug, 'geo-environment'>): I18nKey => // GeoCode: see SETTINGS_PAGE_TITLE_KEYS
   SETTINGS_PAGE_TITLE_KEYS[slug];

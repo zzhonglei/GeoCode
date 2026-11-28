@@ -1,11 +1,11 @@
 // Kept free of runtime imports: the settings metadata that calls these is imported everywhere.
 import type { SettingsPageMeta } from '@/lib/settings/metadata';
 
-// Search finds settings, not pages, and the Geo environment page lists none: it is found as a whole, by its keywords.
+// Search finds settings, not pages, and the Work environment page lists none: it is found as a whole, by its keywords.
 export const GEO_ENVIRONMENT_SEARCH_ITEM = {
   id: 'geo-environment',
   page: 'geo-environment' as const,
-  keywords: ['qgis', 'gis', 'geo', 'geoengine', 'environment', '地理', '環境', '环境', 'gee', 'earth engine', 'basemap', '底图', '底圖'],
+  keywords: ['qgis', 'gis', 'geo', 'geoengine', 'environment', 'work environment', '工作环境', '工作環境', '地理', '環境', '环境', 'gee', 'earth engine', 'basemap', '底图', '底圖'],
 };
 
 const CLOSED_PAGES: ReadonlySet<string> = new Set(['remote-instances', 'tunnel', 'extensions', 'plugins', 'magic-prompts', 'snippets', 'skills.catalog', 'isolated-spaces', 'about'] satisfies SettingsPageMeta['slug'][]);

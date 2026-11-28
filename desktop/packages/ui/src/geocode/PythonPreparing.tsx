@@ -15,19 +15,19 @@ const TEXT: { en: PreparingText } & Partial<Record<Locale, PreparingText>> = {
   en: {
     preparing: 'Preparing the built-in Python environment',
     installing: (done, total) => `Installing Python packages ${done} / ${total}`,
-    creating: 'Setting up the working environment',
+    creating: 'Setting up the Python environment',
     warming: (done, total) => `Loading common libraries ${done} / ${total}`,
   },
   'zh-CN': {
     preparing: '正在准备内置的 Python 环境',
     installing: (done, total) => `正在安装 Python 包 ${done} / ${total}`,
-    creating: '正在建立工作环境',
+    creating: '正在建立 Python 环境',
     warming: (done, total) => `正在加载常用库 ${done} / ${total}`,
   },
   'zh-TW': {
     preparing: '正在準備內建的 Python 環境',
     installing: (done, total) => `正在安裝 Python 套件 ${done} / ${total}`,
-    creating: '正在建立工作環境',
+    creating: '正在建立 Python 環境',
     warming: (done, total) => `正在載入常用函式庫 ${done} / ${total}`,
   },
 };

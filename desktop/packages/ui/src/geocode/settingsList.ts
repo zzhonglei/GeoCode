@@ -2,7 +2,7 @@ import type { SettingsCardTone } from '@/components/sections/shared/SettingsCard
 
 import type { Light } from './geoStatus';
 
-/** The Geo environment pages' status pills, alike for every environment. */
+/** The Work environment pages' status pills, alike for every environment. */
 export const TONE = {
   ready: 'success',
   checking: 'warning',

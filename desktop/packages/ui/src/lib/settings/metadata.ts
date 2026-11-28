@@ -83,7 +83,7 @@ export const SETTINGS_PAGE_METADATA: readonly SettingsPageMeta[] = [
   // --- GeoCode: the software GeoEngine runs, see geocode/GeoEnvironmentPage.tsx ---
   {
     slug: 'geo-environment',
-    title: 'Geo environment',
+    title: 'Work environment',
     group: 'general',
     kind: 'single',
     keywords: GEO_ENVIRONMENT_SEARCH_ITEM.keywords,
@@ -324,8 +324,8 @@ export function getSettingsNavIcon(slug: SettingsPageSlug): IconName | null {
       return 'chat-history';
     case 'routing':
       return 'signpost';
-    case 'geo-environment': // GeoCode: the Geo environment page
-      return 'compass-3';
+    case 'geo-environment': // GeoCode: the Work environment page
+      return 'geocode-globe'; // GeoCode: its own globe, in scripts/geocode/icons.mjs
 
     case 'providers':
       return 'cloud';

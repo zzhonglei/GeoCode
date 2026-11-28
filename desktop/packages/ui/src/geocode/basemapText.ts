@@ -55,7 +55,7 @@ export interface BasemapText {
 const TEXT: { en: BasemapText } & Partial<Record<Locale, BasemapText>> = {
   en: {
     title: 'Basemap',
-    back: 'Geo environment',
+    back: 'Work environment',
     description: 'The reference map under geographic data, in file previews and the maps the agent shows.',
     cardDescription: 'Reference map under your data',
     groups: { offline: 'Offline', online: 'Online', other: 'Other' },
@@ -112,7 +112,7 @@ const TEXT: { en: BasemapText } & Partial<Record<Locale, BasemapText>> = {
   },
   'zh-CN': {
     title: '底图',
-    back: '地理环境',
+    back: '工作环境',
     description: '画在地理数据下面的参考地图，用于文件预览与智能体展示的地图。',
     cardDescription: '地图显示的参考底图',
     groups: { offline: '离线', online: '在线', other: '其他' },
@@ -169,7 +169,7 @@ const TEXT: { en: BasemapText } & Partial<Record<Locale, BasemapText>> = {
   },
   'zh-TW': {
     title: '底圖',
-    back: '地理環境',
+    back: '工作環境',
     description: '畫在地理資料下面的參考地圖，用於檔案預覽與智慧體展示的地圖。',
     cardDescription: '地圖顯示的參考底圖',
     groups: { offline: '離線', online: '線上', other: '其他' },
