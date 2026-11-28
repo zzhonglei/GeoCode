@@ -52,7 +52,8 @@
 ├── worktree/             为并行任务建立的 git 工作树,在应用里新建的(项目配置里另指了位置的除外)与 agent 建立的都在这里
 ├── repos/                配置的 references 列出的仓库,由内核克隆
 ├── plan/                 计划模式在项目知识工具关掉时写下的计划
-└── artifacts/            agent 发布的页面与文件,只在配置里打开 experimental.artifacts 后出现
+├── artifacts/            agent 发布的页面与文件,只在配置里打开 experimental.artifacts 后出现
+└── browser/              内置浏览器的资料:登录、Cookie 与浏览记录,所有项目共用(KERNEL.md 第 2.4 节)
 ```
 
 `geocode.db`、`log/` 与 `repos/` 每次启动就建立,其余的用到对应功能时才出现。
@@ -161,7 +162,7 @@
 
 ## 6. 项目里
 
-项目里的配置由用户建立:手写,或在设置里把 agent、命令、技能、MCP 服务等设为项目范围时写入。除此之外,GeoCode 自己写入的只有下面标明的备份、截图与 git 里的几处。
+项目里的配置由用户建立:手写,或在设置里把 agent、命令、技能、MCP 服务等设为项目范围时写入。除此之外,GeoCode 自己写入的只有下面标明的备份、截图、下载的文件与 git 里的几处。
 
 ```
 <项目>/
@@ -171,7 +172,8 @@
 │   ├── geocode.json    项目配置的另一个位置
 │   ├── geocode.json.geocode.backup   在设置里改项目范围的配置时留下的改动前副本(第 2 节),只供手动恢复
 │   ├── agents/  commands/  skills/   项目专属的 agent、命令与技能
-│   └── screenshots/    agent 使用浏览器时保存的截图
+│   └── screenshots/    agent 使用浏览器面板时保存的截图
+├── downloads/          agent 用内置浏览器下载的文件、没有起名的截图(page-*.png),与浏览器每次会话的控制台日志 console-*.log;agent 给截图这类输出起了名字时,文件按名字写在项目里
 └── .git/
     ├── geocode         项目标识(根提交),在新建工作树的对话框里检查名字、建立或删除工作树时写入;壳用它给工作树的目录命名,仓库没有远程地址时内核也用它认出项目
     ├── config          见下
@@ -233,6 +235,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 - QGIS:查找安装时,macOS 上看 `/Applications` 与 `~/Applications`、用 Spotlight 按应用标识搜索并读各应用的 `Info.plist`,Windows 上看各个固定磁盘根目录下的 `OSGeo4W*`、`QGIS*` 与 `Program Files` 下的 QGIS。
 - GEE:检查与运行读 Earth Engine 自己的凭据 `~/.config/earthengine/credentials`,不读 Google Cloud 的默认凭据。
 - 内置 Python 环境里的 requests 与 aiohttp 联网时照惯例读 `~/.netrc`,有对应主机的账号就带上。
+- 浏览器:内置的浏览器找 Chrome 与 Edge,macOS 上只看 `/Applications`,Windows 上看 `%LOCALAPPDATA%`、`Program Files` 与 `Program Files (x86)` 下,与 Playwright 找的位置一致。它用 GeoCode 自己的浏览器资料,不读用户平时的资料。
 - 打开文件的应用:macOS 上用 Spotlight 列出本机可用来打开文件的应用,并读它们的图标。
 - 系统信任的证书:应用自己联网(连 GitHub 企业版等)时,除了自带的证书,也信任系统证书库(macOS 的钥匙串、Windows 的证书库)里的证书,公司证书签发的服务器因此能连上。内核、git 与 GeoEngine 是各自的进程,不受影响。
 

@@ -56,6 +56,13 @@ describe('GeoCode: the geo tools reach GeoEngine', () => {
     expect(requests).toEqual([]);
   });
 
+  // Guards against the kernel never hearing how to start GeoCode's browser, which it then leaves out without a word.
+  it('passes on the kernel asking how to start the browser MCP server', async () => {
+    const response = await call({ method: 'browser.server', params: {} });
+    expect(response.status).toBe(200);
+    expect(requests.map((request) => request.method)).toContain('browser.server');
+  });
+
   it('streams the progress and then the result, refusals included', async () => {
     const response = await call({ method: 'qgis.doc', params: { action: 'groups' } });
     expect(response.headers.get('content-type')).toContain('application/x-ndjson');

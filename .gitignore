@@ -8,6 +8,8 @@ out/
 desktop/packages/electron/resources/geoengine/
 desktop/packages/electron/resources/python/
 desktop/packages/electron/resources/basemap/
+desktop/packages/electron/resources/browser-mcp/
+desktop/packages/electron/resources/browser-mcp.tmp/
 
 # Caches
 .turbo/

@@ -132,6 +132,10 @@
         "to": "basemap"
       },
       {
+        "from": "resources/browser-mcp",
+        "to": "browser-mcp"
+      },
+      {
         "from": "../../../kernel/LICENSE",
         "to": "licenses/OpenCode.txt"
       },
@@ -158,6 +162,10 @@
       {
         "from": "../../../geoengine/src/basemap/LICENSE.md",
         "to": "licenses/OpenFreeMap.txt"
+      },
+      {
+        "from": "resources/browser-mcp/server/node_modules/playwright-core/LICENSE",
+        "to": "licenses/Playwright.txt"
       }
     ],
     "afterPack": "scripts/after-pack.cjs",

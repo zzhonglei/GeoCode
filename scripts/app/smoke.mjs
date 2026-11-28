@@ -128,6 +128,13 @@ await check({ app, box, model, keep, reaches: ['example.com'] }, async ({ api, r
     record('python: found ready', state?.status === 'ready', JSON.stringify(state).slice(0, 200))
   })
 
+  // Guards against a build without the browser MCP server: electron-builder leaves out a node_modules at the top of a
+  // resource, and the kernel then leaves the browser out of every project.
+  await item('browser: its MCP server is in the app', async () => {
+    const cli = path.join(app, 'Contents/Resources/browser-mcp/server/node_modules/@playwright/mcp/cli.js')
+    record('browser: its MCP server is in the app', fs.existsSync(cli), cli)
+  })
+
   await item('api: read-only endpoints', async () => {
     const routes = [
       '/api/info',

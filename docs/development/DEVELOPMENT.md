@@ -17,7 +17,7 @@ geoengine/   地理引擎 GeoEngine,以及 Python 包 geocodekit(geoengine/pytho
 
 | 文件 | 做什么 |
 |---|---|
-| `stage-kernel.sh`、`stage-geoengine.sh`、`stage-python.sh`、`stage-basemap.mjs` | 构建并暂存内核、GeoEngine、内置的 Python 环境与离线底图(第 4 节) |
+| `stage-kernel.sh`、`stage-geoengine.sh`、`stage-python.sh`、`stage-basemap.mjs` | 构建并暂存内核、GeoEngine(连同内置浏览器的 MCP 服务)、内置的 Python 环境与离线底图(第 4 节) |
 | `cut-basemap.mjs` | 从 OpenFreeMap 的全球数据截取离线底图,更新底图时由维护者使用(第 4 节) |
 | `test.mjs` | 测试的唯一入口(`TESTING.md`) |
 | `app/` | 打包版的检查(`TESTING.md` 第 7 节) |
@@ -50,7 +50,7 @@ geoengine/   地理引擎 GeoEngine,以及 Python 包 geocodekit(geoengine/pytho
 
 它只构建本机平台的内核,产物放到 `desktop/packages/electron/resources/opencode-cli/geocode-kernel`(Windows 上为 `geocode-kernel.exe`,名字见 `DESKTOP.md` 第 2.5 节)。脚本把 `kernel/package.json` 的 `version` 注入内核并核对它报出的版本;不经这个脚本构建的内核带的是预览版本号,过不了启动内核前的版本检查。改动 `kernel/` 之后要重新运行它,应用才会用上新的内核。
 
-GeoEngine 由 `./scripts/stage-geoengine.sh` 构建并暂存到 `desktop/packages/electron/resources/geoengine/geoengine.mjs`,打包时收进 `app.asar`。Python 包 `geocodekit`(`geoengine/python/`)在这一步原样编进 `geoengine.mjs`,由 GeoEngine 装进内置环境(`GEOCODEKIT.md` 第 2.5 节),所以改了其中的文件同样要重新构建。开发模式的启动脚本与打包流程都会运行它,平时不用手动执行;`geoengine/` 没装依赖时它报错退出。
+GeoEngine 由 `./scripts/stage-geoengine.sh` 构建并暂存到 `desktop/packages/electron/resources/geoengine/geoengine.mjs`,打包时收进 `app.asar`。Python 包 `geocodekit`(`geoengine/python/`)在这一步原样编进 `geoengine.mjs`,由 GeoEngine 装进内置环境(`GEOCODEKIT.md` 第 2.5 节),所以改了其中的文件同样要重新构建。同一步把内置浏览器的 Playwright MCP 复制到 `resources/browser-mcp/server/`:它是 `geoengine/` 的依赖,版本由 `geoengine/bun.lock` 锁定;打包时放在 `app.asar` 旁边,因为应用的执行文件要以 Node 直接运行它。多一层 `server/`,是因为 electron-builder 复制资源时会丢掉资源最上层的 `node_modules`,也不报错。开发模式的启动脚本与打包流程都会运行它,平时不用手动执行;`geoengine/` 没装依赖时它报错退出。
 
 OSM 工具读的预设库 `geocodekit/osm/_data.json` 由 `geoengine/` 里的 `bun ./script/osm-data.ts` 按脚本里锁定的版本下载、裁剪后写出;改了版本之后运行它,与写出的文件一起提交。
 

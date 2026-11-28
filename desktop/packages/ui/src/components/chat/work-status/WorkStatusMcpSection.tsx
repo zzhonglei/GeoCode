@@ -11,6 +11,7 @@ import { WorkStatusCollapsibleSection, WorkStatusRow, WorkStatusRowAction } from
 import { useReportWorkStatusPresence } from './presenceContext';
 import { WorkStatusTouchContext } from './touchContext';
 import { useMcpDirectory } from '@/components/mcp/useMcpDirectory';
+import { useBuiltInMcp } from '@/geocode/builtInMcp'; // GeoCode: the switch of the browser built into the app does nothing
 
 type Props = {
   sessionId: string | null;
@@ -32,6 +33,7 @@ export const WorkStatusMcpSection: React.FC<Props> = ({ sessionId, directory: se
   );
   const ensureMcpFresh = useMcpStore((state) => state.ensureFresh);
   const setEnabled = useMcpStore((state) => state.setEnabled);
+  const builtIn = useBuiltInMcp(directory); // GeoCode: see the import
   const isConnected = useConfigStore((state) => state.isConnected);
   const [busyServer, setBusyServer] = React.useState<string | null>(null);
 
@@ -104,7 +106,7 @@ export const WorkStatusMcpSection: React.FC<Props> = ({ sessionId, directory: se
         const toggle = (
           <Switch
             checked={connected}
-            disabled={busy}
+            disabled={busy || builtIn(name)} // GeoCode: see the import
             loading={busy}
             className={cn('disabled:opacity-100 data-[checked]:bg-status-info', !touch && 'scale-75')}
             aria-label={t('chat.workStatus.mcp.toggle', { name })}

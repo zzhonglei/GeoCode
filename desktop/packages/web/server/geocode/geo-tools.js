@@ -2,10 +2,12 @@ import express from 'express';
 
 export const GEO_TOOL_PATH = '/api/geocode/geo-tool';
 
-// The GeoEngine methods the kernel calls, for its geo tools and to activate GeoAgent's shell (python.activation, in
-// kernel/packages/core/src/geocode/shell.ts); nothing else reaches GeoEngine this way.
+// The GeoEngine methods the kernel calls, for its geo tools, to activate GeoAgent's shell (python.activation, in
+// kernel/packages/core/src/geocode/shell.ts) and to start the browser MCP server (browser.server, in
+// kernel/packages/core/src/geocode/browser.ts); nothing else reaches GeoEngine this way.
 const TOOL_METHODS = new Set([
   'python.activation',
+  'browser.server',
   'qgis.doc',
   'qgis.read',
   'qgis.locate',

@@ -1,6 +1,7 @@
 import path from "node:path"
 import { Cause, Effect, Exit, Layer, Logger } from "effect"
 import { Basemap } from "./basemap/index.ts"
+import { Browser } from "./browser/index.ts"
 import { Config } from "./config.ts"
 import { Engine } from "./engine.ts"
 import { Gee } from "./gee/index.ts"
@@ -26,6 +27,10 @@ const places = {
 const locks = path.join(argument("state", "GeoCode's state directory"), "locks")
 const cache = argument("cache", "GeoCode's cache directory")
 const basemap = argument("basemap", "folder of the bundled basemap")
+const browser = {
+  mcp: argument("browser-mcp", "folder of the bundled browser MCP server"),
+  electron: argument("electron", "path to the app's executable"),
+}
 
 const transport = Transport.parentPort()
 
@@ -46,6 +51,7 @@ const fiber = Effect.runFork(
       Osm.capability(locks),
       Preview.capability(path.join(cache, "preview")),
       Basemap.capability(basemap, path.join(cache, "basemap")),
+      Browser.capability(browser),
     ]),
   ).pipe(Effect.provide(layer)),
 )

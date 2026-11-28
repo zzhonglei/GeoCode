@@ -23,6 +23,17 @@ const pluginSource = async () => {
 };
 
 describe('GeoCode: agent tools', () => {
+  // Guards against an upstream merge sending the agent back to the browser panel for websites: it cannot download, and
+  // the agent then turned to curl or the user's own browser instead of GeoCode's browser (Playwright MCP).
+  it('keeps the browser panel to the pages the agent builds, and sends it elsewhere for websites', async () => {
+    const source = await pluginSource();
+    const entry = source.slice(source.indexOf('name: "geocode_web"'));
+    const description = JSON.parse(/description: ("(?:[^"\\]|\\.)*"),/.exec(entry)[1]);
+    expect(description).toContain('for developing, debugging and testing web pages and web maps you build');
+    expect(description).toContain('Do not use it to visit other websites');
+    expect(description).toContain('use the playwright tools in Code Mode');
+  });
+
   it('registers the tools under GeoCode names', async () => {
     const source = await pluginSource();
     expect([...source.matchAll(/tools\.add\(\{\s*name: "([^"]+)"/g)].map((match) => match[1])).toEqual(TOOLS);

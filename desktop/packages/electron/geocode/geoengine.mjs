@@ -37,6 +37,10 @@ const pythonBundlePath = () =>
 const basemapPath = () =>
   app.isPackaged ? path.join(process.resourcesPath, 'basemap') : path.join(app.getAppPath(), 'resources', 'basemap');
 
+// Staged by scripts/stage-geoengine.sh; beside app.asar once packaged, as the app's executable runs it as Node.
+const browserMcpPath = () =>
+  app.isPackaged ? path.join(process.resourcesPath, 'browser-mcp') : path.join(app.getAppPath(), 'resources', 'browser-mcp');
+
 const fork = (log) => {
   const modulePath = enginePath();
   if (!fs.existsSync(modulePath)) {
@@ -54,6 +58,9 @@ const fork = (log) => {
     // And its cache directory, where a preview keeps the overviews it makes for a large raster.
     `--cache=${kernelCacheDir()}`,
     `--basemap=${basemapPath()}`,
+    // The browser MCP server and what runs it, for the kernel to start (geoengine/src/browser/index.ts).
+    `--browser-mcp=${browserMcpPath()}`,
+    `--electron=${process.execPath}`,
   ];
   return utilityProcess.fork(modulePath, args, {
     serviceName: 'GeoEngine',

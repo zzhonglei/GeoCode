@@ -9,6 +9,7 @@
     "typecheck": "tsgo --noEmit -p tsconfig.json && tsgo --noEmit -p script/tsconfig.json"
   },
   "dependencies": {
+    "@playwright/mcp": "0.0.86",
     "cross-spawn": "7.0.6",
     "effect": "4.0.1",
     "jsonc-parser": "3.3.1",

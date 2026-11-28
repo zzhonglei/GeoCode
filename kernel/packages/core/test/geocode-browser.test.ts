@@ -1,0 +1,199 @@
+import { afterAll, beforeAll, describe, expect } from "bun:test"
+import path from "node:path"
+import type { MCPEditor } from "@opencode/plugin/effect/mcp"
+import { Duration, Effect, Layer, LayerMap, Schema, Types } from "effect"
+import { Agent } from "@opencode/core/agent"
+import { Config } from "@opencode/core/config"
+import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
+import { GeoBrowser } from "@opencode/core/geocode/browser"
+import { Instance } from "@opencode/core/instance"
+import { Location } from "@opencode/core/location"
+import { LocationServiceMap } from "@opencode/core/location-services"
+import { Mcp } from "@opencode/core/mcp/index"
+import { Permission } from "@opencode/core/permission"
+import { Plugin } from "@opencode/core/plugin"
+import { SdkPlugins } from "@opencode/core/plugin/sdk"
+import { AbsolutePath } from "@opencode/core/schema"
+import { Session } from "@opencode/core/session"
+import { Document, Info } from "@opencode/schema/config"
+import { Mcp as McpConfig } from "@opencode/schema/mcp"
+import { Global } from "@opencode/util/global"
+import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Bus } from "../src/bus"
+import { Database } from "../src/database/database"
+import { tempGlobalLayer } from "./fixture/global"
+import { offlineModels } from "./fixture/models"
+import { tmpdirScoped } from "./fixture/tmpdir"
+import { testEffect } from "./lib/effect"
+
+const ELECTRON = "/nonexistent/GeoCode"
+const CLI = "/nonexistent/browser-mcp/node_modules/@playwright/mcp/cli.js"
+const answer = { command: [ELECTRON, CLI, "--browser", "chrome"], environment: { ELECTRON_RUN_AS_NODE: "1" } } as const
+
+/** The GeoEngine methods the kernel called. */
+const asked: string[] = []
+let server: ReturnType<typeof Bun.serve>
+beforeAll(() => {
+  // Stands in for the shell server's geo tool route, GeoEngine answering browser.server.
+  server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: async (request) => {
+      const body = Schema.decodeUnknownSync(Schema.Struct({ method: Schema.String }))(await request.json())
+      asked.push(body.method)
+      const result = body.method === "browser.server" ? answer : null
+      return new Response(JSON.stringify({ type: "result", ok: true, result }) + "\n")
+    },
+  })
+  process.env.OPENCHAMBER_AGENT_TOOL_URL = `http://127.0.0.1:${server.port}/api/openchamber/agent-tool`
+  process.env.OPENCHAMBER_AGENT_TOOL_TOKEN = "kernel-callback-token"
+})
+afterAll(() => {
+  server.stop(true)
+  delete process.env.OPENCHAMBER_AGENT_TOOL_URL
+  delete process.env.OPENCHAMBER_AGENT_TOOL_TOKEN
+})
+
+const decode = Schema.decodeUnknownSync(Info)
+/** The user's config of each test's kernel, by its directory. */
+const configs = new Map<string, unknown>()
+
+// Kernels booted with their real plugin list, so the place of GeoCode's browser plugin in `internal.ts` is under test.
+const kernels = Layer.effect(
+  LocationServiceMap.Service,
+  Effect.gen(function* () {
+    const map = yield* LayerMap.make(
+      (ref: Location.Ref) => Instance.layer(ref, { discovery: false, replacements: bindings(ref) }),
+      { idleTimeToLive: Duration.infinity },
+    )
+    const bindings = (ref: Location.Ref): LayerNode.Replacements => [
+      Global.node.replace(tempGlobalLayer),
+      offlineModels,
+      Config.node.replace(
+        Config.testLayer([new Document({ type: "document", info: decode(configs.get(ref.directory) ?? {}) })]),
+      ),
+      LocationServiceMap.node.replace(Layer.succeed(LocationServiceMap.Service, map)),
+      Instance.node.replace(
+        Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.location)) }),
+      ),
+    ]
+    return map
+  }),
+)
+
+const it = testEffect(
+  AppNodeBuilder.build(
+    LayerNode.group([Database.node, Bus.node, SdkPlugins.node, Session.node, LocationServiceMap.node]),
+    [Global.node.replace(tempGlobalLayer), offlineModels, LocationServiceMap.node.replace(kernels)],
+  ),
+)
+
+/** Runs the effect in a kernel of its own, with the given config as the user's. */
+const inKernel = <A, E, R>(config: unknown, effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
+    configs.set(directory, config)
+    const locations = yield* LocationServiceMap.Service
+    return yield* Effect.gen(function* () {
+      yield* (yield* Plugin.Service).awaitActivation
+      return yield* effect
+    }).pipe(Effect.scoped, Effect.provide(locations.get(Location.Ref.make({ directory }))))
+  })
+
+/** An MCP editor whose config holds a server under each of `names`, keeping what a transform sets. */
+const editorOf = (names: readonly string[], set: [string, McpConfig.ServerConfig][]): MCPEditor => ({
+  list: () => [],
+  get: (name) => (names.includes(name) ? { type: "local", command: ["npx", "@playwright/mcp"] } : undefined),
+  set: (name, config) => void set.push([name, config]),
+  update: () => {},
+  remove: () => {},
+})
+
+describe("GeoCode: the browser MCP server", () => {
+  // Guards against downloads landing anywhere but the project, a profile per project, and the page after every action
+  // written into the downloads folder.
+  it.effect("starts for the project, its downloads in the project and one profile for all", () =>
+    Effect.sync(() => {
+      const server = GeoBrowser.config(answer, "/study", "/data")
+      expect(server.command).toEqual([
+        ...answer.command,
+        "--user-data-dir",
+        path.join("/data", "browser"),
+        "--output-dir",
+        path.join("/study", "downloads"),
+        "--snapshot-mode",
+        "none",
+      ])
+      expect(server.environment).toEqual({ ELECTRON_RUN_AS_NODE: "1" })
+    }),
+  )
+
+  // Guards against GeoCode's server replacing one the user set up under the same name.
+  it.effect("leaves a server of the user's under its name in place", () =>
+    Effect.sync(() => {
+      const kept: [string, McpConfig.ServerConfig][] = []
+      GeoBrowser.install(GeoBrowser.config(answer, "/study", "/data"))(editorOf(["playwright"], kept))
+      expect(kept).toEqual([])
+
+      const added: [string, McpConfig.ServerConfig][] = []
+      GeoBrowser.install(GeoBrowser.config(answer, "/study", "/data"))(editorOf([], added))
+      expect(added.map(([name, server]) => [name, server.type === "local" && server.command[0]])).toEqual([
+        ["playwright", ELECTRON],
+      ])
+    }),
+  )
+
+  // Guards against the browser left out of a project, or started without the project's folder or GeoCode's data.
+  it.live("is added to a project as GeoEngine says to start it", () =>
+    inKernel(
+      {},
+      Effect.gen(function* () {
+        const mcp = yield* Mcp.Service
+        const directory = (yield* Location.Service).directory
+        for (let tries = 0; tries < 100; tries++) {
+          if ((yield* mcp.servers()).some((found) => found.name === GeoBrowser.SERVER)) break
+          yield* Effect.sleep("20 millis")
+        }
+        expect(asked).toContain("browser.server")
+        const seen: Types.DeepMutable<McpConfig.ServerConfig>[] = []
+        yield* mcp.transform((editor) => {
+          const found = editor.get(GeoBrowser.SERVER)
+          if (found) seen.push(structuredClone(found))
+        })
+        yield* mcp.reload()
+        const added = seen.at(-1)
+        expect(added?.type === "local" && added.command).toEqual([
+          ...answer.command,
+          "--user-data-dir",
+          path.join(Global.Path.data, "browser"),
+          "--output-dir",
+          path.join(directory, "downloads"),
+          "--snapshot-mode",
+          "none",
+        ])
+      }),
+    ),
+  )
+
+  // Guards against the tool that runs any code in the server's process, or a page builder's tool, reaching an agent,
+  // the user's own among them, and against Plan's tool list differing from GeoAgent's.
+  it.live("hides the same tools from every agent, the user's included", () =>
+    inKernel(
+      { agents: { mapper: { description: "Makes maps", mode: "subagent" } } },
+      Effect.gen(function* () {
+        const agents = yield* Agent.Service
+        const names = ["geoagent", "plan", "general", "explore", "osm-downloader", "mapper"]
+        for (const name of names) {
+          const agent = yield* agents.get(Agent.ID.make(name))
+          if (!agent) throw new Error(`expected ${name}`)
+          for (const tool of ["run_code_unsafe", "console_messages", "emulate_media", "resize"])
+            expect(Permission.evaluate(`playwright_browser_${tool}`, "*", agent.permissions).effect).toBe("deny")
+        }
+        const geoagent = yield* agents.get(Agent.ID.make("geoagent"))
+        expect(Permission.evaluate("playwright_browser_click", "*", geoagent?.permissions ?? []).effect).not.toBe(
+          "deny",
+        )
+      }),
+    ),
+  )
+})
