@@ -25,4 +25,9 @@ describe('GeoCode: geo permission notifications', () => {
       expect(geoPermissionLabel(action, ['about']).endsWith(': about'), action).toBe(!inApp.has(action));
     }
   });
+
+  // Guards against the copy of the browser's label drifting from the interface's.
+  it("name the browser's request as the tray does", () => {
+    expect(source('browser.ts')).toContain(`'${geoPermissionLabel('playwright_browser_click', [])}'`);
+  });
 });

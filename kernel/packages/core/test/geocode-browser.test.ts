@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import path from "node:path"
 import type { MCPEditor } from "@opencode/plugin/effect/mcp"
-import { Duration, Effect, Layer, LayerMap, Schema, Types } from "effect"
+import { Duration, Effect, Exit, Fiber, Layer, LayerMap, Schema, Types } from "effect"
 import { Agent } from "@opencode/core/agent"
 import { Config } from "@opencode/core/config"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -15,6 +15,7 @@ import { Plugin } from "@opencode/core/plugin"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
+import { McpTool } from "@opencode/core/tool/mcp"
 import { Document, Info } from "@opencode/schema/config"
 import { Mcp as McpConfig } from "@opencode/schema/mcp"
 import { Global } from "@opencode/util/global"
@@ -88,16 +89,64 @@ const it = testEffect(
   ),
 )
 
-/** Runs the effect in a kernel of its own, with the given config as the user's. */
-const inKernel = <A, E, R>(config: unknown, effect: Effect.Effect<A, E, R>) =>
+/** A project folder of its own, with the given config as the user's. */
+const project = (config: unknown) =>
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     configs.set(directory, config)
+    return directory
+  })
+
+/** Runs the effect in the kernel of the project in `directory`, which stays up for the test once started. */
+const inPlace = <A, E, R>(directory: AbsolutePath, effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
     const locations = yield* LocationServiceMap.Service
     return yield* Effect.gen(function* () {
       yield* (yield* Plugin.Service).awaitActivation
       return yield* effect
     }).pipe(Effect.scoped, Effect.provide(locations.get(Location.Ref.make({ directory }))))
+  })
+
+/** Runs the effect in a kernel of its own, with the given config as the user's. */
+const inKernel = <A, E, R>(config: unknown, effect: Effect.Effect<A, E, R>) =>
+  project(config).pipe(Effect.flatMap((directory) => inPlace(directory, effect)))
+
+/** A session in the kernel's project. */
+const open = Effect.gen(function* () {
+  const directory = (yield* Location.Service).directory
+  return yield* (yield* Session.Service).create({ location: Location.Ref.make({ directory }) })
+})
+
+/** What GeoAgent's call to a browser tool asks, as the MCP tool asks it. */
+const call = (sessionID: Session.ID, tool = "browser_navigate"): Permission.AssertInput => ({
+  action: McpTool.name(GeoBrowser.SERVER, tool),
+  resources: ["*"],
+  save: ["*"],
+  sessionID,
+  agent: Agent.ID.make("geoagent"),
+})
+
+/** The kernel's pending asks, once there are `count` of them. */
+const waiting = (count: number) =>
+  Effect.gen(function* () {
+    const permission = yield* Permission.Service
+    for (let tries = 0; tries < 100; tries++) {
+      const pending = yield* permission.list()
+      if (pending.length >= count) return pending
+      yield* Effect.sleep("20 millis")
+    }
+    return yield* permission.list()
+  })
+
+/** Whether the rules and GeoCode's hook let `input` through without asking, once the kernel has taken a reply in. */
+const allowsSoon = (input: Permission.AssertInput) =>
+  Effect.gen(function* () {
+    const permission = yield* Permission.Service
+    for (let tries = 0; tries < 100; tries++) {
+      if (yield* permission.allows(input)) return true
+      yield* Effect.sleep("20 millis")
+    }
+    return false
   })
 
 /** An MCP editor whose config holds a server under each of `names`, keeping what a transform sets. */
@@ -171,6 +220,80 @@ describe("GeoCode: the browser MCP server", () => {
           "--snapshot-mode",
           "none",
         ])
+      }),
+    ),
+  )
+
+  // Guards against the browser asking at every call, a decline kept as if it were an answer, and one project's allow
+  // reaching another, open at the time, as it would were every place to hear another's replies.
+  it.live("asks a project once until the app quits, again after a decline, and in another project", () =>
+    Effect.gen(function* () {
+      const other = yield* project({})
+      const elsewhere = yield* inPlace(other, open)
+      yield* inKernel(
+        {},
+        Effect.gen(function* () {
+          const permission = yield* Permission.Service
+          const session = yield* open
+          const declined = yield* permission.assert(call(session.id)).pipe(Effect.forkScoped)
+          const first = yield* waiting(1)
+          expect(first).toHaveLength(1)
+          yield* permission.reply({ requestID: first[0].id, reply: "reject" })
+          expect(Exit.isFailure(yield* Fiber.await(declined))).toBe(true)
+
+          const allowed = yield* permission.assert(call(session.id)).pipe(Effect.forkScoped)
+          const again = yield* waiting(1)
+          expect(again).toHaveLength(1)
+          yield* permission.reply({ requestID: again[0].id, reply: "once" })
+          yield* Fiber.join(allowed)
+          expect(yield* allowsSoon(call(session.id, "browser_click"))).toBe(true)
+        }),
+      )
+      const asks = yield* inPlace(
+        other,
+        Effect.gen(function* () {
+          return !(yield* (yield* Permission.Service).allows(call(elsewhere.id)))
+        }),
+      )
+      expect(asks).toBe(true)
+    }),
+  )
+
+  // Guards against the calls a script makes side by side each waiting on an answer of its own after the user allowed
+  // the browser.
+  it.live("lets the browser's asks waiting beside the one allowed through with it", () =>
+    inKernel(
+      {},
+      Effect.gen(function* () {
+        const permission = yield* Permission.Service
+        const session = yield* open
+        const navigate = yield* permission.assert(call(session.id, "browser_navigate")).pipe(Effect.forkScoped)
+        const click = yield* permission.assert(call(session.id, "browser_click")).pipe(Effect.forkScoped)
+        const pending = yield* waiting(2)
+        expect(pending).toHaveLength(2)
+        yield* permission.reply({ requestID: pending[0].id, reply: "once" })
+        yield* Fiber.join(navigate).pipe(Effect.timeout("2 seconds"))
+        yield* Fiber.join(click).pipe(Effect.timeout("2 seconds"))
+      }),
+    ),
+  )
+
+  // Guards against a schedule's check driving a browser with nobody there, as its rules would let it.
+  it.live("keeps the browser from a schedule's check and from setting one up", () =>
+    inKernel(
+      {},
+      Effect.gen(function* () {
+        const permission = yield* Permission.Service
+        const session = yield* open
+        const unattended: Permission.Ruleset = [{ action: "*", resource: "*", effect: "allow" }]
+        const check = yield* permission
+          .assert(call(session.id))
+          .pipe(Effect.provideService(Permission.Unattended, unattended), Effect.timeout("2 seconds"), Effect.flip)
+        expect(check).toBeInstanceOf(Permission.BlockedError)
+        const setup = yield* permission
+          .assert({ ...call(session.id), metadata: { schedule: "check", unattended: true } })
+          .pipe(Effect.timeout("2 seconds"), Effect.flip)
+        expect(setup).toBeInstanceOf(Permission.BlockedError)
       }),
     ),
   )

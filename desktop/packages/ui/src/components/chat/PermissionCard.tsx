@@ -17,7 +17,7 @@ import { getPermissionToolPresentation, getToolDisplayName } from './permissionT
 import { canSavePermission, describeSavePatterns, permissionSummaryMetadataSchema, summarizePermission, type PermissionTarget } from './permissionSummary';
 import { usePermissionFromSubagent, usePermissionResponse } from './usePermissionResponse';
 import { geoPermissionTitle } from '@/geocode/geoTools'; // GeoCode: see PermissionRequestContent
-import { geoPermissionContent } from '@/geocode/geoPermission'; // GeoCode: see PermissionCard's body
+import { geoPermissionActions, geoPermissionContent } from '@/geocode/geoPermission'; // GeoCode: see PermissionCard's body and PermissionActions
 
 const PERMISSION_BASH_CUSTOM_STYLE: React.CSSProperties = {
   margin: 0,
@@ -373,6 +373,8 @@ export const PermissionActions: React.FC<{
   const always = useAlwaysLabel(permission);
   const hasSave = always.full !== undefined;
   const canSave = canSavePermission(permission.save);
+  const geoActions = geoPermissionActions(permission, isResponding, onRespond, variant); // GeoCode: a request's own buttons, as the browser's, which has no "always allow"
+  if (geoActions) return geoActions; // GeoCode: see above
 
   if (variant === 'dock') {
     return (

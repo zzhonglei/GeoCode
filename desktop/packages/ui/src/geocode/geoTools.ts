@@ -5,6 +5,7 @@ import { useI18nStore, type Locale } from '@/lib/i18n';
 import type { ToolInput } from '@/lib/opencode/model';
 import type { PermissionRequest } from '@/types/permission';
 
+import { BROWSER_TRAY_LABEL, browserPermissionName, isBrowserAction } from './browser';
 import { osmText } from './osmText';
 
 /** The permission actions of the geo tools that have a rule of their own; readgeodata asks as read. */
@@ -406,9 +407,10 @@ const askingAlgorithm = z.object({ algorithm: qgisAlgorithm.optional().catch(und
 
 /**
  * The name a permission request shows beside its tool's icon: qgisrun's asks to run the algorithm it names, qgisdoc's is
- * the tool's title, the other geo tools' say what they ask to do.
+ * the tool's title, the other geo tools' and the browser's say what they ask to do.
  */
 export const geoPermissionName = (permission: PermissionRequest, locale: Locale): string => {
+  if (isBrowserAction(permission.action)) return browserPermissionName(locale);
   const words = textIn(locale);
   if (permission.action === 'qgisdoc') return words.titles.qgisdoc;
   if (permission.action !== 'qgisrun') {
@@ -437,11 +439,15 @@ const IN_APP: ReadonlySet<string> = new Set(['qgisrun', 'geerun', 'osmgetobjects
  */
 export const reviewInApp = (action: string) => IN_APP.has(action);
 
+/** Whether the tray offers "always allow": not for the browser, which asks once a project until the app quits. */
+export const offersAlways = (action: string) => !isBrowserAction(action);
+
 /**
- * The tray's label for a geo tool's request, in English like the rest of the tray; a run shows no algorithm id, nor a
- * download its folder.
+ * The tray's label for a geo tool's request or the browser's, in English like the rest of the tray; a run shows no
+ * algorithm id, nor a download its folder.
  */
 export const geoTrayLabel = (action: string, resources: readonly string[]): string | undefined => {
+  if (isBrowserAction(action)) return BROWSER_TRAY_LABEL;
   if (!isGeoAction(action)) return undefined;
   const title = TEXT.en.titles[action];
   const resource = reviewInApp(action) ? undefined : resources.find((value) => value.trim());

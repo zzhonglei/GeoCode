@@ -45,7 +45,7 @@ import { findWorktreeHoldingDirectory } from '@/lib/worktrees/worktreePaths';
 import type { ProjectEntry } from '@/lib/api/types';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { toast } from '@/components/ui';
-import { geoTrayLabel, reviewInApp } from '@/geocode/geoTools'; // GeoCode: see permissionLabel and TrayApproval
+import { geoTrayLabel, offersAlways, reviewInApp } from '@/geocode/geoTools'; // GeoCode: see permissionLabel and TrayApproval
 
 // Native tray/menu bar bridge. The Electron main process owns the Tray UI; this hook
 // streams a compact snapshot of live session/approval state to it via the
@@ -299,7 +299,7 @@ const collectLiveData = (): LiveData => {
       for (const request of requests ?? []) {
         if (!request?.id) continue;
         const sid = request.sessionID || sessionId;
-        approvals.push({ kind: 'permission', id: request.id, sessionId: sid, sessionTitle: '', label: permissionLabel(request), directory, canSave: canSavePermission(request.save), reviewInApp: reviewInApp(request.action) }); // GeoCode: see TrayApproval
+        approvals.push({ kind: 'permission', id: request.id, sessionId: sid, sessionTitle: '', label: permissionLabel(request), directory, canSave: canSavePermission(request.save) && offersAlways(request.action), reviewInApp: reviewInApp(request.action) }); // GeoCode: see TrayApproval, and offersAlways in geocode/geoTools.ts
       }
     }
     for (const [sessionId, requests] of Object.entries(state.form ?? {})) {
@@ -454,7 +454,7 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
     for (const request of pending.permissions) {
       if (seen.has(request.id)) continue;
       seen.add(request.id);
-      approvals.push({ kind: 'permission', id: request.id, sessionId, sessionTitle, label: permissionLabel(request), directory: pending.directory, canSave: canSavePermission(request.save), reviewInApp: reviewInApp(request.action) }); // GeoCode: see TrayApproval
+      approvals.push({ kind: 'permission', id: request.id, sessionId, sessionTitle, label: permissionLabel(request), directory: pending.directory, canSave: canSavePermission(request.save) && offersAlways(request.action), reviewInApp: reviewInApp(request.action) }); // GeoCode: see TrayApproval, and offersAlways in geocode/geoTools.ts
     }
     // A page that waits for the user's answer is listed like a form: the tray
     // only opens the session for either.

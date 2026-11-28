@@ -12,8 +12,11 @@ const TITLES = new Map([
 // Approved on their cards alone, which show what they will do: neither the algorithm nor the folder is named.
 const IN_APP = new Set(['qgisrun', 'geerun', 'osmgetobjects', 'osmgetfeatures']);
 
-/** What a notification says of a geo tool's request, as the tray says it; undefined for any other request. */
+/** What a notification says of a geo tool's request or the browser's, as the tray says it; undefined for any other. */
 export const geoPermissionLabel = (action, resources) => {
+  // The browser's tools, by the prefix and the label the interface knows them by (ui/src/geocode/browser.ts,
+  // isBrowserAction and BROWSER_TRAY_LABEL), as the kernel does (isBrowserTool in kernel/packages/core/src/geocode/browser.ts).
+  if (action.startsWith('playwright_')) return 'Use a browser';
   const title = TITLES.get(action);
   if (!title) return undefined;
   const resource = IN_APP.has(action)

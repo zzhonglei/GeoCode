@@ -5,8 +5,10 @@ import type { MCPEditor } from "@opencode/plugin/effect/mcp"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Mcp } from "@opencode/schema/mcp"
 import { Global } from "@opencode/util/global"
-import { Effect, Schema } from "effect"
+import { Effect, Schema, Stream } from "effect"
+import { Bus } from "../bus.js"
 import { Location } from "../location.js"
+import { Permission } from "../permission.js"
 import { McpTool } from "../tool/mcp.js"
 import { GeoEngine } from "./geoengine.js"
 
@@ -60,6 +62,19 @@ export const install = (server: Mcp.LocalConfig) => (editor: MCPEditor) => {
 }
 
 /**
+ * Whether a permission's action is one of the browser's tools. A server of the user's under the browser's name is taken
+ * for it too. The interface and the shell server's notifications know them by the same prefix, in
+ * desktop/packages/ui/src/geocode/browser.ts and desktop/packages/web/server/geocode/geo-permissions.js.
+ */
+export const isBrowserTool = (action: string) => action.startsWith(`${McpTool.namespace(SERVER)}_`)
+
+/** Projects whose user allowed the browser, until the app quits; every place in a project shares the answer. */
+const allowed = new Set<string>()
+
+const UNATTENDED =
+  "The browser is not available to a schedule's check, which runs with nobody present to allow it. The check can use other tools; the task the schedule starts can use the browser."
+
+/**
  * GeoCode's browser: Playwright MCP, staged with the app and started by its own executable, driving the user's Chrome
  * or Edge. Added in code, not to the user's config, so its command follows the app wherever it is installed; a server
  * of the user's under the same name takes its place. Runs after the user's config, whose agents are hidden the same
@@ -72,6 +87,56 @@ export const Plugin = define({
       for (const agent of editor.list()) editor.update(agent.id, (item) => item.permissions.push(...hidden))
     })
     const location = yield* Location.Service
+    const permission = yield* Permission.Service
+    const bus = yield* Bus.Service
+
+    // Where the rules allow the browser, its first call in a project asks; a schedule's check may not use it, nor may
+    // the schedule be set up with one: nobody is there to allow it. Upstream settles a check's asks by its own rules,
+    // read here as Permission.Unattended.
+    yield* ctx.permission.hook("evaluate", (event) =>
+      Effect.gen(function* () {
+        if (!isBrowserTool(event.action) || event.effect === "deny") return
+        if ((yield* Permission.Unattended) !== undefined || event.metadata?.unattended === true) {
+          event.effect = "deny"
+          event.message = UNATTENDED
+          return
+        }
+        if (event.effect === "allow" && !allowed.has(location.project.id)) event.effect = "ask"
+      }),
+    )
+
+    // A reply names its request alone, which may have left the pending ones by the time the reply arrives, so the
+    // browser's are known from their asking; the bus brings this place's events alone. An allow, here or from the tray,
+    // also answers the browser's other asks waiting in this place that the rules now let through, as one allow covers
+    // the project: those a user's own rule asks about still ask. A decline is not kept.
+    const asking = new Set<string>()
+    yield* bus.subscribe([Permission.Event.Asked, Permission.Event.Replied]).pipe(
+      Stream.runForEach((event) => {
+        if (event.type === "permission.asked") {
+          if (isBrowserTool(event.data.action)) asking.add(event.data.id)
+          return Effect.void
+        }
+        if (!asking.delete(event.data.requestID) || event.data.reply === "reject") return Effect.void
+        allowed.add(location.project.id)
+        return permission.list().pipe(
+          Effect.flatMap((pending) =>
+            Effect.forEach(
+              pending.filter((request) => isBrowserTool(request.action)),
+              (request) =>
+                permission.allows(request).pipe(
+                  Effect.flatMap((through) =>
+                    through ? permission.reply({ requestID: request.id, reply: "once" }) : Effect.void,
+                  ),
+                  Effect.ignore,
+                ),
+              { discard: true },
+            ),
+          ),
+        )
+      }),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+
     // Forked: GeoEngine, starting alongside, answers once it is up, and the project need not wait for it.
     yield* GeoEngine.call("browser.server", {}).pipe(
       Effect.flatMap((result) => decode(result)),
