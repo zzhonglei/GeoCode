@@ -58,7 +58,7 @@ OSM 工具读的预设库 `geocodekit/osm/_data.json` 由 `geoengine/` 里的 `b
 
 离线底图(`GEOENGINE.md` 第 2.11 节)的数据放在 GeoCode 仓库的一个 Release 里(`basemap-<日期>`)。`node scripts/stage-basemap.mjs` 把它下载到 `.cache/basemap/`,核对脚本里记下的校验值,再暂存到 `desktop/packages/electron/resources/basemap/`,打包时作为额外资源收进应用;开发模式的启动脚本与打包流程都运行它,只在缓存里没有时下载。数据放在自己的 Release 里,因为 OpenFreeMap 只保留最近几期的全球数据。更新底图时,用 `node scripts/cut-basemap.mjs <期号> openmaptiles-z6.pmtiles` 按范围截取新一期的第 0 到 6 级,与原有的晕渲、图标一起发成新的 Release,再改 `stage-basemap.mjs` 里的地址与校验值。
 
-更新锁定清单之后,在两个平台上检查环境(还没有做成脚本,手动运行)。检查在可写环境里运行,不设任何变量,再在用户环境里的 `GDAL_DATA`、`PROJ_DATA` 等指向别处、`~/.gdal/gdalrc` 关掉了驱动时另跑一遍:
+更新锁定清单之后,在两个平台上手动检查环境。检查在可写环境里运行,不设任何变量,再在用户环境里的 `GDAL_DATA`、`PROJ_DATA` 等指向别处、`~/.gdal/gdalrc` 关掉了驱动时另跑一遍:
 
 - 可写环境的 Python 启动时不打印任何错误,启动文件设的变量都指向 `base`(启动文件出错时 Python 照常运行,只是变量没设,所以要专门查)。
 - 每个预装的包都能导入;经 pyogrio 读写 GeoPackage、经 rasterio 读写 GeoTIFF,两者与 `osgeo` 用的是同一份 GDAL;GDAL 的驱动插件都能加载;`gdalwarp`、`ogr2ogr` 能运行;一次真实的坐标变换成功(投影数据库缺失时它才失败)。
