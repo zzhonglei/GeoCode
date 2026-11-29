@@ -11,8 +11,17 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
+  # A push that changes only documents runs nothing, as scripts/test.mjs calls no suite for them: Markdown outside
+  # src/ and test/, but for docs/PATHS.md, which the paths check reads. A pull request runs whatever it changes, as
+  # ci-required waits for these jobs and a filtered run never reports them.
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '**/src/**/*.md'
+      - '**/test/**/*.md'
+      - docs/PATHS.md
   workflow_dispatch:
     inputs:
       platform:

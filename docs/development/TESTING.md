@@ -155,6 +155,8 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另加 GEE,用�
 - `check`:安装三个目录的依赖,类型检查、lint、`own-anti-slop.mjs`,以及 `kernel`、`ui`、`web`、`electron`、`scripts` 五个套件。
 - `geoengine`:只装 `geoengine/` 的依赖,运行它的单元测试。它们真的等时间(第 3 节),单独一个任务,其余的不必排在它后面。
 
+只改了文档的推送不运行:这样的改动 `changed` 也不挑任何套件(第 2 节),`docs/PATHS.md` 除外。PR 不论改了什么都运行。
+
 真实软件的套件、打包版的检查与写入检测不在其中:运行器上没有 QGIS、Earth Engine 的账号与装好的内置环境。这些照 `CONVENTIONS.md` 第 7 节由维护者在本机补跑。
 
 四个任务都通过,PR 才能合并。套件没有运行(退出码 3)也算失败:这些套件在运行器上本该全部运行。通过不等于 Windows 上验证过:GeoEngine 以 shell 脚本假扮外部程序的测试在 Windows 上跳过(第 6 节),执行外部程序的那部分在 Windows 上仍然没有测试。
