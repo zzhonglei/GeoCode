@@ -247,7 +247,7 @@ test(
       const times = services.asked.filter((request) => request.service === "nominatim").map((request) => request.at)
       assert.equal(times.length, 4)
       for (let index = 1; index < times.length; index++)
-        assert.ok(times[index] - times[index - 1] >= 990, String(times))
+        assert.ok(times[index] - times[index - 1] >= 1000, String(times))
     } finally {
       await engine.stop()
       await services.close()
@@ -548,34 +548,38 @@ test("a context and a category put candidates first, and hide none", { skip: !py
   }
 })
 
-test("Nominatim's requests start a second apart, the next sent while one is answered", { skip: !python3 }, async () => {
-  // Three of Wikidata's places to find in OSM at once, each answered two seconds after it is asked.
-  const places = ["Q1", "Q2", "Q3"]
-  const services = await serve({
-    nominatim: () => ({ after: 2000, reply: { json: [] } }),
-    wikidata: (params) => {
-      if (params.get("action") === "query") return located(...places)
-      return { json: { search: places.map((id) => ({ id, label: `大學${id}` })) } }
-    },
-  })
-  const engine = await start(python3!, services.services)
-  try {
-    assert.ok((await engine.call("search", { name: "大學" })).ok)
-    const times = services.asked
-      .filter((request) => request.service === "nominatim" && (request.params.get("q") ?? "").startsWith("大學Q"))
-      .map((request) => request.at)
-    assert.ok(times.length >= 3, String(times.length))
-    const gaps = times.slice(1).map((at, index) => at - times[index])
-    // Guards against a request waiting on the answer to the one before it, which the policy does not ask.
-    assert.ok(
-      gaps.every((gap) => gap >= 990 && gap < 1500),
-      JSON.stringify(gaps),
-    )
-  } finally {
-    await engine.stop()
-    await services.close()
-  }
-})
+test(
+  "Nominatim's requests start a second and a half apart, the next sent while one is answered",
+  { skip: !python3 },
+  async () => {
+    // Three of Wikidata's places to find in OSM at once, each answered two seconds after it is asked.
+    const places = ["Q1", "Q2", "Q3"]
+    const services = await serve({
+      nominatim: () => ({ after: 2000, reply: { json: [] } }),
+      wikidata: (params) => {
+        if (params.get("action") === "query") return located(...places)
+        return { json: { search: places.map((id) => ({ id, label: `大學${id}` })) } }
+      },
+    })
+    const engine = await start(python3!, services.services)
+    try {
+      assert.ok((await engine.call("search", { name: "大學" })).ok)
+      const times = services.asked
+        .filter((request) => request.service === "nominatim" && (request.params.get("q") ?? "").startsWith("大學Q"))
+        .map((request) => request.at)
+      assert.ok(times.length >= 3, String(times.length))
+      const gaps = times.slice(1).map((at, index) => at - times[index])
+      // Guards against a request waiting on the answer before it, two seconds away, which the policy does not ask.
+      assert.ok(
+        gaps.every((gap) => gap >= 1000 && gap < 2000),
+        JSON.stringify(gaps),
+      )
+    } finally {
+      await engine.stop()
+      await services.close()
+    }
+  },
+)
 
 test(
   "a place Nominatim misses near its coordinates is found by Photon, and only Wikidata's first place matches well",

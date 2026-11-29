@@ -56,7 +56,9 @@ ARRIVING_BYTES = 64 * 1024
 # How often the bytes received so far are told, at most, in seconds.
 RECEIVED_EVERY = 0.5
 OTHER_SECONDS = 30
-NOMINATIM_GAP = 1.0
+# Seconds between the starts of the app's requests to Nominatim, whose policy allows one a second: the half second
+# more keeps them a second apart as Nominatim receives them, however long a connection takes to open.
+NOMINATIM_GAP = 1.5
 # The lock file, among the app's, holding when any of its calls last asked Nominatim.
 NOMINATIM_FILE = "osm-nominatim"
 # How often a run says it is waiting, while a request is: GeoEngine ends a run silent for long.
@@ -495,9 +497,9 @@ def _unlock(handle):
 
 
 def _nominatim_turn():
-    """Waits until a second has passed since any of the app's calls last asked Nominatim, and notes this request, in
-    the lock file they share; a search, a look and a download may run at once. A file that cannot be used leaves only
-    this call's own requests apart."""
+    """Waits until NOMINATIM_GAP has passed since any of the app's calls last asked Nominatim, and notes this request,
+    in the lock file they share; a search, a look and a download may run at once. A file that cannot be used leaves
+    only this call's own requests apart."""
     global _nominatim_at
     time.sleep(max(0.0, _nominatim_at - time.monotonic()))
     try:
@@ -511,7 +513,7 @@ def _nominatim_turn():
                     last = float(handle.read() or 0)
                 except ValueError:
                     last = 0.0
-                # Wall time, which every process shares; a clock set back waits a second at most.
+                # Wall time, which every process shares; a clock set back waits NOMINATIM_GAP at most.
                 time.sleep(min(NOMINATIM_GAP, max(0.0, last + NOMINATIM_GAP - time.time())))
                 handle.seek(0)
                 handle.truncate()
@@ -526,7 +528,7 @@ def _nominatim_turn():
 
 def get(service, path, params):
     """A JSON answer of Nominatim, Photon or Wikidata; None when there is none, as when it cannot be reached.
-    Nominatim's requests start a second apart, as its policy counts them; one may be answered while the next is sent."""
+    Nominatim's requests start NOMINATIM_GAP apart; one may be answered while the next is sent."""
     url = "%s%s?%s" % (services[service], path, urllib.parse.urlencode(params))
     if service == "nominatim":
         with _nominatim_lock:
