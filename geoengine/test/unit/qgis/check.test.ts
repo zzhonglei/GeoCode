@@ -64,7 +64,7 @@ test("each tool call checks a broken QGIS again, once for calls sent together", 
     try {
       assert.equal((await engine.settled()).status, "core-missing")
       assert.equal(await count(), 1)
-      const ids = [engine.send({ action: "groups" }, "qgis.doc"), engine.send({ path: "/data/x.tif" }, "qgis.read")]
+      const ids = [engine.send({ action: "groups" }, "qgis.doc"), engine.send({ action: "algorithms" }, "qgis.doc")]
       // The last arrives while that check runs, as calls a few milliseconds apart do.
       await until(async () => (await count()) === 2, 5000, "the second check")
       ids.push(engine.send({ algorithm: "native:buffer", parameters: {} }, "qgis.locate"))

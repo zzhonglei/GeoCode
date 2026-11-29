@@ -9,12 +9,11 @@ import { Runtime } from "../runtime.ts"
 import { Status } from "../status.ts"
 import { Catalog } from "./catalog.ts"
 import { Doc } from "./doc.ts"
-import { Geodata } from "./geodata.ts"
+import { Inspect } from "./inspect.ts"
 import { Installs } from "./installs.ts"
 import { Macos } from "./macos.ts"
 import { Plan } from "./plan.ts"
 import { Python } from "./python.ts"
-import { Reader } from "./reader.ts"
 import { Windows } from "./windows.ts"
 
 const DOMAIN = "qgis"
@@ -54,20 +53,11 @@ const LINE_LIMIT = 1024 * 1024
 /** A check of a run's data reports every two seconds while it works; this long without a word means it is stuck. */
 const READ_IDLE = "5 minutes"
 
-/** How long a read of data may take: past it GeoAgent is told so, rather than left waiting on a file too large. */
-const READ_LIMIT = "5 minutes"
-
 /** How long a checked run's output names stay taken if it never runs, as when the user refuses it. */
 const RESERVATION_MS = 60 * 60 * 1000
 
 /** Marks the line QGIS adds with the outputs, which the end of the answer lists. */
 const RESULTS = /^Results: \{/
-
-/** A preview of a large multiband raster runs to several megabytes of base64. */
-const READ_OUTPUT_LIMIT = 64 * 1024 * 1024
-
-/** As many sample features as a read returns at most. */
-const SAMPLE_LIMIT = 50
 
 const Block = Schema.Struct({ path: Schema.String })
 
@@ -121,30 +111,16 @@ const DocParams = Schema.Struct({
   query: Schema.optionalKey(Schema.String),
 })
 
-const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
-
-const ReadParams = Schema.Struct({
-  path: Schema.String,
-  layer: Schema.optionalKey(Schema.String),
-  offset: Schema.optionalKey(Count),
-  limit: Schema.optionalKey(Count.check(Schema.isLessThanOrEqualTo(SAMPLE_LIMIT))),
-  encoding: Schema.optionalKey(Schema.String),
-  preview: Schema.optionalKey(Schema.Boolean),
-  bands: Schema.optionalKey(Schema.Array(Count)),
-})
-
 const decodeBlock = Schema.decodeUnknownExit(Block)
 const decodeReport = Schema.decodeUnknownExit(Report)
 const decodeLocateParams = Schema.decodeUnknownExit(LocateParams)
 const decodePrepareParams = Schema.decodeUnknownExit(PrepareParams)
 const decodeRunParams = Schema.decodeUnknownExit(RunParams)
-const decodeInspection = Schema.decodeUnknownExit(Reader.Inspection)
+const decodeInspection = Schema.decodeUnknownExit(Inspect.Inspection)
 const decodeEvent = Schema.decodeUnknownExit(Event)
 const decodeCrsReport = Schema.decodeUnknownExit(CrsReport)
 const decodeDocParams = Schema.decodeUnknownExit(DocParams)
 const decodeCatalog = Schema.decodeUnknownExit(Catalog.Report)
-const decodeReadParams = Schema.decodeUnknownExit(ReadParams)
-const decodeReading = Schema.decodeUnknownExit(Reader.Report)
 
 export type Failed =
   | "config-error"
@@ -541,23 +517,7 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       )
     })
 
-  const read: Engine.Method = (raw, context) =>
-    Effect.gen(function* () {
-      const decoded = decodeReadParams(raw)
-      if (Exit.isFailure(decoded)) {
-        return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
-      }
-      if (!path.isAbsolute(decoded.value.path)) {
-        return yield* new Engine.Failure({
-          code: "invalid-params",
-          message: `${decoded.value.path} is not an absolute path`,
-        })
-      }
-      const current = yield* ready(context.signal)
-      return yield* readData(runtime, current, decoded.value, context.signal)
-    })
-
-  return { domain: DOMAIN, methods: { locate, prepare, run, doc, read, discover, configure, recheck } }
+  return { domain: DOMAIN, methods: { locate, prepare, run, doc, discover, configure, recheck } }
 })
 
 /** The state a configuration settles on at once, or `checking` when it names a QGIS to probe. */
@@ -759,7 +719,7 @@ function inspectData(
 ) {
   return runtime
     .run({
-      ...python(install, Reader.INSPECT, request),
+      ...python(install, Inspect.INSPECT, request),
       delivery: { mode: "collect" },
       clocks: { idle: READ_IDLE },
       signal,
@@ -890,54 +850,6 @@ function execute(
           })
         }),
       ),
-    )
-}
-
-/** Reads a dataset with QGIS's GDAL, and words what it found for GeoAgent. */
-function readData(
-  runtime: Runtime.Interface,
-  install: Installs.Install,
-  params: typeof ReadParams.Type,
-  signal: AbortSignal,
-) {
-  return runtime
-    .run({
-      ...python(install, Reader.READ, params),
-      delivery: { mode: "collect", limit: READ_OUTPUT_LIMIT },
-      clocks: { total: READ_LIMIT },
-      signal,
-    })
-    .pipe(
-      Effect.mapError((error) => new Engine.Failure({ code: "start-failed", message: error.message })),
-      Effect.flatMap((result) => {
-        const details = { stderr: tail(result.stderr) }
-        if (result.reason === "abort") {
-          return Effect.fail(new Engine.Failure({ code: "cancelled", message: "the read was cancelled", details }))
-        }
-        if (result.reason === "timeout") {
-          const message = `reading took longer than ${READ_LIMIT}`
-          return Effect.fail(new Engine.Failure({ code: "timeout", message, details }))
-        }
-        if (result.reason === "output-limit") {
-          const message = `reading wrote more than ${READ_OUTPUT_LIMIT} bytes`
-          return Effect.fail(new Engine.Failure({ code: "crashed", message, details }))
-        }
-        const decoded = decodeReading(Python.marked(result.stdout).at(-1))
-        if (Exit.isFailure(decoded)) {
-          const ending = result.signal ? `signal ${result.signal}` : `code ${result.code}`
-          const message = `QGIS's Python exited with ${ending} without a valid report`
-          return Effect.fail(
-            new Engine.Failure({ code: "crashed", message, details: { ...details, report: String(decoded.cause) } }),
-          )
-        }
-        const report = decoded.value
-        if (report.kind === "error") {
-          return Effect.fail(
-            new Engine.Failure({ code: "read-failed", message: report.message, details: { error: report.error } }),
-          )
-        }
-        return Effect.succeed(Geodata.answer(report, params))
-      }),
     )
 }
 

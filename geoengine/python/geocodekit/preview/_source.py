@@ -5,6 +5,8 @@ import os
 
 from osgeo import gdal
 
+from geocodekit import _opening
+
 
 class Unshown(Exception):
     """Why the preview shows nothing of a dataset, as a code the interface words."""
@@ -33,23 +35,11 @@ def configure():
 DRIVERS = ["ESRI Shapefile", "GPKG", "GTiff", "GeoJSON", "GeoJSONSeq"]
 
 
-def _untouched(path, flags):
-    """The options that keep a driver from writing beside the data, as `untouched` in OPENING of
-    geoengine/src/qgis/reader.ts gives them to QGIS's Python for the formats it reads."""
-    identified = gdal.IdentifyDriverEx(path, flags, DRIVERS)
-    driver = identified.ShortName if identified is not None else None
-    # SQLite would write a -wal and a -shm beside a GeoPackage in WAL mode. Without a -wal there, the file holds all
-    # of its data; with one, another program has it open, and its changes are read too.
-    if driver == "GPKG" and not os.path.exists(path + "-wal"):
-        return ["IMMUTABLE=YES"]
-    return []
-
-
 def opened(path, flags, table=None):
     """The dataset, or None when no driver of that kind reads it. `table` names one of the several rasters a
     GeoPackage may hold."""
     try:
-        options = _untouched(path, flags) + ([] if table is None else ["TABLE=" + table])
+        options = _opening.untouched(path, flags, drivers=DRIVERS) + ([] if table is None else ["TABLE=" + table])
         return gdal.OpenEx(path, flags | gdal.OF_READONLY, allowed_drivers=DRIVERS, open_options=options)
     except RuntimeError:
         return None

@@ -1,6 +1,6 @@
 # 内置的 Python 环境
 
-GeoCode 自带一套装好常用地理包的 Python 环境:用户装好 GeoCode 之后,不需要再装任何 Python 软件,也不需要联网准备环境。GeoAgent 处理数据、GEE 与 OSM 的工具都在它上面运行。这套环境属于 GeoCode:随安装包分发,由 GeoEngine 在 GeoCode 的数据目录里就地安装与管理,与用户电脑上的 Python、conda 与 GDAL 双向隔离。它分两层:只由安装产生的 `base`,与 GeoAgent 可以自由装包的工作环境。
+GeoCode 自带一套装好常用地理包的 Python 环境:用户装好 GeoCode 之后,不需要再装任何 Python 软件,也不需要联网准备环境。GeoAgent 处理数据、`readgeodata`、GEE 与 OSM 的工具都在它上面运行。这套环境属于 GeoCode:随安装包分发,由 GeoEngine 在 GeoCode 的数据目录里就地安装与管理,与用户电脑上的 Python、conda 与 GDAL 双向隔离。它分两层:只由安装产生的 `base`,与 GeoAgent 可以自由装包的工作环境。
 
 ## 1. 定位
 
@@ -87,6 +87,6 @@ GeoCode 没有自动更新,用户卸载旧版、安装新版;卸载只删应用�
 
 - GeoEngine:环境由它的一个模块准备与管理,怎样运行环境里的 Python 也放在它的基础设施里(`GEOENGINE.md`)。
 - 内核:GeoAgent 的 shell 由内核激活这套环境,激活要的变量经壳服务端的回调接口向 GeoEngine 取(`DESKTOP.md` 第 2.3 节)。
-- GEE 与 OSM:它们的脚本只在 `base` 里运行,不用工作环境,结果因此是确定的(`GEE.md`、`OSM.md`)。
+- `readgeodata`、GEE 与 OSM:它们的脚本只在 `base` 里运行,不用工作环境,结果因此是确定的(`GEOENGINE.md` 第 2.10 节、`GEE.md`、`OSM.md`)。
 - GeoCode 的 Python 包:GeoEngine 把它装进 `base`,工作环境继承它(`GEOCODEKIT.md`)。
 - QGIS:用 QGIS 自带的 Python,不用这套环境(`QGIS.md`)。

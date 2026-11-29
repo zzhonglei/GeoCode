@@ -1,7 +1,7 @@
-export * as Geodata from "./geodata.ts"
+export * as Wording from "./wording.ts"
 
 import path from "node:path"
-import type { Reader } from "./reader.ts"
+import type { Reading } from "./reading.ts"
 
 /** The kernel cuts a tool's text past either; an answer is shortened to fit rather than cut. */
 const BYTE_LIMIT = 50 * 1024
@@ -23,7 +23,7 @@ export interface Answer {
   readonly image?: string
 }
 
-type Report = Exclude<Reader.Report, { kind: "error" }>
+type Report = Exclude<Reading.Report, { kind: "error" }>
 
 export const answer = (report: Report, request: Request): Answer => {
   const file = path.basename(request.path)
@@ -120,14 +120,14 @@ function header(report: { driver: string; layer: string | null; layers: number }
   return `${file}${layer}: ${kind}, ${report.driver}`
 }
 
-function layerLine(layer: Reader.Layer) {
+function layerLine(layer: Reading.Layer) {
   if (layer.kind === "table") return `- ${layer.name}: table without geometry, ${plural(layer.count, "row")}`
   if (layer.kind === "vector")
     return `- ${layer.name}: vector, ${layer.geometry ?? "mixed geometry"}, ${plural(layer.count, "feature")}, ${shortCrs(layer.crs)}`
   return `- ${layer.name}: raster, ${layer.width} × ${layer.height} pixels, ${plural(layer.bands, "band")}, ${shortCrs(layer.crs)}`
 }
 
-function shortCrs(crs: Reader.Crs) {
+function shortCrs(crs: Reading.Crs) {
   if (!crs) return "no CRS"
   if (crs.code) return `${crs.code} (${crs.name})`
   return "a custom CRS without an EPSG code"
@@ -144,9 +144,9 @@ const lonlatBounds = (box: Box) =>
   Math.abs(box[3]) <= 90
 
 /** Whether the coordinates can be what the CRS says they are. */
-const plausible = (crs: Reader.Crs, extent: Box | null) => !crs?.geographic || !extent || lonlatBounds(extent)
+const plausible = (crs: Reading.Crs, extent: Box | null) => !crs?.geographic || !extent || lonlatBounds(extent)
 
-function crsLine(crs: Reader.Crs, extent: Box | null, driver: string) {
+function crsLine(crs: Reading.Crs, extent: Box | null, driver: string) {
   if (!crs) return "CRS: none; the file does not say what its coordinates are."
   if (!plausible(crs, extent)) {
     return driver === "GeoJSON"
@@ -168,7 +168,7 @@ function unitsOf(unit: string | null) {
   return unit
 }
 
-function extentLines(crs: Reader.Crs, extent: Box | null, lonlat: Box | null) {
+function extentLines(crs: Reading.Crs, extent: Box | null, lonlat: Box | null) {
   if (!extent) return []
   const geographic = !!crs?.geographic && plausible(crs, extent)
   const lines = [`Extent: ${box(extent, geographic ? 6 : 2)} (xmin, ymin to xmax, ymax)`]
@@ -276,7 +276,7 @@ function vectorText(
   return lines.join("\n")
 }
 
-function encodingLine(encoding: NonNullable<Reader.Vector["encoding"]>) {
+function encodingLine(encoding: NonNullable<Reading.Vector["encoding"]>) {
   switch (encoding.source) {
     case "cpg":
       return `Encoding: ${encoding.name}, from the .cpg file`
@@ -297,7 +297,7 @@ function encodingLine(encoding: NonNullable<Reader.Vector["encoding"]>) {
   }
 }
 
-function fieldLine(field: Reader.Field, count: number, top: number) {
+function fieldLine(field: Reading.Field, count: number, top: number) {
   const parts: string[] = []
   const partial = field.present < count
   if (field.present === 0) return `- ${field.name} (${field.type}): no values`
@@ -352,7 +352,7 @@ function numeric(value: number | string) {
   return typeof value === "number" ? number(value) : value
 }
 
-function geometryText(geometry: Reader.Sample["geometry"], metres: number | undefined) {
+function geometryText(geometry: Reading.Sample["geometry"], metres: number | undefined) {
   if (!geometry) return "no geometry"
   if (geometry.point) return `${geometry.type} at ${coordinate(geometry.point[0])}, ${coordinate(geometry.point[1])}`
   const where = geometry.bbox
@@ -385,7 +385,7 @@ const GEOREFERENCING = {
   "crs-only": "a CRS, but nothing that places its pixels",
 } as const
 
-function rasterText(report: Reader.Raster, file: string, top: number, bands: number) {
+function rasterText(report: Reading.Raster, file: string, top: number, bands: number) {
   const lines = [
     header(report, file, "raster"),
     `Size: ${report.width} × ${report.height} pixels, ${plural(report.bands.length, "band")}`,
@@ -404,7 +404,7 @@ function rasterText(report: Reader.Raster, file: string, top: number, bands: num
   return lines.join("\n")
 }
 
-function pixelSize(crs: Reader.Crs, transform: readonly number[], extent: Box) {
+function pixelSize(crs: Reading.Crs, transform: readonly number[], extent: Box) {
   const x = Math.hypot(transform[1]!, transform[4]!)
   const y = Math.hypot(transform[2]!, transform[5]!)
   const rotated = transform[2] !== 0 || transform[4] !== 0 ? "; the grid is rotated" : ""
@@ -434,7 +434,7 @@ function metresText(metres: number) {
   return metres < 10 ? fixed(metres, 1) : String(Math.round(metres))
 }
 
-function bandLine(band: Reader.Band, top: number) {
+function bandLine(band: Reading.Band, top: number) {
   const traits = [band.name ? `${band.name} (${band.type})` : band.type]
   if (band.nodata !== null) traits.push(`no data ${numeric(band.nodata)}`)
   if (band.unit) traits.push(`unit ${band.unit}`)
@@ -445,7 +445,7 @@ function bandLine(band: Reader.Band, top: number) {
   return `${band.index}. ${traits.join(", ")}: ${bandValues(band, top)}`
 }
 
-function bandValues(band: Reader.Band, top: number) {
+function bandValues(band: Reading.Band, top: number) {
   if (!band.stats) return "no valid pixels"
   if (band.categories) {
     const total = band.categories.reduce((sum, [, count]) => sum + count, 0)
@@ -461,7 +461,7 @@ function bandValues(band: Reader.Band, top: number) {
   return `min ${numeric(stats.min)}, max ${numeric(stats.max)}, mean ${numeric(stats.mean)}, std dev ${numeric(stats.std)}`
 }
 
-function previewText(report: Reader.Preview, file: string, request: Request) {
+function previewText(report: Reading.Preview, file: string, request: Request) {
   const named = (band: { index: number; name: string | null }) => `${band.index}${band.name ? ` (${band.name})` : ""}`
   const lines = [header(report, file, "raster preview")]
   if (report.mode === "rgb") {

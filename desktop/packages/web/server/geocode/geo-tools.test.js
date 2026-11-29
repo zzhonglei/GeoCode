@@ -66,6 +66,13 @@ describe('GeoCode: the geo tools reach GeoEngine', () => {
     }
   });
 
+  // Guards against every readgeodata call failing: the kernel reads data through GeoEngine's geodata.read.
+  it('passes on the reads of readgeodata', async () => {
+    const response = await call({ method: 'geodata.read', params: { path: '/data/county.shp' } });
+    expect(response.status).toBe(200);
+    expect(requests.map((request) => request.method)).toContain('geodata.read');
+  });
+
   it('streams the progress and then the result, refusals included', async () => {
     const response = await call({ method: 'qgis.doc', params: { action: 'groups' } });
     expect(response.headers.get('content-type')).toContain('application/x-ndjson');

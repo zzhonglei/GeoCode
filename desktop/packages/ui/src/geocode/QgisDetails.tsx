@@ -338,7 +338,6 @@ const Check: React.FC<{ status: QgisView | undefined; text: QgisText }> = ({ sta
 
 /** What the agent does with QGIS, one tile for each of its tools. */
 const usesOf = (text: QgisText): Use[] => [
-  { key: 'read', icon: 'file-search', tool: 'readgeodata', ...text.uses.read },
   { key: 'lookup', icon: 'book-open', tool: 'qgisdoc', ...text.uses.lookup },
   { key: 'run', icon: 'play', tool: 'qgisrun', ...text.uses.run },
 ];

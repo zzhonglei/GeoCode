@@ -284,7 +284,7 @@ describe("GeoCode: readgeodata", () => {
         {
           authorization: `Bearer ${TOKEN}`,
           body: {
-            method: "qgis.read",
+            method: "geodata.read",
             params: { path: path.join(PROJECT, "data/county.shp"), layer: "county", limit: 5 },
           },
         },

@@ -59,7 +59,7 @@ export type QgisText = {
   /** What is wrong, in a line of the interface's language: only the fact; the buttons beside it say what can be done. */
   explain: Record<Fault, string>;
   usesHeading: string;
-  uses: Record<'read' | 'lookup' | 'run', { name: string; text: string }>;
+  uses: Record<'lookup' | 'run', { name: string; text: string }>;
   permissions: string;
   installsHeading: string;
   found: (count: number) => string;
@@ -123,7 +123,6 @@ const TEXT: { en: QgisText } & Partial<Record<Locale, QgisText>> = {
     },
     usesHeading: 'What GeoCode uses it for',
     uses: {
-      read: { name: 'Read data', text: 'A dataset’s coordinate system, fields and contents' },
       lookup: { name: 'Look up algorithms', text: 'The algorithms available and how to use them' },
       run: { name: 'Run algorithms', text: 'Spatial processing and analysis' },
     },
@@ -187,7 +186,6 @@ const TEXT: { en: QgisText } & Partial<Record<Locale, QgisText>> = {
     },
     usesHeading: 'GeoCode 用它做什么',
     uses: {
-      read: { name: '读取地理数据', text: '查看数据的坐标系、字段与内容' },
       lookup: { name: '查阅算法', text: '查找可用的算法和用法' },
       run: { name: '运行算法', text: '执行空间处理与分析' },
     },
@@ -251,7 +249,6 @@ const TEXT: { en: QgisText } & Partial<Record<Locale, QgisText>> = {
     },
     usesHeading: 'GeoCode 用它做什麼',
     uses: {
-      read: { name: '讀取地理資料', text: '查看資料的座標系統、欄位與內容' },
       lookup: { name: '查閱演算法', text: '查找可用的演算法和用法' },
       run: { name: '執行演算法', text: '進行空間處理與分析' },
     },

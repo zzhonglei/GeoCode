@@ -227,7 +227,8 @@ export type Use = { readonly key: string; readonly icon: IconName; readonly tool
 
 /** What the agent does with the software, one tile each, faded while it cannot be used; the tool's name on hover. */
 export const Uses: React.FC<{ uses: readonly Use[]; ready: boolean; colour: string }> = ({ uses, ready, colour }) => (
-  <div className="grid grid-cols-1 gap-2.5 @xl:grid-cols-3">
+  // Whole class names, as Tailwind finds them in the source.
+  <div className={cn('grid grid-cols-1 gap-2.5', uses.length === 2 ? '@xl:grid-cols-2' : '@xl:grid-cols-3')}>
     {uses.map((use) => (
       <div key={use.key} title={use.tool} className={cn('oc-tile min-w-0 rounded-xl p-3.5 transition-opacity', !ready && 'opacity-55')}>
         <div className="flex items-center gap-2.5">

@@ -4,7 +4,7 @@ import fsp from "node:fs/promises"
 import path from "node:path"
 import { Catalog } from "./catalog.ts"
 import { Doc } from "./doc.ts"
-import type { Reader } from "./reader.ts"
+import type { Inspect } from "./inspect.ts"
 
 /** The types of the parameters whose value may name a file QGIS reads. */
 const INPUT_TYPES = new Set(["source", "vector", "raster", "layer", "multilayer", "file", "mesh"])
@@ -127,7 +127,7 @@ export const survey = (found: readonly Slot[]) => {
 }
 
 /** Why a run is refused for its layers that mix kinds of geometry; empty when none do. */
-export const mixed = (layers: readonly Slot[], kinds: Reader.Inspection["layers"]) =>
+export const mixed = (layers: readonly Slot[], kinds: Inspect.Inspection["layers"]) =>
   layers.flatMap((slot, index) => {
     const found = new Set(kinds[index] ?? [])
     if (found.size < 2) return []

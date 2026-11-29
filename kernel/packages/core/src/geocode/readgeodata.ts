@@ -41,14 +41,14 @@ export const Input = Schema.Struct({
 const Answer = Schema.Struct({ text: Schema.String, image: Schema.optionalKey(Schema.String) })
 const decodeAnswer = Schema.decodeUnknownExit(Answer)
 
-/** What GeoAgent reads when GeoEngine cannot answer; a QGIS that is not ready comes with what to do about it. */
+/** What GeoAgent reads when GeoEngine cannot answer. */
 const failureMessage = (failure: GeoEngine.Failure, path: string) => {
   if (failure.code === "not-ready") return failure.message
   if (failure.code === "read-failed") return `GDAL failed while reading ${path}: ${failure.message}`
-  // READ_LIMIT in GeoEngine's qgis/index.ts.
+  // READ_LIMIT in GeoEngine's geodata/index.ts.
   if (failure.code === "timeout") return `Reading ${path} took longer than 5 minutes and was stopped.`
   if (failure.code === "crashed") return `Reading ${path} stopped without an answer.`
-  return GeoEngine.UNAVAILABLE
+  return "Reading geographic data is not available right now; restarting GeoCode may fix it."
 }
 
 type Authorization = Effect.Success<ReturnType<FileAccess.Interface["authorizeRead"]>>
@@ -101,7 +101,7 @@ export const make = (access: FileAccess.Interface) => {
             message: failure.message,
             details: failure.details,
           }).pipe(Effect.andThen(Effect.fail(new ToolFailure({ message: failureMessage(failure, input.path) }))))
-        const result = yield* GeoEngine.call("qgis.read", { ...input, path: target.absolute }).pipe(
+        const result = yield* GeoEngine.call("geodata.read", { ...input, path: target.absolute }).pipe(
           Effect.catch(failed),
         )
         const answer = decodeAnswer(result)

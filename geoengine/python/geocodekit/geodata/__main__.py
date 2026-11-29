@@ -1,49 +1,37 @@
-export * as Reader from "./reader.ts"
+"""What GeoEngine runs for readgeodata: one read of one dataset, its request as JSON on standard input, answered with
+one line on standard output that starts with the marker the request names. The dataset is opened read-only, with
+nothing written beside it, and the process ends as soon as it has its answer."""
 
-import { Schema } from "effect"
-import { Python } from "./python.ts"
-
-/**
- * Opens a dataset read-only and leaves nothing beside it; needs `gdal` and `os`. `file` is the file on disk, which a
- * subdataset's target only names. `_untouched` in geocodekit/preview/_source.py gives the same options to the
- * preview's reader.
- */
-const OPENING = String.raw`
-def untouched(target, flags, file):
-    identified = gdal.IdentifyDriverEx(target, flags)
-    driver = identified.ShortName if identified is not None else None
-    # Without an .xsd the GML driver writes a .gfs beside the data.
-    if driver == "GML":
-        return ["WRITE_GFS=NO"]
-    # SQLite would write a -wal and a -shm beside a GeoPackage in WAL mode. Without a -wal there, the file holds all of
-    # its data; with one, another program has it open, and its changes are read too.
-    if driver == "GPKG" and not os.path.exists(file + "-wal"):
-        return ["IMMUTABLE=YES"]
-    return []
-
-
-def open_dataset(target, flags, options=(), file=None):
-    try:
-        opening = untouched(target, flags, file or target) + list(options)
-        return gdal.OpenEx(target, flags | gdal.OF_READONLY, open_options=opening)
-    except Exception:
-        return None
-`
-
-/**
- * Reads a dataset with QGIS's own GDAL, never starting QGIS itself, and reports the facts as JSON; `Geodata` words
- * them.
- */
-export const READ =
-  Python.prelude +
-  String.raw`
+import faulthandler
+import json
 import math
+import os
 import re
+import sys
+import traceback
 
-from osgeo import gdal, ogr, osr
+# Before GDAL is imported: a broken library crashes while loading, where no except clause runs.
+faulthandler.enable(file=sys.stderr)
+
+from osgeo import gdal, ogr, osr  # noqa: E402
+
+from geocodekit import _opening  # noqa: E402
 
 gdal.UseExceptions()
-request = json.loads(REQUEST)
+request = json.loads(sys.stdin.read())
+MARKER = request["marker"]
+
+
+# ASCII only: a file name that is not valid UTF-8 would otherwise fail to encode.
+def emit(payload):
+    sys.stdout.write(MARKER + json.dumps(payload, default=str) + "\n")
+    sys.stdout.flush()
+
+
+def finish(payload):
+    emit(payload)
+    sys.stderr.flush()
+    os._exit(0)
 
 
 # JSON has no NaN or infinity, which nodata values and statistics can be; and JavaScript rounds an integer past 2^53,
@@ -117,9 +105,14 @@ path = request["path"]
 if not os.path.exists(path):
     done({"kind": "missing"})
 
-` +
-  OPENING +
-  String.raw`
+
+def open_dataset(target, flags, options=(), file=None):
+    try:
+        opening = _opening.untouched(target, flags, file or target) + list(options)
+        return gdal.OpenEx(target, flags | gdal.OF_READONLY, open_options=opening)
+    except Exception:
+        return None
+
 
 vector = open_dataset(path, gdal.OF_VECTOR)
 raster = open_dataset(path, gdal.OF_RASTER)
@@ -653,9 +646,8 @@ def band_facts(band):
 def measure(target, options, bands):
     # From every pixel, worked out afresh: a .aux.xml may hold approximate statistics, and GDAL would save these in one.
     gdal.SetConfigOption("GDAL_PAM_ENABLED", "NO")
-    dataset = gdal.OpenEx(
-        target, gdal.OF_RASTER | gdal.OF_READONLY, open_options=untouched(target, gdal.OF_RASTER, path) + options
-    )
+    opening = _opening.untouched(target, gdal.OF_RASTER, path) + options
+    dataset = gdal.OpenEx(target, gdal.OF_RASTER | gdal.OF_READONLY, open_options=opening)
     pixels = dataset.RasterXSize * dataset.RasterYSize
     for facts in bands:
         band = dataset.GetRasterBand(facts["index"])
@@ -884,284 +876,3 @@ if chosen["kind"] == "raster":
 if request.get("preview"):
     refuse("preview-vector")
 read_vector()
-`
-
-const Num = Schema.Union([Schema.Number, Schema.Literals(["NaN", "Infinity", "-Infinity"])])
-
-const Crs = Schema.NullOr(
-  Schema.Struct({
-    name: Schema.String,
-    geographic: Schema.Boolean,
-    code: Schema.NullOr(Schema.String),
-    proj: Schema.NullOr(Schema.String),
-    unit: Schema.NullOr(Schema.String),
-    /** Metres per unit of a projected CRS. */
-    metres: Schema.NullOr(Schema.Number),
-    /** Semi-major axis and inverse flattening, 0 for a sphere. */
-    ellipsoid: Schema.Tuple([Schema.Number, Schema.Number]),
-  }),
-)
-export type Crs = typeof Crs.Type
-
-const Box = Schema.Tuple([Schema.Number, Schema.Number, Schema.Number, Schema.Number])
-
-const Layer = Schema.Union([
-  Schema.Struct({
-    name: Schema.String,
-    kind: Schema.Literal("vector"),
-    count: Schema.Number,
-    geometry: Schema.NullOr(Schema.String),
-    crs: Crs,
-  }),
-  Schema.Struct({ name: Schema.String, kind: Schema.Literal("table"), count: Schema.Number }),
-  Schema.Struct({
-    name: Schema.NullOr(Schema.String),
-    kind: Schema.Literal("raster"),
-    width: Schema.Number,
-    height: Schema.Number,
-    bands: Schema.Number,
-    crs: Crs,
-  }),
-])
-export type Layer = typeof Layer.Type
-
-const Field = Schema.Struct({
-  name: Schema.String,
-  type: Schema.String,
-  present: Schema.Number,
-  /** Null when there are too many to count. */
-  distinct: Schema.optionalKey(Schema.NullOr(Schema.Number)),
-  values: Schema.optionalKey(Schema.Array(Schema.Tuple([Schema.Unknown, Schema.Number]))),
-  min: Schema.optionalKey(Schema.Unknown),
-  max: Schema.optionalKey(Schema.Unknown),
-  mean: Schema.optionalKey(Num),
-})
-export type Field = typeof Field.Type
-
-const Sample = Schema.Struct({
-  position: Schema.Number,
-  attributes: Schema.Record(Schema.String, Schema.Unknown),
-  geometry: Schema.NullOr(
-    Schema.Struct({
-      type: Schema.String,
-      point: Schema.optionalKey(Schema.Tuple([Schema.Number, Schema.Number])),
-      bbox: Schema.optionalKey(Box),
-      area: Schema.optionalKey(Schema.Number),
-      length: Schema.optionalKey(Schema.Number),
-    }),
-  ),
-})
-export type Sample = typeof Sample.Type
-
-const Group = Schema.Struct({
-  type: Schema.Literals(["all", "point", "line", "polygon", "collection", "none"]),
-  count: Schema.Number,
-  fields: Schema.Array(Field),
-  samples: Schema.Array(Sample),
-})
-export type Group = typeof Group.Type
-
-const Located = {
-  driver: Schema.String,
-  layer: Schema.NullOr(Schema.String),
-  /** How many layers the file holds. */
-  layers: Schema.Number,
-}
-
-const Vector = Schema.Struct({
-  ...Located,
-  kind: Schema.Literals(["vector", "table"]),
-  /** Null when the geometry is mixed, or there is none. */
-  geometry: Schema.NullOr(Schema.String),
-  shapefile: Schema.Boolean,
-  count: Schema.Number,
-  crs: Crs,
-  extent: Schema.NullOr(Box),
-  lonlat: Schema.NullOr(Box),
-  encoding: Schema.NullOr(
-    Schema.Struct({
-      name: Schema.String,
-      source: Schema.Literals(["cpg", "ldid", "utf-8", "detected", "given"]),
-      weak: Schema.optionalKey(Schema.Boolean),
-      /** What a .cpg file says, when the text proved it wrong. */
-      cpg: Schema.optionalKey(Schema.String),
-    }),
-  ),
-  offset: Schema.Number,
-  /** How many features each group was to show. */
-  limit: Schema.Number,
-  groups: Schema.Array(Group),
-})
-export type Vector = typeof Vector.Type
-
-const Band = Schema.Struct({
-  index: Schema.Number,
-  name: Schema.NullOr(Schema.String),
-  type: Schema.String,
-  nodata: Schema.NullOr(Num),
-  unit: Schema.NullOr(Schema.String),
-  scale: Schema.NullOr(Schema.Number),
-  offset: Schema.NullOr(Schema.Number),
-  colors: Schema.Boolean,
-  names: Schema.Record(Schema.String, Schema.String),
-  valid: Schema.optionalKey(Schema.NullOr(Schema.Number)),
-  stats: Schema.optionalKey(Schema.Struct({ min: Num, max: Num, mean: Num, std: Num })),
-  /** Each value with its pixel count, most common first; a value past 2^53 comes as its digits. */
-  categories: Schema.optionalKey(
-    Schema.Array(Schema.Tuple([Schema.Union([Schema.Number, Schema.String]), Schema.Number])),
-  ),
-})
-export type Band = typeof Band.Type
-
-const Raster = Schema.Struct({
-  ...Located,
-  kind: Schema.Literal("raster"),
-  width: Schema.Number,
-  height: Schema.Number,
-  crs: Crs,
-  georeferencing: Schema.Literals(["transform", "gcp", "rpc", "geolocation", "crs-only"]),
-  transform: Schema.NullOr(Schema.Array(Schema.Number)),
-  extent: Schema.NullOr(Box),
-  lonlat: Schema.NullOr(Box),
-  bands: Schema.Array(Band),
-})
-export type Raster = typeof Raster.Type
-
-const Preview = Schema.Struct({
-  ...Located,
-  kind: Schema.Literal("preview"),
-  width: Schema.Number,
-  height: Schema.Number,
-  original: Schema.Tuple([Schema.Number, Schema.Number]),
-  /** How many bands the raster has. */
-  count: Schema.Number,
-  bands: Schema.Array(Schema.Struct({ index: Schema.Number, name: Schema.NullOr(Schema.String) })),
-  mode: Schema.Literals(["gray", "rgb", "categories"]),
-  ranges: Schema.Array(Schema.Tuple([Schema.Number, Schema.Number])),
-  legend: Schema.NullOr(Schema.Array(Schema.Tuple([Schema.Number, Schema.String]))),
-  png: Schema.String,
-})
-export type Preview = typeof Preview.Type
-
-/** What the read script reports. */
-export const Report = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("missing") }),
-  Schema.Struct({ kind: Schema.Literal("unopenable"), directory: Schema.Boolean, error: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("layers"), driver: Schema.String, layers: Schema.Array(Layer) }),
-  Schema.Struct({
-    kind: Schema.Literal("no-layer"),
-    driver: Schema.String,
-    layer: Schema.String,
-    layers: Schema.Array(Layer),
-  }),
-  Schema.Struct({ ...Located, kind: Schema.Literal("not-geographic") }),
-  Schema.Struct({
-    kind: Schema.Literal("refused"),
-    reason: Schema.Literals(["encoding", "bands", "preview-vector", "empty"]),
-    encoding: Schema.optionalKey(Schema.String),
-    count: Schema.optionalKey(Schema.Number),
-    bands: Schema.optionalKey(Schema.Array(Schema.Number)),
-    /** The size of a preview scaled down, in which no pixel was valid; null when it was not scaled. */
-    size: Schema.optionalKey(Schema.NullOr(Schema.Tuple([Schema.Number, Schema.Number]))),
-  }),
-  Schema.Struct({ kind: Schema.Literal("error"), message: Schema.String, error: Schema.String }),
-  Vector,
-  Raster,
-  Preview,
-])
-export type Report = typeof Report.Type
-
-/**
- * What a run checks in the data before it asks: the kinds of geometry in each layer that declares no single type, and
- * the tables of each GeoPackage an output adds a table to. Never starts QGIS itself.
- */
-export const INSPECT =
-  Python.prelude +
-  String.raw`
-import time
-
-from osgeo import gdal, ogr
-
-gdal.UseExceptions()
-request = json.loads(REQUEST)
-` +
-  OPENING +
-  String.raw`
-
-beat = [time.monotonic()]
-
-
-# A line now and then, so the task's idle clock does not end a long survey.
-def heartbeat():
-    now = time.monotonic()
-    if now - beat[0] >= 2:
-        beat[0] = now
-        emit({"alive": True})
-
-
-def kind(geometry):
-    flat = ogr.GT_Flatten(geometry.GetGeometryType())
-    if flat in (ogr.wkbPoint, ogr.wkbMultiPoint):
-        return "point"
-    if ogr.GT_IsCurve(flat) or ogr.GT_IsSubClassOf(flat, ogr.wkbMultiCurve):
-        return "line"
-    if ogr.GT_IsSurface(flat) or ogr.GT_IsSubClassOf(flat, ogr.wkbMultiSurface):
-        return "polygon"
-    return "collection"
-
-
-# The layer QGIS takes for the path: the one named or numbered after it, otherwise the first.
-def kinds(entry):
-    dataset = open_dataset(entry["path"], gdal.OF_VECTOR)
-    if dataset is None or dataset.GetLayerCount() == 0:
-        return None
-    if "name" in entry:
-        layer = dataset.GetLayerByName(entry["name"])
-    elif "id" in entry:
-        layer = dataset.GetLayer(entry["id"]) if 0 <= entry["id"] < dataset.GetLayerCount() else None
-    else:
-        layer = dataset.GetLayer(0)
-    if layer is None or ogr.GT_Flatten(layer.GetGeomType()) != ogr.wkbUnknown:
-        return None
-    definition = layer.GetLayerDefn()
-    layer.SetIgnoredFields([definition.GetFieldDefn(index).GetName() for index in range(definition.GetFieldCount())])
-    found = set()
-    for feature in layer:
-        heartbeat()
-        geometry = feature.GetGeometryRef()
-        if geometry is not None and not geometry.IsEmpty():
-            found.add(kind(geometry))
-            if len(found) == 4:
-                break
-    return sorted(found)
-
-
-def tables(target):
-    dataset = open_dataset(target, gdal.OF_VECTOR)
-    if dataset is None:
-        return None
-    return [dataset.GetLayer(index).GetName() for index in range(dataset.GetLayerCount())]
-
-
-# Data GDAL cannot read through is left unknown: QGIS says what is wrong with it when it runs.
-def surveyed(survey, item):
-    try:
-        return survey(item)
-    except Exception:
-        return None
-
-
-finish(
-    {
-        "layers": [surveyed(kinds, entry) for entry in request["layers"]],
-        "tables": [surveyed(tables, target) for target in request["tables"]],
-    }
-)
-`
-
-/** What the inspect script reports, in the order asked; null where the data could not be opened or needs no survey. */
-export const Inspection = Schema.Struct({
-  layers: Schema.Array(Schema.NullOr(Schema.Array(Schema.Literals(["collection", "line", "point", "polygon"])))),
-  tables: Schema.Array(Schema.NullOr(Schema.Array(Schema.String))),
-})
-export type Inspection = typeof Inspection.Type

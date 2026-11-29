@@ -5,6 +5,7 @@ import { Browser } from "./browser/index.ts"
 import { Config } from "./config.ts"
 import { Engine } from "./engine.ts"
 import { Gee } from "./gee/index.ts"
+import { Geodata } from "./geodata/index.ts"
 import { Osm } from "./osm/index.ts"
 import { Preview } from "./preview/index.ts"
 import { Environment } from "./python/index.ts"
@@ -49,6 +50,7 @@ const fiber = Effect.runFork(
       Qgis.capability,
       Gee.capability,
       Osm.capability(locks),
+      Geodata.capability(),
       Preview.capability(path.join(cache, "preview")),
       Basemap.capability(basemap, path.join(cache, "basemap")),
       Browser.capability(browser),

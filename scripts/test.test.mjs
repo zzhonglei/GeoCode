@@ -31,12 +31,22 @@ test('a change calls for the suites of what it touches, and for the real suites 
     'geoengine/gee',
     'geoengine/osm',
     'geoengine/preview',
+    'geoengine/geodata',
     'gee',
     'osm',
     'preview',
+    'geodata',
   ])
-  assert.deepEqual(calledFor('geoengine/src/runtime.ts'), [...desktop, 'geoengine', 'qgis', 'gee', 'osm', 'preview'])
-  assert.deepEqual(calledFor('geoengine/test/support/engine.ts'), ['geoengine', 'qgis', 'gee', 'osm', 'preview'])
+  assert.deepEqual(calledFor('geoengine/src/runtime.ts'), [
+    ...desktop,
+    'geoengine',
+    'qgis',
+    'gee',
+    'osm',
+    'preview',
+    'geodata',
+  ])
+  assert.deepEqual(calledFor('geoengine/test/support/engine.ts'), ['geoengine', 'qgis', 'gee', 'osm', 'preview', 'geodata'])
   // geocodekit is installed at the app's version.
   assert.ok(calledFor('desktop/packages/electron/package.json').includes('geoengine/python'))
   assert.deepEqual(calledFor('scripts/test.mjs'), Object.keys(SUITES))

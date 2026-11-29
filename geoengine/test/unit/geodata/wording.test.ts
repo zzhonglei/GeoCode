@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Geodata } from "../../../src/qgis/geodata.ts"
-import type { Reader } from "../../../src/qgis/reader.ts"
+import { Wording } from "../../../src/geodata/wording.ts"
+import type { Reading } from "../../../src/geodata/reading.ts"
 
-const WGS84: Reader.Crs = {
+const WGS84: Reading.Crs = {
   name: "WGS 84",
   geographic: true,
   code: "EPSG:4326",
@@ -13,7 +13,7 @@ const WGS84: Reader.Crs = {
   ellipsoid: [6378137, 298.257223563],
 }
 
-const vector = (fields: Partial<Reader.Vector>): Reader.Vector => ({
+const vector = (fields: Partial<Reading.Vector>): Reading.Vector => ({
   driver: "ESRI Shapefile",
   layer: "county",
   layers: 1,
@@ -31,7 +31,7 @@ const vector = (fields: Partial<Reader.Vector>): Reader.Vector => ({
   ...fields,
 })
 
-const raster = (fields: Partial<Reader.Raster>): Reader.Raster => ({
+const raster = (fields: Partial<Reading.Raster>): Reading.Raster => ({
   driver: "GeoTIFF",
   layer: null,
   layers: 1,
@@ -47,13 +47,13 @@ const raster = (fields: Partial<Reader.Raster>): Reader.Raster => ({
   ...fields,
 })
 
-const request = (path: string, fields: Partial<Geodata.Request> = {}): Geodata.Request => ({ path, ...fields })
+const request = (path: string, fields: Partial<Wording.Request> = {}): Wording.Request => ({ path, ...fields })
 
 // Guards against a wrong ellipsoid formula, which gives wrong distances without any error.
 test("a raster in degrees gives its pixel size in metres too, narrowing east-west toward the poles", () => {
-  const wide = Geodata.answer(raster({}), request("/data/dem.tif")).text
+  const wide = Wording.answer(raster({}), request("/data/dem.tif")).text
   assert.match(wide, /\b996 m\b.*\b998 m\b.*\b595 m\b/, wide)
-  const small = Geodata.answer(
+  const small = Wording.answer(
     raster({
       width: 5123,
       height: 5160,
@@ -67,7 +67,7 @@ test("a raster in degrees gives its pixel size in metres too, narrowing east-wes
 
 test("an answer too long for the kernel lists fewer values, then fewer fields, and still fits", () => {
   const values = Array.from({ length: 10 }, (_, index) => [`value ${"x".repeat(40)} ${index}`, 1] as const)
-  const fields = (count: number): Reader.Field[] =>
+  const fields = (count: number): Reading.Field[] =>
     Array.from({ length: count }, (_, index) => ({
       name: `field_${index}`,
       type: "String",
@@ -76,13 +76,13 @@ test("an answer too long for the kernel lists fewer values, then fewer fields, a
       values: values.map(([value, times]) => [value, times]),
     }))
   const fits = (text: string) => Buffer.byteLength(text, "utf-8") <= 50 * 1024 && text.split("\n").length <= 2000
-  const sample = (count: number): Reader.Sample => ({
+  const sample = (count: number): Reading.Sample => ({
     position: 1,
     attributes: Object.fromEntries(Array.from({ length: count }, (_, index) => [`field_${index}`, "x".repeat(30)])),
     geometry: null,
   })
   const wide = (count: number) =>
-    Geodata.answer(
+    Wording.answer(
       vector({
         groups: [{ type: "all", count: 3, fields: fields(count), samples: [1, 2, 3].map(() => sample(count)) }],
       }),
