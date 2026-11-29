@@ -82,7 +82,7 @@ bun run electron:dev:bundled
 
 壳与内核都从 `HOME` 推导自己的数据、配置与缓存目录,不看 `XDG_*`。Electron 自己的配置目录在 macOS 上按系统账户找主目录,不看 `HOME`,所以要用 `OPENCHAMBER_DESKTOP_USER_DATA_DIR` 单独指定。系统的偏好设置同样按系统账户存放,沙箱挡不住,开发时写进 Electron 通用的 `~/Library/Preferences/com.github.Electron.plist`。Electron 的日志写在 `$SANDBOX/Library/Logs/` 下。
 
-`electron:dev:bundled` 先构建界面,再用构建好的界面启动,使用第 4 节暂存的内核;没有暂存时启动日志提示「bundled OpenCode CLI missing」,内核起不来:提示里说退回 `PATH`,但壳只认随包的内核。`electron:dev` 用热更新的界面,适合改界面时快速查看,但它另起的壳服务端不在 Electron 里,本机访问控制(`DESKTOP.md` 第 2.3 节)在那里不生效,也接不到 GeoEngine,地理环境与地理工具都不可用;验证这些要用 `electron:dev:bundled` 或打包出的应用。窗口的加载动画等内置的 Python 环境就绪(`PYTHON.md` 第 2.6 节),新沙箱第一次启动要多等一会;`electron:dev` 没有 GeoEngine,不等。
+`electron:dev:bundled` 先构建界面,再用构建好的界面启动,使用第 4 节暂存的内核;没有暂存时启动日志提示「bundled OpenCode CLI missing」,内核起不来:提示里说退回 `PATH`,但壳只认随包的内核。`electron:dev` 用热更新的界面,适合改界面时快速查看,但它另起的壳服务端不在 Electron 里,本机访问控制(`DESKTOP.md` 第 2.3 节)在那里不生效,也接不到 GeoEngine,设置的「工作环境」与地理工具都不可用;验证这些要用 `electron:dev:bundled` 或打包出的应用。窗口的加载动画等内置的 Python 环境就绪(`PYTHON.md` 第 2.6 节),新沙箱第一次启动要多等一会;`electron:dev` 没有 GeoEngine,不等。
 
 沙箱里没有登录信息,要对话就在沙箱里连接一个模型服务,或在沙箱的全局配置里配一个本机的 OpenAI 兼容接口。opencode.ai 的免费模型不对 GeoCode 开放。测完删掉沙箱目录即可。
 
@@ -128,10 +128,12 @@ macOS 的应用图标不在打包时生成。`resources/icons/AppIcon.icon` 是�
 - 改一行里的一段时,行尾注释可能把后面的表达式一起注释掉;改完先跑 `node --check` 或类型检查。
 - 界面构建开着 React Compiler,它会缓存渲染时读的模块变量;随交互变化的值放进 state 或 store,改了交互的界面打包前自己先点一遍。
 - 并列的 JSX 元素各自要有不同的 key:两个并列的条带用了同一个 key 时,React 留下旧的副本,界面显示早已结束的命令。单元测试与类型检查都看不出来,要在打包版上数一次 DOM 才抓得到。
+- 上游的全局样式(`ui/src/index.css`)把按钮与 `role="button"` 里每个 SVG 的 `path` 都强制填成文字色:放进按钮的彩色插图会变成一块纯色。插图放在按钮之外,点击交给外层。
 
 ### 运行时
 
 - 判断谁最先执行时把运行时算进去:Electron 与 Chromium 在任何 JS 之前就读了几个 `ELECTRON_` 变量;开发启动时设了 `OPENCODE_BINARY` 会绕过随包的内核。
+- macOS 不许任何程序读其他应用的资料文件夹(如 `~/Library/Application Support/Google/Chrome`),终端里也一样,读取报 `EPERM`。读其他应用的数据要接住失败、当作不知道,不能让它拖垮整个模块。
 
 ### Windows
 

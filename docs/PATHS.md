@@ -53,7 +53,7 @@
 ├── repos/                配置的 references 列出的仓库,由内核克隆
 ├── plan/                 计划模式在项目知识工具关掉时写下的计划
 ├── artifacts/            agent 发布的页面与文件,只在配置里打开 experimental.artifacts 后出现
-└── browser/              内置浏览器的资料:登录、Cookie 与浏览记录,所有项目共用(KERNEL.md 第 2.4 节)
+└── browser/              内置浏览器用 GeoCode 自己的资料时的资料:登录、Cookie 与浏览记录,所有项目共用(KERNEL.md 第 2.4 节)
 ```
 
 `geocode.db`、`log/` 与 `repos/` 每次启动就建立,其余的用到对应功能时才出现。
@@ -173,7 +173,7 @@
 │   ├── geocode.json.geocode.backup   在设置里改项目范围的配置时留下的改动前副本(第 2 节),只供手动恢复
 │   ├── agents/  commands/  skills/   项目专属的 agent、命令与技能
 │   └── screenshots/    agent 使用浏览器面板时保存的截图
-├── downloads/          agent 用内置浏览器下载的文件、没有起名的截图(page-*.png),与浏览器每次会话的控制台日志 console-*.log;agent 给截图这类输出起了名字时,文件按名字写在项目里
+├── downloads/          agent 用内置浏览器下载的文件(改用用户的浏览器时,下载照那个浏览器的设置保存)、没有起名的截图(page-*.png),与浏览器每次会话的控制台日志 console-*.log;agent 给截图这类输出起了名字时,文件按名字写在项目里
 └── .git/
     ├── geocode         项目标识(根提交),在新建工作树的对话框里检查名字、建立或删除工作树时写入;壳用它给工作树的目录命名,仓库没有远程地址时内核也用它认出项目
     ├── config          见下
@@ -235,7 +235,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 - QGIS:查找安装时,macOS 上看 `/Applications` 与 `~/Applications`、用 Spotlight 按应用标识搜索并读各应用的 `Info.plist`,Windows 上看各个固定磁盘根目录下的 `OSGeo4W*`、`QGIS*` 与 `Program Files` 下的 QGIS。
 - GEE:检查与运行读 Earth Engine 自己的凭据 `~/.config/earthengine/credentials`,不读 Google Cloud 的默认凭据。
 - 内置 Python 环境里的 requests 与 aiohttp 联网时照惯例读 `~/.netrc`,有对应主机的账号就带上。
-- 浏览器:内置的浏览器找 Chrome 与 Edge,macOS 上只看 `/Applications`,Windows 上看 `%LOCALAPPDATA%`、`Program Files` 与 `Program Files (x86)` 下,与 Playwright 找的位置一致;设置页显示的浏览器图标读自找到的浏览器本身。默认它用 GeoCode 自己的浏览器资料;为了提示扩展装在哪个资料里,GeoEngine 照 Playwright 的做法列出 Chrome 与 Edge 资料目录里的资料,读 `Local State`、各资料的 `Preferences` 与 `Secure Preferences`,并看 `Extensions/` 下有没有扩展的文件夹;读得到的只有 Windows 上的(`KERNEL.md` 第 2.4 节)。用户选了自己的浏览器并通过连接测试后,agent 经扩展在用户的浏览器里操作,用的是用户的资料(`KERNEL.md` 第 2.4 节)。
+- 浏览器:内置的浏览器找 Chrome 与 Edge,macOS 上只看 `/Applications`,Windows 上看 `%LOCALAPPDATA%`、`Program Files` 与 `Program Files (x86)` 下;设置页显示的浏览器图标读自找到的浏览器本身。为了提示扩展装在哪个资料里,GeoEngine 读 Chrome 与 Edge 资料目录里的 `Local State`、各资料的 `Preferences` 与 `Secure Preferences`,看 `Extensions/` 下有没有扩展;macOS 不许读这些文件,只有 Windows 上读得到。改用用户的浏览器后,agent 用的是用户的资料(`KERNEL.md` 第 2.4 节)。
 - 打开文件的应用:macOS 上用 Spotlight 列出本机可用来打开文件的应用,并读它们的图标。
 - 系统信任的证书:应用自己联网(连 GitHub 企业版等)时,除了自带的证书,也信任系统证书库(macOS 的钥匙串、Windows 的证书库)里的证书,公司证书签发的服务器因此能连上。内核、git 与 GeoEngine 是各自的进程,不受影响。
 
