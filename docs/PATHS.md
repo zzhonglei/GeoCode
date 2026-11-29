@@ -63,12 +63,12 @@
 ```
 ~/.local/share/geocode/python/
 ├── base/                 环境本体,第一次启动时从应用里安装;GeoEngine 往里写自己的启动文件、Python 包 geocodekit 与「不要用 pip 改这里」的标记(见 PYTHON.md 第 2.2 节)
-├── envs/default/         工作环境,GeoAgent 装的包在这里;GeoEngine 往里写 pip 的配置(pip.conf,Windows 上是 pip.ini)与锁住 base 里各包版本的 constraints.txt(见 PYTHON.md 第 2.2 节)
+├── envs/default/         可写环境,GeoAgent 装的包在这里;GeoEngine 往里写 pip 的配置(pip.conf,Windows 上是 pip.ini)与锁住 base 里各包版本的 constraints.txt(见 PYTHON.md 第 2.2 节)
 ├── base.json             装好的环境的标识,与应用自带的不同时重新安装
 └── proj/                 PROJ 下载的坐标转换网格的缓存(见 PYTHON.md 第 2.5 节)
 ```
 
-每次启动检查环境,第一次安装、应用自带的环境变了,或工作环境缺失、不完整(如没有自己的 pip)时才装。工作环境里 pip 的配置与约束内容变了才重写;只删掉 constraints.txt 时,到下次启动重写之前,工作环境里的 pip 会因找不到约束文件而拒绝运行。安装期间解开的包与装好的环境同时在,占用约 2.3 GB。Python 第一次导入模块时在各包旁边写 `__pycache__/`。
+每次启动检查环境,第一次安装、应用自带的环境变了,或可写环境缺失、不完整(如没有自己的 pip)时才装。可写环境里 pip 的配置与约束内容变了才重写;只删掉 constraints.txt 时,到下次启动重写之前,可写环境里的 pip 会因找不到约束文件而拒绝运行。安装期间解开的包与装好的环境同时在,占用约 2.3 GB。Python 第一次导入模块时在各包旁边写 `__pycache__/`。
 
 ### 3.3 应用的设置与状态
 
@@ -246,7 +246,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 - 回到默认配置:删除 `~/.config/geocode/`。
 - 清空会话、登录与应用设置:退出 GeoCode 后删除 `~/.local/share/geocode/`。
 - 释放空间:删除 `~/.cache/geocode/`。
-- 重建 Python 环境:退出 GeoCode 后删除数据目录里的 `python/envs/default/`(只重建工作环境,GeoAgent 装的包随之清空)或整个 `python/`(重新安装),下次启动时自动准备。
+- 重建 Python 环境:退出 GeoCode 后删除数据目录里的 `python/envs/default/`(只重建可写环境,GeoAgent 装的包随之清空)或整个 `python/`(重新安装),下次启动时自动准备。
 - 重置界面:删除窗口数据目录。
 - 完全卸载:删除程序与第 1 节表里的全部位置,再删除第 5 节的系统登记(macOS 的偏好文件,并在系统设置里撤销权限与登录项;Windows 上先在设置里关掉开机启动)。
 

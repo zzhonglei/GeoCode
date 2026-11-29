@@ -63,7 +63,7 @@ GEE 的函数是 `geocodekit` 的子包 `gee`(`GEOCODEKIT.md`),只能在 `geerun
 
 ### 2.6 环境
 
-GEE 只在内置环境的 `base` 里运行,不用 GeoAgent 的工作环境,也不支持用户自己的 Python。包的版本由锁定清单定下,GEE 的函数只需要对一个确定的版本核对;GeoAgent 往工作环境里装的包碰不到 GEE,运行因此总是确定的。代价是脚本只能用预装的包,要别的包的处理放到 `geerun` 之外去做。
+GEE 只在内置环境的 `base` 里运行,不用 GeoAgent 的可写环境,也不支持用户自己的 Python。包的版本由锁定清单定下,GEE 的函数只需要对一个确定的版本核对;GeoAgent 往可写环境里装的包碰不到 GEE,运行因此总是确定的。代价是脚本只能用预装的包,要别的包的处理放到 `geerun` 之外去做。
 
 Google Cloud 项目在设置里填,记在 `machine.json` 的 `gee` 块;项目 ID 只有用户知道,不猜;用户告诉 GeoAgent 之后,由它写进配置。登录用 Google 账号,只在设置里完成:GeoAgent 不发起登录,因为登录的命令要写明 `base` 的解释器。登录时,GeoEngine 启动的 Python 在本机回环地址上临时监听一个端口,等浏览器带回授权码,登录结束即关闭;本机的其他程序可以借这个端口提前结束登录,但伪造的授权码没有用,换取凭据要用只有这个 Python 持有的校验码。
 
