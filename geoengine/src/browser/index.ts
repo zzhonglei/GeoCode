@@ -236,11 +236,11 @@ const withoutConnection = (written: Block | undefined): Block => {
 const cliOf = (places: Places) => path.join(places.mcp, "server", "node_modules", "@playwright", "mcp", "cli.js")
 
 /**
- * The server driving the user's browser through the extension, its controlled tabs grouped under GeoCode's name. The
- * browser's executable is named, which keeps Playwright from looking for the extension in the browser's data, a
- * folder macOS keeps from it, before connecting; the profile found holding it is named where one is.
+ * The server driving the user's browser through the extension. The browser's executable is named, which keeps
+ * Playwright from looking for the extension in the browser's data, a folder macOS keeps from it, before connecting;
+ * the profile found holding it is named where one is.
  */
-export const extensionCommand = (places: Places, state: State) => {
+const extensionCommand = (places: Places, state: State) => {
   const file = state.yours ? state.executables[state.yours] : undefined
   if (!state.yours || !file) return null
   return [
@@ -252,9 +252,27 @@ export const extensionCommand = (places: Places, state: State) => {
     "--executable-path",
     file,
     ...(state.extension ? ["--profile-dir-name", state.extension.profile] : []),
-    "--session-name",
-    "GeoCode",
   ]
+}
+
+/**
+ * The agent's server in the user's browser: the tabs it works in are grouped under GeoCode's name, so the user sees
+ * which pages GeoCode drives. The browser keeps each group in its bookmarks bar after it closes, the price of that.
+ */
+export const userCommand = (places: Places, state: State) => {
+  const command = extensionCommand(places, state)
+  return command ? [...command, "--session-name", "GeoCode"] : null
+}
+
+/**
+ * The connection test's server: its tab is not grouped, as a test has nothing to show and its group would stay in the
+ * bookmarks bar; what it writes, such as a page's console log, goes in GeoCode's temporary folder.
+ */
+export const testCommand = (places: Places, state: State, temporary: string) => {
+  const command = extensionCommand(places, state)
+  return command
+    ? [...command, "--no-tab-group", "--output-dir", path.join(temporary, "geocode", "browser-test")]
+    : null
 }
 
 const ENVIRONMENT = { ELECTRON_RUN_AS_NODE: "1" } as const
@@ -267,7 +285,7 @@ const ENVIRONMENT = { ELECTRON_RUN_AS_NODE: "1" } as const
 export const server = (places: Places, state: State, exists: (file: string) => boolean): Server | null => {
   const first = state.browsers[0]
   if (!first || !exists(cliOf(places))) return null
-  const yours = state.mode === "yours" && state.connected ? extensionCommand(places, state) : null
+  const yours = state.mode === "yours" && state.connected ? userCommand(places, state) : null
   if (yours) return { command: yours, environment: ENVIRONMENT, profile: "user" }
   return { command: [places.electron, cliOf(places), "--browser", first], environment: ENVIRONMENT, profile: "geocode" }
 }
@@ -352,15 +370,11 @@ export const capability = (places: Places): Engine.Capability =>
         connect: (_params, context) =>
           Effect.gen(function* () {
             const state = yield* look
-            const command = extensionCommand(places, state)
+            const command = testCommand(places, state, os.tmpdir())
             if (!command || !fs.existsSync(cliOf(places))) {
               return yield* new Engine.Failure({ code: "unavailable", message: "there is no browser to connect to" })
             }
-            // What the server writes of the test, such as a page's console log, goes in GeoCode's temporary folder.
-            const output = path.join(os.tmpdir(), "geocode", "browser-test")
-            const outcome = yield* Effect.promise(() =>
-              connection([...command, "--output-dir", output], ENVIRONMENT, context.signal),
-            )
+            const outcome = yield* Effect.promise(() => connection(command, ENVIRONMENT, context.signal))
             if (!outcome.ok) {
               // A failed test forgets an earlier pass: the extension may be gone, and the agent would wait for it.
               if (outcome.code !== "cancelled") {

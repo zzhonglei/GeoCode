@@ -6,8 +6,9 @@ import { test } from "node:test"
 import { connect } from "../../../src/browser/connect.ts"
 
 /**
- * A stand-in for the browser MCP server: it answers MCP's handshake, then answers the tool as `tool` says ("ok",
- * "error" for a tool that failed, or "never" for an extension that never connects), and writes its pid to `pidFile`.
+ * A stand-in for the browser MCP server: it answers MCP's handshake, then answers the tool as `tool` says ("ok" with the
+ * extension's blank tab current, "shared" with a tab the user shared current, "error" for a tool that failed, or
+ * "never" for an extension that never connects). It writes its pid to `pidFile` and each tool call to `pidFile.calls`.
  */
 const SERVER = `
 const fs = require("node:fs")
@@ -23,16 +24,24 @@ process.stdin.on("data", (chunk) => {
     if (message.method === "initialize")
       process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: "2025-06-18", capabilities: {} } }) + "\\n")
     if (message.method !== "tools/call" || tool === "never") continue
-    const result = tool === "ok"
-      ? { content: [{ type: "text", text: "### Open tabs" }] }
-      : { isError: true, content: [{ type: "text", text: "Extension connection rejected" }] }
+    fs.appendFileSync(pidFile + ".calls", JSON.stringify(message.params.arguments) + "\\n")
+    const tabs = tool === "shared" ? "- 0: (current) [Mail](https://mail.example.com/)" : "- 0: (current) [](about:blank)"
+    const result = tool === "error"
+      ? { isError: true, content: [{ type: "text", text: "Extension connection rejected" }] }
+      : { content: [{ type: "text", text: "### Open tabs\\n" + tabs }] }
     process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n")
   }
 })
 setInterval(() => {}, 1000)
 `
 
-const withServer = async (run: (command: (tool: string) => string[], pid: () => Promise<number>) => Promise<void>) => {
+const withServer = async (
+  run: (
+    command: (tool: string) => string[],
+    pid: () => Promise<number>,
+    calls: () => Promise<string[]>,
+  ) => Promise<void>,
+) => {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-browser-connect-"))
   const script = path.join(folder, "server.cjs")
   const pidFile = path.join(folder, "pid")
@@ -41,6 +50,7 @@ const withServer = async (run: (command: (tool: string) => string[], pid: () => 
     await run(
       (tool) => [process.execPath, script, tool, pidFile],
       async () => Number(await fs.readFile(pidFile, "utf8")),
+      async () => (await fs.readFile(`${pidFile}.calls`, "utf8").catch(() => "")).split("\n").filter(Boolean),
     )
   } finally {
     await fs.rm(folder, { recursive: true, force: true })
@@ -66,6 +76,25 @@ test("a connection passes once the server answers the tool through the extension
   await withServer(async (command, pid) => {
     assert.deepEqual(await connect(command("ok"), {}, new AbortController().signal), { ok: true })
     assert.ok(await gone(await pid()))
+  })
+})
+
+// Guards against the test leaving its blank tab in the user's browser, and against it closing a tab the user shared on
+// the connect page, which is theirs.
+test("a passed test closes the blank tab it was given, and never a tab the user shared", async () => {
+  await withServer(async (command, _pid, calls) => {
+    await connect(command("ok"), {}, new AbortController().signal)
+    assert.deepEqual(
+      (await calls()).map((line) => JSON.parse(line)),
+      [{ action: "list" }, { action: "close", index: 0 }],
+    )
+  })
+  await withServer(async (command, _pid, calls) => {
+    await connect(command("shared"), {}, new AbortController().signal)
+    assert.deepEqual(
+      (await calls()).map((line) => JSON.parse(line)),
+      [{ action: "list" }],
+    )
   })
 })
 

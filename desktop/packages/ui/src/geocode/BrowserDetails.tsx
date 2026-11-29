@@ -211,7 +211,7 @@ const Overview: React.FC<{
   const facts: [string | undefined, string][] = [
     [browser ? text.names[browser] : undefined, text.facts.browser],
     [working ? (status?.extension?.name ?? text.lastUsedProfile) : yours ? undefined : status ? text.geocodeProfile : undefined, text.facts.profile],
-    yours ? [working ? text.groupName : undefined, text.facts.group] : [status && browser ? text.projectDownloads : undefined, text.facts.downloads],
+    [yours ? (working ? text.browserDownloads : undefined) : status && browser ? text.projectDownloads : undefined, text.facts.downloads],
   ];
 
   return (

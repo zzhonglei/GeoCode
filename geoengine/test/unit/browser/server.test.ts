@@ -153,8 +153,8 @@ test("a browser whose data cannot be read is still found, its extension unknown"
 
 // Guards against a server started by anything but the app's own executable, which the user may have no Node for; the
 // user's browser driven before a connection showed the extension there, where the server would wait for good; the
-// agent left without a browser meanwhile; and Playwright looking for the extension in the browser's data, which macOS
-// keeps from it and which it then reports as missing.
+// agent left without a browser meanwhile; Playwright looking for the extension in the browser's data, which macOS
+// keeps from it and which it then reports as missing; and the agent's pages in the user's browser not marked as GeoCode's.
 test("the server runs in the app's executable, with the user's browser only once it has connected", () => {
   const places = { mcp: "/app/browser-mcp", electron: "/app/GeoCode" }
   const cli = path.join("/app/browser-mcp", "server", "node_modules", "@playwright", "mcp", "cli.js")
@@ -190,6 +190,16 @@ test("the server runs in the app's executable, with the user's browser only once
     "Profile 1",
     "--session-name",
     "GeoCode",
+  ])
+  // The connection test's tab is not grouped, its group staying in the bookmarks bar with nothing to show, and what its
+  // server writes stays in GeoCode's temporary folder.
+  assert.deepEqual(Browser.testCommand(places, state({ mode: "yours" }), "/tmp"), [
+    "/app/GeoCode",
+    cli,
+    ...extension,
+    "--no-tab-group",
+    "--output-dir",
+    path.join("/tmp", "geocode", "browser-test"),
   ])
   assert.deepEqual(Browser.server(places, state({ mode: "yours" }), has), isolated)
   assert.deepEqual(

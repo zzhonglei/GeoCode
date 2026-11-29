@@ -24,12 +24,13 @@ export interface BrowserPageText {
     none: string;
     invalid: (message: string) => string;
   };
-  facts: { browser: string; profile: string; downloads: string; group: string };
+  facts: { browser: string; profile: string; downloads: string };
   geocodeProfile: string;
   /** The profile the browser connects in where its data cannot be read: the one used last. */
   lastUsedProfile: string;
   projectDownloads: string;
-  groupName: string;
+  /** Where the user's browser saves a download: by its own settings. */
+  browserDownloads: string;
   recheck: string;
   choiceHeading: string;
   choices: {
@@ -87,11 +88,11 @@ const TEXT: { en: BrowserPageText } & Partial<Record<Locale, BrowserPageText>> =
       none: 'GeoCode browses with Chrome or Edge on this computer; neither was found',
       invalid: (message) => `The browser settings in machine.json are written wrong: ${message}`,
     },
-    facts: { browser: 'Browser', profile: 'Browser profile', downloads: 'Downloads to', group: 'Tab group' },
+    facts: { browser: 'Browser', profile: 'Browser profile', downloads: 'Downloads to' },
     geocodeProfile: 'GeoCode’s own',
     lastUsedProfile: 'Last used',
     projectDownloads: 'Project’s downloads',
-    groupName: 'GeoCode',
+    browserDownloads: 'Browser’s own setting',
     recheck: 'Check again',
     choiceHeading: 'The agent browses with',
     choices: {
@@ -163,11 +164,11 @@ const TEXT: { en: BrowserPageText } & Partial<Record<Locale, BrowserPageText>> =
       none: 'GeoCode 用这台电脑上的 Chrome 或 Edge 上网，两者都没有找到',
       invalid: (message) => `设置文件 machine.json 里浏览器的设置写错了：${message}`,
     },
-    facts: { browser: '浏览器', profile: '浏览器资料', downloads: '下载到', group: '标签页组' },
+    facts: { browser: '浏览器', profile: '浏览器资料', downloads: '下载到' },
     geocodeProfile: 'GeoCode 自己的',
     lastUsedProfile: '最近使用的',
     projectDownloads: '项目的 downloads',
-    groupName: 'GeoCode',
+    browserDownloads: '浏览器的设置',
     recheck: '重新检查',
     choiceHeading: '智能体上网用',
     choices: {
@@ -239,11 +240,11 @@ const TEXT: { en: BrowserPageText } & Partial<Record<Locale, BrowserPageText>> =
       none: 'GeoCode 用這台電腦上的 Chrome 或 Edge 上網，兩者都沒有找到',
       invalid: (message) => `設定檔 machine.json 裡瀏覽器的設定寫錯了：${message}`,
     },
-    facts: { browser: '瀏覽器', profile: '瀏覽器設定檔', downloads: '下載到', group: '分頁群組' },
+    facts: { browser: '瀏覽器', profile: '瀏覽器設定檔', downloads: '下載到' },
     geocodeProfile: 'GeoCode 自己的',
     lastUsedProfile: '最近使用的',
     projectDownloads: '專案的 downloads',
-    groupName: 'GeoCode',
+    browserDownloads: '瀏覽器的設定',
     recheck: '重新檢查',
     choiceHeading: '智慧體上網用',
     choices: {

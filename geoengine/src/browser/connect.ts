@@ -13,6 +13,9 @@ export const TIMEOUT_MS = 120_000
  * The client's name as the kernel's MCP client gives it (kernel/packages/server/src/routes.ts), so the extension, which
  * shows it on its connect page, sees the test and the agent as one client.
  */
+/** How long a passed test waits for its blank tab to close before stopping the server anyway. */
+const CLOSING_MS = 5_000
+
 const CLIENT = { name: "geocode", version: "1" }
 
 /**
@@ -79,6 +82,7 @@ export const connect = (
             params: { name: "browser_tabs", arguments: { action: "list" } },
           })
         }
+        if (message?.id === 3) return end({ ok: true })
         if (message?.id !== 2) continue
         if (message.error)
           return end({ ok: false, code: "failed", message: message.error.message ?? "the server refused" })
@@ -89,7 +93,18 @@ export const connect = (
             .trim()
           return end({ ok: false, code: "refused", message: said || "the extension refused the connection" })
         }
-        return end({ ok: true })
+        // Connected. The blank tab the extension opened for the test is closed again, so the test leaves nothing in the
+        // user's browser; a tab the user chose to share on the connect page is theirs and stays.
+        const tabs = message.result?.content?.map((part) => part.text ?? "").join("\n") ?? ""
+        const blank = /^- (\d+): \(current\) \[[^\]]*\]\(about:blank\)/m.exec(tabs)
+        if (!blank) return end({ ok: true })
+        send({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "browser_tabs", arguments: { action: "close", index: Number(blank[1]) } },
+        })
+        setTimeout(() => end({ ok: true }), CLOSING_MS).unref()
       }
     })
     send({
