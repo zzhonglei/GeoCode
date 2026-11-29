@@ -4,23 +4,22 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { getCurrentIntlLocale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { useRem } from '../interfaceRem';
 import { MARK } from './geoColors';
 import { Action, NoValue } from './GeoTabs';
 import { readGeoRows, type FoundFeature, type GeoRows, type Target, type VectorDescription } from './previewClient';
 import { unshownText, type PreviewText } from './previewText';
 
-const ROW_HEIGHT = 25;
-// The header that stays over the rows, a row of the same cells: the rows begin under it, and a row scrolled to is
-// brought out from under it.
-const HEAD_HEIGHT = ROW_HEIGHT;
+// The header's height until it is measured, in rem: it is set in the interface's text.
+const HEAD_REM = 1.6875;
 // The rows of no page: the same from one drawing to the next, as a page's are.
 const NONE: GeoRows['rows'] = [];
 // The widest and the narrowest a column is, in characters of the cells' font.
 const LEAST = 4;
 const MOST = 64;
-// The narrowest and the widest a column is dragged to, in pixels.
-const DRAGGED_LEAST = 40;
-const DRAGGED_MOST = 600;
+// The narrowest and the widest a column is dragged to, in rem.
+const DRAGGED_LEAST = 2.5;
+const DRAGGED_MOST = 37.5;
 
 /** How wide a value is in the cells' font, in its `ch`: a character of Chinese, Japanese or Korean takes two. */
 const widthOf = (value: string): number => {
@@ -63,6 +62,19 @@ export const GeoTable: React.FC<{
   const [page, setPage] = React.useState<GeoRows | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
   const scroller = React.useRef<HTMLElement>(null);
+  const rem = useRem();
+  // The header that stays over the rows, measured, in pixels: the rows begin under it, and a row scrolled to is brought
+  // out from under it. It is a row of the same cells, so the rows not yet drawn are taken to be as tall; those drawn are
+  // measured.
+  const [head, setHead] = React.useState<HTMLTableSectionElement | null>(null);
+  const [measuredHead, setMeasuredHead] = React.useState(0);
+  React.useEffect(() => {
+    if (!head) return;
+    const observer = new ResizeObserver(() => setMeasuredHead(head.getBoundingClientRect().height));
+    observer.observe(head);
+    return () => observer.disconnect();
+  }, [head]);
+  const rowHeight = measuredHead || HEAD_REM * rem;
   const changed = React.useRef(onChanged);
   React.useEffect(() => {
     changed.current = onChanged;
@@ -92,23 +104,23 @@ export const GeoTable: React.FC<{
   const rows = page?.rows ?? NONE;
   const names = React.useMemo(() => description.fields.map((field) => field.name), [description.fields]);
   const widths = React.useMemo(() => widthsOf(names, rows), [names, rows]);
-  // The columns dragged to a width of the user's, in pixels, kept from page to page; a double click on a column's
-  // edge gives it back the width of its values, as QGIS does.
+  // The columns dragged to a width of the user's, in rem so that what it fits still fits at another interface size,
+  // kept from page to page; a double click on a column's edge gives it back the width of its values, as QGIS does.
   const [dragged, setDragged] = React.useState<ReadonlyMap<number, number>>(() => new Map());
   const drag = React.useRef<{ column: number; from: number; width: number } | null>(null);
   const widthOfColumn = (column: number) => {
     const chosen = dragged.get(column);
-    return chosen === undefined ? `calc(${widths[column]}ch + 1rem + 1px)` : `${chosen}px`;
+    return chosen === undefined ? `calc(${widths[column]}ch + 1rem + 1px)` : `${chosen}rem`;
   };
   // The numbers of the rows, as wide as the last of them.
   const numbered = String(description.features).length;
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 12,
-    paddingStart: HEAD_HEIGHT,
-    scrollPaddingStart: HEAD_HEIGHT,
+    paddingStart: rowHeight,
+    scrollPaddingStart: rowHeight,
   });
 
   // A page begins at its top: left to itself, the table stays as far down each page as it was scrolled in the last.
@@ -128,7 +140,7 @@ export const GeoTable: React.FC<{
 
   const locale = getCurrentIntlLocale();
   const drawn = virtualizer.getVirtualItems();
-  const above = (drawn[0]?.start ?? HEAD_HEIGHT) - HEAD_HEIGHT;
+  const above = (drawn[0]?.start ?? rowHeight) - rowHeight;
   const below = drawn.length > 0 ? virtualizer.getTotalSize() - drawn[drawn.length - 1].end : 0;
   const cell = 'border-b border-e border-edge-muted px-2 py-1';
 
@@ -147,7 +159,7 @@ export const GeoTable: React.FC<{
               <col key={column} style={{ width: widthOfColumn(column) }} />
             ))}
           </colgroup>
-          <thead className="sticky top-0 z-20 bg-[var(--surface-subtle)]">
+          <thead ref={setHead} className="sticky top-0 z-20 bg-[var(--surface-subtle)]">
             <tr>
               {/* Over the headers that pass under it, which their handles make positioned and so drawn after it. */}
               <th scope="col" className={cn(cell, 'sticky start-0 z-10 bg-[var(--surface-subtle)] text-start font-medium text-muted-foreground')}>#</th>
@@ -167,7 +179,7 @@ export const GeoTable: React.FC<{
                     onPointerMove={(event) => {
                       const dragging = drag.current;
                       if (!dragging) return;
-                      const width = Math.round(Math.max(DRAGGED_LEAST, Math.min(DRAGGED_MOST, dragging.width + event.clientX - dragging.from)));
+                      const width = Math.max(DRAGGED_LEAST, Math.min(DRAGGED_MOST, Math.round(dragging.width + event.clientX - dragging.from) / rem));
                       setDragged((before) => new Map(before).set(dragging.column, width));
                     }}
                     onPointerUp={() => (drag.current = null)}
@@ -215,7 +227,7 @@ export const GeoTable: React.FC<{
           </tbody>
         </table>
       </ScrollableOverlay>
-      <div className="flex h-[34px] shrink-0 items-center gap-1 border-t border-edge-muted pe-2 ps-3 typography-meta text-muted-foreground">
+      <div className="flex h-[2.125rem] shrink-0 items-center gap-1 border-t border-edge-muted pe-2 ps-3 typography-meta text-muted-foreground">
         <div className="min-w-0 flex-1 truncate">
           {text.rows((page.offset + 1).toLocaleString(locale), (page.offset + rows.length).toLocaleString(locale), description.features.toLocaleString(locale))}
         </div>

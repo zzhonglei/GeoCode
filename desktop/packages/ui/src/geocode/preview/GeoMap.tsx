@@ -365,7 +365,7 @@ const GeoMap: React.FC<{
   // Bare over the data, with a rim of the page's colour to stay legible on any of it.
   const control = 'flex size-7 items-center justify-center opacity-80 hover:opacity-100 [filter:drop-shadow(0_0_1.5px_var(--surface-background))_drop-shadow(0_0_1px_var(--surface-background))]';
   return (
-    <div ref={room} className="relative h-full w-full overflow-hidden [&_.maplibregl-ctrl-attrib]:!bg-transparent [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!text-[9px] [&_.maplibregl-ctrl-attrib]:!leading-[14px] [&_.maplibregl-ctrl-attrib]:!text-muted-foreground">
+    <div ref={room} className="relative h-full w-full overflow-hidden [&_.maplibregl-ctrl-attrib]:!bg-transparent [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!text-[0.5625rem] [&_.maplibregl-ctrl-attrib]:!leading-[0.875rem] [&_.maplibregl-ctrl-attrib]:!text-muted-foreground">
       {/* In its style, which the map library's own stylesheet cannot override. */}
       <div ref={container} style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }} />
       {drawn !== description ? <ContentLoadingState label={text.reading} className="pointer-events-none absolute inset-0" /> : null}

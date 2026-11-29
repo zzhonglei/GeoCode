@@ -12,7 +12,7 @@ import { bandLook, CHANNEL_NAMES, CHANNELS, classColour, drawnColour, rampColour
 
 /** One of the panel's actions, as an icon alone: what it does is said by its label. */
 export const Action: React.FC<{ icon: IconName; label: string; disabled?: boolean; onClick: () => void }> = ({ icon, label, disabled, onClick }) => (
-  <Button variant="ghost" size="xs" className="size-[26px] px-0 text-muted-foreground" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+  <Button variant="ghost" size="xs" className="size-[1.625rem] px-0 text-muted-foreground" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
     <Icon name={icon} />
   </Button>
 );
@@ -81,7 +81,7 @@ const Profile: React.FC<{ values: readonly (number | null)[]; drawn: readonly nu
   const every = Math.ceil(values.length / 16);
   const line = values.map((value, index) => (value === null ? '' : `${index > 0 && values[index - 1] !== null ? 'L' : 'M'}${x(index)} ${y(value)}`)).join(' ');
   return (
-    <svg role="img" aria-label={text.pixel.profile} viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full max-w-[420px] overflow-visible font-mono">
+    <svg role="img" aria-label={text.pixel.profile} viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full max-w-[26.25rem] overflow-visible font-mono">
       <g className="text-muted-foreground">
         {marks.map((value, index) => (
           <React.Fragment key={index}>
@@ -112,14 +112,14 @@ const Profile: React.FC<{ values: readonly (number | null)[]; drawn: readonly nu
 
 /** That a band is drawn as red, green or blue, as a square of that colour with its letter. */
 const ChannelMark: React.FC<{ channel: 0 | 1 | 2 }> = ({ channel }) => (
-  <span className="inline-flex size-4 items-center justify-center rounded font-mono text-[10px] font-semibold text-white" style={{ backgroundColor: CHANNELS[channel] }}>
+  <span className="inline-flex size-4 items-center justify-center rounded font-mono text-[0.625rem] font-semibold text-white" style={{ backgroundColor: CHANNELS[channel] }}>
     {CHANNEL_NAMES[channel]}
   </span>
 );
 
 /** A colour as a square of it, as a ramp's or a class's colours are shown. */
 const Swatch: React.FC<{ colour: string; label: string }> = ({ colour, label }) => (
-  <span role="img" aria-label={label} title={label} className="inline-block size-3.5 shrink-0 rounded-[3px] border border-edge-muted align-middle" style={{ backgroundColor: colour }} />
+  <span role="img" aria-label={label} title={label} className="inline-block size-3.5 shrink-0 rounded-[0.1875rem] border border-edge-muted align-middle" style={{ backgroundColor: colour }} />
 );
 
 /**
@@ -229,7 +229,7 @@ const TYPE_COLOURS = new Map([
 
 const FieldType: React.FC<{ type: string }> = ({ type }) => (
   <span
-    className="inline-block rounded px-1.5 font-mono leading-[17px] bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
+    className="inline-block rounded px-1.5 font-mono leading-[1.0625rem] bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
     style={{ color: TYPE_COLOURS.get(type) ?? 'var(--muted-foreground)' }}
   >
     {type}
@@ -267,7 +267,7 @@ const Place: React.FC<{ description: GeoDescription; text: PreviewText }> = ({ d
       {description.crs ? (
         <div className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span className="text-foreground">{description.crs.name}</span>
-          {description.crs.code ? <span className="rounded px-1.5 font-mono leading-[17px] bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)]">{description.crs.code}</span> : null}
+          {description.crs.code ? <span className="rounded px-1.5 font-mono leading-[1.0625rem] bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)]">{description.crs.code}</span> : null}
         </div>
       ) : (
         <div className="mb-1 text-muted-foreground">{text.noCrs}</div>

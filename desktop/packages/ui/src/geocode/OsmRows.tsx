@@ -71,7 +71,7 @@ const GeometryMark: React.FC<{ kind: Kind; label: string; className?: string }> 
 
 /** The panel a row opens to, aligned with the row's title. */
 const Panel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="mb-1.5 ms-[21px] rounded-[10px] bg-[var(--surface-muted)] p-1.5 text-[length:var(--text-meta)] leading-normal">
+  <div className="mb-1.5 ms-[calc(1px+1.25rem*var(--padding-scale,1))] rounded-[0.625rem] bg-[var(--surface-muted)] p-1.5 text-[length:var(--text-meta)] leading-normal">
     {children}
   </div>
 );
@@ -88,7 +88,7 @@ const Notes: React.FC<{ notes: readonly Note[] }> = ({ notes }) => (
   <>
     {notes.map((note, index) => (
       <div key={index} className={cn('flex items-start gap-1.5 px-1.5 py-1', NOTE_TONES[note.tone].className)}>
-        <Icon name={NOTE_TONES[note.tone].icon} className="mt-[3px] size-3.5 flex-shrink-0" />
+        <Icon name={NOTE_TONES[note.tone].icon} className="mt-[0.1875rem] size-3.5 flex-shrink-0" />
         <div className="min-w-0">
           {note.text}
           {note.said ? (
@@ -117,7 +117,7 @@ const More: React.FC<{ label: string; onClick: () => void }> = ({ label, onClick
 const CandidateItem: React.FC<{ candidate: Candidate; kindLabel: string }> = ({ candidate, kindLabel }) => (
   <div
     className={cn(
-      'flex min-w-0 gap-2 rounded-[7px] px-1.5 py-[5px] hover:bg-[var(--interactive-hover)]',
+      'flex min-w-0 gap-2 rounded-[0.4375rem] px-1.5 py-[0.3125rem] hover:bg-[var(--interactive-hover)]',
       candidate.transit && 'opacity-60',
     )}
   >
@@ -135,7 +135,7 @@ const CandidateItem: React.FC<{ candidate: Candidate; kindLabel: string }> = ({ 
     </div>
     <div className="flex-shrink-0 text-end text-xs tabular-nums text-muted-foreground">
       {candidate.size ? <div>{candidate.size}</div> : null}
-      <div className="font-mono text-[11.5px] text-muted-foreground/70">{candidate.id}</div>
+      <div className="font-mono text-[0.71875rem] text-muted-foreground/70">{candidate.id}</div>
     </div>
   </div>
 );
@@ -176,10 +176,10 @@ const CountBars: React.FC<{
       <div className="grid grid-cols-[minmax(0,max-content)_minmax(60px,1fr)_max-content] items-center gap-x-2.5 gap-y-px">
         {bars.map((bar) => (
           <React.Fragment key={bar.label}>
-            <span className="min-w-0 truncate py-[3px] ps-1.5 font-mono text-[length:var(--text-code)] text-[var(--tools-title)]">
+            <span className="min-w-0 truncate py-[0.1875rem] ps-1.5 font-mono text-[length:var(--text-code)] text-[var(--tools-title)]">
               {bar.label}
               {bar.chip ? (
-                <span className="ms-1.5 rounded-full border border-border bg-background px-1.5 font-sans text-[11px] text-muted-foreground">
+                <span className="ms-1.5 rounded-full border border-border bg-background px-1.5 font-sans text-[0.6875rem] text-muted-foreground">
                   {bar.chip}
                 </span>
               ) : null}
@@ -195,7 +195,7 @@ const CountBars: React.FC<{
         ))}
         {counts.rest ? (
           <>
-            <span className="min-w-0 truncate py-[3px] ps-1.5 text-muted-foreground">{counts.rest.label}</span>
+            <span className="min-w-0 truncate py-[0.1875rem] ps-1.5 text-muted-foreground">{counts.rest.label}</span>
             <span />
             <span className="pe-1.5 text-end tabular-nums text-muted-foreground">{count(counts.rest.count)}</span>
           </>
@@ -230,7 +230,7 @@ const STEP_MARKS = {
 };
 
 const Steps: React.FC<{ steps: readonly StepRow[] }> = ({ steps }) => (
-  <div className="grid grid-cols-[14px_max-content_minmax(0,1fr)_max-content] items-center gap-x-2 gap-y-0.5 px-1.5 py-1">
+  <div className="grid grid-cols-[calc(0.875rem*var(--padding-scale,1))_max-content_minmax(0,1fr)_max-content] items-center gap-x-2 gap-y-0.5 px-1.5 py-1">
     {steps.map((step) => (
       <React.Fragment key={step.step}>
         <span className="flex size-3.5 items-center justify-center">{STEP_MARKS[step.state]}</span>
@@ -269,7 +269,7 @@ const Written: React.FC<{ file: FileCard }> = ({ file }) => (
       {file.layers.map((layer) => (
         <span
           key={layer.layer}
-          className="inline-flex items-center gap-1.5 rounded-[7px] border border-border bg-background px-2 py-0.5"
+          className="inline-flex items-center gap-1.5 rounded-[0.4375rem] border border-border bg-background px-2 py-0.5"
         >
           <GeometryMark kind={layer.kind} label={layer.label} />
           <span className="font-medium tabular-nums text-[var(--tools-title)]">{layer.count}</span>

@@ -95,7 +95,7 @@ export const BasemapPreview: React.FC<{
         ) : null}
         <div aria-hidden className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-[var(--interactive-border)]" />
         {name ? (
-          <span className="typography-micro absolute start-2.5 top-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-[var(--surface-background)]/90 px-2.5 py-0.5 font-semibold text-foreground shadow-sm">
+          <span className="typography-micro absolute start-2.5 top-2.5 max-w-[calc(100%-1.25rem*var(--padding-scale,1))] truncate rounded-full bg-[var(--surface-background)]/90 px-2.5 py-0.5 font-semibold text-foreground shadow-sm">
             {name}
           </span>
         ) : null}
@@ -115,7 +115,7 @@ export const BasemapPreview: React.FC<{
         ) : null}
       </div>
       {/* Two lines' room whatever it says, so a reason appearing moves nothing. */}
-      <p className="typography-meta mt-2 line-clamp-2 h-9 leading-[18px] text-[var(--status-error)]" title={why}>{why}</p>
+      <p className="typography-meta mt-2 line-clamp-2 h-[2.25rem] leading-[1.125rem] text-[var(--status-error)]" title={why}>{why}</p>
     </div>
   );
 };

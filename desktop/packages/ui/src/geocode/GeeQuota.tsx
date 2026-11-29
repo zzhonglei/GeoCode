@@ -87,7 +87,7 @@ const Strip: React.FC<{
       {refresh ?? <span aria-hidden className="size-6 shrink-0" />}
     </div>
     <QuotaBar bar={bar} className="mt-1.5" />
-    <p className={cn('typography-micro mt-1.5 h-4 truncate leading-4', TONE_CLASS[lineTone])} title={title || undefined}>
+    <p className={cn('typography-micro mt-1.5 h-[1rem] truncate leading-[1rem]', TONE_CLASS[lineTone])} title={title || undefined}>
       {/* A no-break space holds an empty line's height; a plain one would collapse. */}
       {line || '\u00a0'}
     </p>

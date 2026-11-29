@@ -136,29 +136,29 @@ export const CheckSteps: React.FC<{ steps: readonly CheckStep[]; columns: 3 | 4 
   return (
     <ol className={cn('relative grid grid-cols-1', ROW_CLASS[columns])}>
       {/* The line through the dots: down their centres in a column, across them in a row. */}
-      <span aria-hidden className="absolute start-[12px] top-[19px] bottom-[19px] w-0.5 bg-[var(--interactive-border-hover)] @xl:hidden">
+      <span aria-hidden className="absolute start-[0.75rem] top-[calc(0.375rem*var(--padding-scale,1)+0.8125rem)] bottom-[calc(0.375rem*var(--padding-scale,1)+0.8125rem)] w-0.5 bg-[var(--interactive-border-hover)] @xl:hidden">
         <span className="absolute inset-x-0 top-0 bg-[var(--status-success)]" style={{ height: share }} />
       </span>
-      <span aria-hidden className={cn('absolute top-[12px] hidden h-0.5 bg-[var(--interactive-border-hover)] @xl:block', LINE_INSET[columns])}>
+      <span aria-hidden className={cn('absolute top-[0.75rem] hidden h-0.5 bg-[var(--interactive-border-hover)] @xl:block', LINE_INSET[columns])}>
         <span className="absolute inset-y-0 start-0 bg-[var(--status-success)]" style={{ width: share }} />
       </span>
       {steps.map((step, i) => (
         <li
           key={step.name}
-          className="relative grid grid-cols-[26px_1fr_auto] items-center gap-2.5 py-1.5 @xl:flex @xl:flex-col @xl:items-center @xl:gap-0 @xl:py-0 @xl:text-center"
+          className="relative grid grid-cols-[1.625rem_1fr_auto] items-center gap-2.5 py-1.5 @xl:flex @xl:flex-col @xl:items-center @xl:gap-0 @xl:py-0 @xl:text-center"
         >
-          <span className={cn('z-10 flex size-[26px] items-center justify-center rounded-full border-2 text-[11px] font-semibold', DOT_CLASS[step.mark], step.mark === 'busy' && blink)}>
+          <span className={cn('z-10 flex size-[1.625rem] items-center justify-center rounded-full border-2 text-[0.6875rem] font-semibold', DOT_CLASS[step.mark], step.mark === 'busy' && blink)}>
             {step.mark === 'done' ? <Icon name="check" className="size-3.5" /> : step.mark === 'failed' ? <Icon name="close" className="size-3.5" /> : i + 1}
           </span>
           <span
             className={cn(
-              'typography-micro h-[18px] truncate font-semibold leading-[18px] @xl:mt-2',
+              'typography-micro h-[1.125rem] truncate font-semibold leading-[1.125rem] @xl:mt-2',
               step.mark === 'failed' ? 'text-[var(--status-error)]' : step.mark === 'skipped' || step.mark === 'waiting' ? 'text-muted-foreground' : 'text-foreground',
             )}
           >
             {step.name}
           </span>
-          <span className="h-4 max-w-full truncate text-[11px] leading-4 text-muted-foreground @xl:mt-0.5" title={step.detail}>{step.detail}</span>
+          <span className="h-[1rem] max-w-full truncate text-[0.6875rem] leading-[1rem] text-muted-foreground @xl:mt-0.5" title={step.detail}>{step.detail}</span>
         </li>
       ))}
     </ol>
@@ -195,8 +195,8 @@ export const Verdict: React.FC<{
   const expanded = failed && openFor === diagnostics;
   return (
     <>
-      <div className="mt-4 flex h-[51px] items-center gap-2.5 border-t border-[var(--interactive-border)] pt-3">
-        <Icon name={VERDICT_ICON[kind].name} className={cn('size-[18px] shrink-0', VERDICT_ICON[kind].className)} aria-hidden />
+      <div className="mt-4 flex h-[calc(0.75rem*var(--padding-scale,1)+2.4375rem)] items-center gap-2.5 border-t border-[var(--interactive-border)] pt-3">
+        <Icon name={VERDICT_ICON[kind].name} className={cn('size-[1.125rem] shrink-0', VERDICT_ICON[kind].className)} aria-hidden />
         {/* Cut short where a failure's buttons leave it little room; the whole of it on hover. */}
         <p className="typography-meta line-clamp-2 min-w-0 flex-1 text-foreground" title={line}>{line}</p>
         {failed ? (
@@ -232,8 +232,8 @@ export const Uses: React.FC<{ uses: readonly Use[]; ready: boolean; colour: stri
     {uses.map((use) => (
       <div key={use.key} title={use.tool} className={cn('oc-tile min-w-0 rounded-xl p-3.5 transition-opacity', !ready && 'opacity-55')}>
         <div className="flex items-center gap-2.5">
-          <span className="oc-tile-inset flex size-8 shrink-0 items-center justify-center rounded-[9px]" style={{ color: colour }}>
-            <Icon name={use.icon} className="size-[17px]" />
+          <span className="oc-tile-inset flex size-8 shrink-0 items-center justify-center rounded-[0.5625rem]" style={{ color: colour }}>
+            <Icon name={use.icon} className="size-[1.0625rem]" />
           </span>
           <span className="typography-ui-label truncate font-semibold text-foreground">{use.name}</span>
         </div>

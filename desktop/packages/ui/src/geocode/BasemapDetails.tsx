@@ -215,7 +215,7 @@ const Row: React.FC<{
   return (
     <div
       className={cn(
-        'grid h-[62px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 pe-3.5 [&+&]:border-t [&+&]:border-[var(--interactive-border)]',
+        'grid h-[3.875rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 pe-3.5 [&+&]:border-t [&+&]:border-[var(--interactive-border)]',
         chosen && 'bg-[color-mix(in_srgb,var(--primary-base)_7%,transparent)]',
       )}
     >
@@ -238,7 +238,7 @@ const Row: React.FC<{
         </span>
         <span className="min-w-0">
           <span className="typography-ui-label block truncate font-semibold text-foreground">{text.names[source]}</span>
-          <span className={cn('typography-micro block h-[17px] truncate leading-[17px] text-muted-foreground', address && 'font-mono')}>
+          <span className={cn('typography-micro block h-[1.0625rem] truncate leading-[1.0625rem] text-muted-foreground', address && 'font-mono')}>
             {address ?? text.descriptions[source]}
           </span>
         </span>
@@ -511,7 +511,7 @@ const CustomDialog: React.FC<{
             className="h-8 font-mono typography-meta"
           />
           {/* Two lines' room, so the help giving way to an error while typing moves nothing below. */}
-          <p className={cn('typography-micro line-clamp-2 h-8 leading-4', invalid ? 'text-[var(--status-error)]' : 'text-muted-foreground')}>
+          <p className={cn('typography-micro line-clamp-2 h-[2rem] leading-[1rem]', invalid ? 'text-[var(--status-error)]' : 'text-muted-foreground')}>
             {invalid ? text.addressInvalid : text.addressHelp}
           </p>
           <label htmlFor="basemap-credit" className="typography-ui-label block pt-1.5 font-semibold text-foreground">{text.credit}</label>

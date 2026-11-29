@@ -3,18 +3,20 @@ import React from 'react';
 import type { IconName } from '@/components/icon/icons';
 import { ToolbarTooltipButton } from '@/components/ui/action-toolbar';
 import { cn } from '@/lib/utils';
+import { useRem } from '../interfaceRem';
 import type { PreviewText } from './previewText';
 
 /** A tab shows as its icon alone, as the files view's toolbar shows its actions; `label` is said where it is pointed at. */
 export type PanelTab = { id: string; label: string; icon: IconName; content: React.ReactNode };
 
-// The panel's height over the bottom of the map, in pixels: as it opens, and the least it is dragged to.
-const HEIGHT = 280;
-const LEAST = 120;
-// What a drag leaves of the map above the panel, in pixels.
-const MAP_LEAST = 160;
+// The panel's height over the bottom of the map, in rem, as what it shows is set in the interface's text: as it opens,
+// and the least it is dragged to.
+const HEIGHT_REM = 17.5;
+const LEAST_REM = 7.5;
+// What a drag leaves of the map above the panel, in rem: room for the map's buttons down its side, set in rem.
+const MAP_LEAST_REM = 10;
 // Its width over the right of the map.
-const WIDTH = 340;
+const WIDTH = '21.25rem';
 
 /**
  * What goes with the map, a tab at a time. It lies over the map, never beside it, so the map keeps its size as it
@@ -32,7 +34,9 @@ export const GeoPanel: React.FC<{
   onActive: (id: string) => void;
   onOpen: (open: boolean) => void;
 }> = ({ tabs, active, open, beside, room, text, onActive, onOpen }) => {
-  const [height, setHeight] = React.useState(HEIGHT);
+  const rem = useRem();
+  // In rem, so that a panel dragged to a height keeps what it shows when the interface size changes.
+  const [height, setHeight] = React.useState(HEIGHT_REM);
   const drag = React.useRef<{ from: number; height: number } | null>(null);
   const drop = () => {
     drag.current = null;
@@ -61,7 +65,12 @@ export const GeoPanel: React.FC<{
   }, [arriving]);
   const shown = tabs.find((tab) => tab.id === active) ?? tabs[0];
   if (!shown) return null;
-  const tall = Math.max(LEAST, Math.min(height, room - MAP_LEAST));
+  // A height in pixels as the panel takes it: within the room, which a short one may make less than its least.
+  const fitted = (wanted: number) => {
+    const held = Math.max(LEAST_REM * rem, Math.min(wanted, room - MAP_LEAST_REM * rem));
+    return room > 0 ? Math.min(held, room) : held;
+  };
+  const tall = fitted(height * rem);
 
   const strip = (
     <div
@@ -75,7 +84,7 @@ export const GeoPanel: React.FC<{
       onPointerMove={(event) => {
         if (!drag.current) return;
         const wanted = drag.current.height + drag.current.from - event.clientY;
-        setHeight(Math.max(LEAST, Math.min(wanted, room - MAP_LEAST)));
+        setHeight(fitted(wanted) / rem);
       }}
       onPointerUp={drop}
       onPointerCancel={drop}

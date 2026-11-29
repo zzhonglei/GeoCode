@@ -165,7 +165,7 @@ const Overview: React.FC<{
         type="button"
         onClick={() => { void reveal(file).catch(() => toast.error(t('sidebarFilesTree.toast.revealFailed'))); }}
         title={t(getRevealLabelKey())}
-        className="group typography-micro mt-0.5 flex h-5 max-w-full items-center gap-1.5 leading-5 text-muted-foreground hover:text-foreground"
+        className="group typography-micro mt-0.5 flex h-[1.25rem] max-w-full items-center gap-1.5 leading-[1.25rem] text-muted-foreground hover:text-foreground"
       >
         <span className="truncate group-hover:underline group-hover:underline-offset-2">{file}</span>
         <Icon name="folder-received" className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-80" aria-hidden />
@@ -184,8 +184,8 @@ const Overview: React.FC<{
           <div className="min-w-0 flex-1">
             <p
               className={cn(
-                'h-6 truncate leading-6 text-foreground',
-                project ? 'font-mono text-[15px] font-semibold' : 'text-[17px] font-semibold tracking-[-0.01em]',
+                'h-[1.5rem] truncate leading-[1.5rem] text-foreground',
+                project ? 'font-mono text-[0.9375rem] font-semibold' : 'text-[1.0625rem] font-semibold tracking-[-0.01em]',
               )}
               title={name}
             >
@@ -214,7 +214,7 @@ const Overview: React.FC<{
   );
 };
 
-const SECOND_LINE_CLASS = 'typography-micro mt-0.5 h-5 truncate leading-5 text-muted-foreground';
+const SECOND_LINE_CLASS = 'typography-micro mt-0.5 h-[1.25rem] truncate leading-[1.25rem] text-muted-foreground';
 
 /** Why a sign-in did not finish, in the interface's language where GeoEngine's code names a common reason. */
 const signInFailure = (signIn: Extract<SignIn, { phase: 'failed' }>, text: GeeText) =>
@@ -232,17 +232,17 @@ const SetupRow: React.FC<{
   <div
     data-settings-item={settingsItem}
     className={cn(
-      'grid min-h-[66px] items-center gap-x-3 gap-y-2 px-4 py-3.5 [&+&]:border-t [&+&]:border-[var(--interactive-border)]',
+      'grid min-h-[4.125rem] items-center gap-x-3 gap-y-2 px-4 py-3.5 [&+&]:border-t [&+&]:border-[var(--interactive-border)]',
       // Below @xl the project's field goes under its name, as wide as the line above it.
-      stacked ? 'grid-cols-[34px_minmax(0,1fr)] @xl:grid-cols-[34px_minmax(0,1fr)_auto]' : 'grid-cols-[34px_minmax(0,1fr)_auto]',
+      stacked ? 'grid-cols-[2.125rem_minmax(0,1fr)] @xl:grid-cols-[2.125rem_minmax(0,1fr)_auto]' : 'grid-cols-[2.125rem_minmax(0,1fr)_auto]',
     )}
   >
-    <span className="oc-tile-inset flex size-[34px] items-center justify-center rounded-[9px]" style={{ color: ACCENT }}>
-      <Icon name={icon} className="size-[17px]" />
+    <span className="oc-tile-inset flex size-[2.125rem] items-center justify-center rounded-[0.5625rem]" style={{ color: ACCENT }}>
+      <Icon name={icon} className="size-[1.0625rem]" />
     </span>
     <div className="min-w-0">
-      <p className="typography-ui-label font-semibold leading-[18px] text-foreground">{title}</p>
-      <div className="typography-micro mt-0.5 flex h-[18px] min-w-0 items-center gap-1.5 leading-[18px] text-muted-foreground">{line}</div>
+      <p className="typography-ui-label font-semibold leading-[1.125rem] text-foreground">{title}</p>
+      <div className="typography-micro mt-0.5 flex h-[1.125rem] min-w-0 items-center gap-1.5 leading-[1.125rem] text-muted-foreground">{line}</div>
     </div>
     <div className={cn('flex min-w-0 items-center justify-end gap-1.5', stacked && 'col-start-2 justify-start @xl:col-start-auto @xl:justify-end')}>
       {children}

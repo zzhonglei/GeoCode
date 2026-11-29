@@ -6,7 +6,7 @@ export type Tick = { at: number; label: string };
 /**
  * The frame of a figure, as a paper draws one: a left and a bottom axis with ticks outward, light lines across at the
  * value ticks, and each axis titled with its quantity and unit. `horizontal` puts the value ticks on the bottom axis,
- * for bars that lie down.
+ * for bars that lie down. Its lines keep their width however much larger the figure is shown (`useZoom`).
  */
 export function Axes({ width, height, margin, valueTicks, categoryTicks, valueTitle, categoryTitle, horizontal = false }: {
   width: number;
@@ -30,14 +30,14 @@ export function Axes({ width, height, margin, valueTicks, categoryTicks, valueTi
     <g>
       {valueTicks.map((tick) => (horizontal ? (
         <g key={tick.at}>
-          <line x1={tick.at} x2={tick.at} y1={margin.top} y2={bottom} style={{ stroke: INK.grid }} />
-          <line x1={tick.at} x2={tick.at} y1={bottom} y2={bottom + 4} style={{ stroke: INK.axis }} />
+          <line vectorEffect="non-scaling-stroke" x1={tick.at} x2={tick.at} y1={margin.top} y2={bottom} style={{ stroke: INK.grid }} />
+          <line vectorEffect="non-scaling-stroke" x1={tick.at} x2={tick.at} y1={bottom} y2={bottom + 4} style={{ stroke: INK.axis }} />
           <text x={tick.at} y={bottom + 17} textAnchor="middle" style={text}>{tick.label}</text>
         </g>
       ) : (
         <g key={tick.at}>
-          <line x1={margin.left} x2={right} y1={tick.at} y2={tick.at} style={{ stroke: INK.grid }} />
-          <line x1={margin.left - 4} x2={margin.left} y1={tick.at} y2={tick.at} style={{ stroke: INK.axis }} />
+          <line vectorEffect="non-scaling-stroke" x1={margin.left} x2={right} y1={tick.at} y2={tick.at} style={{ stroke: INK.grid }} />
+          <line vectorEffect="non-scaling-stroke" x1={margin.left - 4} x2={margin.left} y1={tick.at} y2={tick.at} style={{ stroke: INK.axis }} />
           <text x={margin.left - 8} y={tick.at} textAnchor="end" dominantBaseline="central" style={text}>{tick.label}</text>
         </g>
       )))}
@@ -45,12 +45,12 @@ export function Axes({ width, height, margin, valueTicks, categoryTicks, valueTi
         <text key={index} x={margin.left - 8} y={tick.at} textAnchor="end" dominantBaseline="central" style={text}>{tick.label}</text>
       ) : (
         <g key={index}>
-          <line x1={tick.at} x2={tick.at} y1={bottom} y2={bottom + 4} style={{ stroke: INK.axis }} />
+          <line vectorEffect="non-scaling-stroke" x1={tick.at} x2={tick.at} y1={bottom} y2={bottom + 4} style={{ stroke: INK.axis }} />
           {tick.label && <text x={tick.at} y={bottom + 17} textAnchor="middle" style={text}>{tick.label}</text>}
         </g>
       )))}
-      <line x1={margin.left} x2={margin.left} y1={margin.top} y2={bottom} style={{ stroke: INK.axis }} />
-      <line x1={margin.left} x2={right} y1={bottom} y2={bottom} style={{ stroke: INK.axis }} />
+      <line vectorEffect="non-scaling-stroke" x1={margin.left} x2={margin.left} y1={margin.top} y2={bottom} style={{ stroke: INK.axis }} />
+      <line vectorEffect="non-scaling-stroke" x1={margin.left} x2={right} y1={bottom} y2={bottom} style={{ stroke: INK.axis }} />
       {valueTitleAt && <text x={valueTitleAt.x} y={valueTitleAt.y} textAnchor="middle" style={title}>{valueTitle}</text>}
       {categoryTitleAt && categoryTitle && <text x={categoryTitleAt.x} y={categoryTitleAt.y} textAnchor="middle" style={title}>{categoryTitle}</text>}
       {!horizontal && (

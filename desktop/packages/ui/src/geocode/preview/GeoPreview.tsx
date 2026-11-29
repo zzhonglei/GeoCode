@@ -8,6 +8,7 @@ import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
 import { getCurrentIntlLocale, useI18n } from '@/lib/i18n';
 import { cancelWhenLayoutSettled, runWhenLayoutSettled } from '@/lib/layoutAnimation';
 import { cn } from '@/lib/utils';
+import { useRem } from '../interfaceRem';
 import type { MapView } from './GeoMap';
 import { GeoPanel, type PanelTab } from './GeoPanel';
 import { usePanelStore } from './panelState';
@@ -32,9 +33,10 @@ const WHOLE = new Set(['too-large', 'unopenable', 'missing', 'no-layer', 'not-re
 // program may hold the file for a moment. Read no better then, the data is shown as failed, not as the map it was.
 const RETRY_MS = 1000;
 
-// The panel lies along the map's right from this width on, where the room is also wider than it is tall by this much:
-// the app's side panel is mostly taller than wide, and a panel along its right would hide most of the map.
-const BESIDE_WIDTH = 720;
+// The panel lies along the map's right from this width on, in rem as the panel's width is, where the room is also wider
+// than it is tall by this much: the app's side panel is mostly taller than wide, and a panel along its right would hide
+// most of the map.
+const BESIDE_REM = 45;
 const BESIDE_RATIO = 1.25;
 
 /** Those of points, lines and polygons a layer has features of, each with how many, where its type does not say. */
@@ -103,6 +105,7 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   const setOpen = (next: boolean) => setPanel(path, next);
   // The room the map and the panel share.
   const [room, setRoom] = React.useState({ width: 0, height: 0 });
+  const rem = useRem();
   const view = React.useRef<MapView | null>(null);
   // What is known, for the description that comes back to see what it would replace.
   const knownNow = React.useRef<Known | null>(null);
@@ -211,7 +214,7 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   const unshown = current && 'code' in current ? current.code : mapFailed ? 'no-map' : (description?.unplaced ?? whole);
   const bounds = description?.bounds;
   const name = path.split(/[/\\]/).pop() ?? path;
-  const beside = room.width >= BESIDE_WIDTH && room.width > room.height * BESIDE_RATIO;
+  const beside = room.width >= BESIDE_REM * rem && room.width > room.height * BESIDE_RATIO;
 
   // A raster is measured: the numbers go under its histogram and into the table of its bands, and name what it is
   // offered to be drawn by.

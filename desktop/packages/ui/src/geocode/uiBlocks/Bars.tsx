@@ -5,7 +5,7 @@ import type { BlockValue } from '@/components/chat/uiBlocks/catalog';
 import { Axes, type Margin } from './Axes';
 import { useSeriesColors } from './colors';
 import { binEdges, props } from './catalog';
-import { INK, labelEvery, scale, seriesOf, textWidth, TICK_SIZE, type Series } from './chart';
+import { INK, labelEvery, scale, seriesOf, shown, textWidth, TICK_SIZE, useZoom, type Series } from './chart';
 import { fixed, formatNumber } from './format';
 import { Legend } from './Legend';
 import { entrance, useEntrance } from './motion';
@@ -31,7 +31,8 @@ const valueOf = (value: number | null | undefined) => value ?? 0;
 export function Bars({ props: value }: { props: BlockValue }) {
   const bars = useProps(props.Bars, value);
   const ref = React.useRef<HTMLDivElement>(null);
-  const width = useWidth(ref);
+  const zoom = useZoom();
+  const width = useWidth(ref) / zoom;
   const mode = useEntrance(`Bars ${JSON.stringify(value)}`);
   const color = useSeriesColors();
   const series = bars ? seriesOf(bars.series) : [];
@@ -47,8 +48,8 @@ export function Bars({ props: value }: { props: BlockValue }) {
   const whole = Boolean(bars.whole) && series.length === 1 && series[0].values.every((part) => valueOf(part) >= 0);
   const legend = series.length > 1 ? <Legend names={series.map((item) => item.name)} color={color} /> : null;
   const drawing = lying
-    ? <Lying width={width} categories={categories} series={series} axis={bars.axis} stacked={stacked} whole={whole} mode={mode} color={color} />
-    : <Upright width={width} labels={edges ?? categories} histogram={edges !== null} series={series} axis={bars.axis} stacked={stacked} whole={whole} mode={mode} color={color} />;
+    ? <Lying width={width} zoom={zoom} categories={categories} series={series} axis={bars.axis} stacked={stacked} whole={whole} mode={mode} color={color} />
+    : <Upright width={width} zoom={zoom} labels={edges ?? categories} histogram={edges !== null} series={series} axis={bars.axis} stacked={stacked} whole={whole} mode={mode} color={color} />;
   return <div ref={ref}>{legend}{drawing}</div>;
 }
 
@@ -63,8 +64,9 @@ const highest = (series: Series[], stacked: boolean) => {
 
 const lowest = (series: Series[]) => Math.min(0, ...series.flatMap((item) => item.values.map(valueOf)));
 
-function Upright({ width, labels, histogram, series, axis, stacked, whole, mode, color }: {
+function Upright({ width, zoom, labels, histogram, series, axis, stacked, whole, mode, color }: {
   width: number;
+  zoom: number;
   labels: (string | number)[];
   histogram: boolean;
   series: Series[];
@@ -130,7 +132,7 @@ function Upright({ width, labels, histogram, series, axis, stacked, whole, mode,
     );
   }) : null;
   return (
-    <svg width={width} height={HEIGHT} role="img" aria-label={axis} style={{ display: 'block', overflow: 'visible' }}>
+    <svg {...shown(width, HEIGHT, zoom)} role="img" aria-label={axis} style={{ display: 'block', overflow: 'visible' }}>
       <Axes width={width} height={HEIGHT} margin={margin} valueTitle={axis} categoryTitle={histogram ? series[0].name : ''}
         valueTicks={ticks.map((tick, index) => ({ at: y(tick), label: tickLabels[index] }))} categoryTicks={categoryTicks} />
       {rects}
@@ -139,8 +141,9 @@ function Upright({ width, labels, histogram, series, axis, stacked, whole, mode,
   );
 }
 
-function Lying({ width, categories, series, axis, stacked, whole, mode, color }: {
+function Lying({ width, zoom, categories, series, axis, stacked, whole, mode, color }: {
   width: number;
+  zoom: number;
   categories: string[];
   series: Series[];
   axis: string;
@@ -186,7 +189,7 @@ function Lying({ width, categories, series, axis, stacked, whole, mode, color }:
     );
   });
   return (
-    <svg width={width} height={height} role="img" aria-label={axis} style={{ display: 'block', overflow: 'visible' }}>
+    <svg {...shown(width, height, zoom)} role="img" aria-label={axis} style={{ display: 'block', overflow: 'visible' }}>
       <Axes width={width} height={height} margin={margin} valueTitle={axis} categoryTitle="" horizontal
         valueTicks={ticks.map((tick) => ({ at: x(tick), label: formatNumber(tick) }))}
         categoryTicks={categories.map((label, index) => ({ at: margin.top + ROW * index + ROW / 2, label }))} />

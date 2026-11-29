@@ -43,7 +43,7 @@ const GeoIndicator: React.FC<{
           <Popover.Trigger
             render={<button type="button" aria-label={`${spoken}: ${label}`} className={cn('relative', className)} />}
           >
-            <Logo className={cn('h-[18px] w-[18px]', (light === 'idle' || light === 'failed') && 'opacity-60')} />
+            <Logo className={cn('h-[1.125rem] w-[1.125rem]', (light === 'idle' || light === 'failed') && 'opacity-60')} />
             <span className={cn('absolute inset-e-1 top-1 size-2 rounded-full border border-[var(--background)]', DOT_CLASS[light], blink)} aria-hidden />
           </Popover.Trigger>
         </TooltipTrigger>

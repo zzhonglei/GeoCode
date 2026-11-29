@@ -1,4 +1,5 @@
 import { blockNode, blockProps, type BlockValue } from '@/components/chat/uiBlocks/catalog';
+import { useRem } from '../interfaceRem';
 
 export type Series = { name: string; values: (number | null)[] };
 
@@ -8,7 +9,17 @@ export const seriesOf = (nodes: BlockValue[]): Series[] => nodes.flatMap((node) 
   return series.success ? [series.data] : [];
 });
 
-// The chat's small text, which a figure's ticks and titles are set in.
+/**
+ * How many times larger than drawn a figure is shown. A figure is drawn for the interface's default size, a rem of
+ * 16px, in the room it has divided by this, and shown at this size, so that its text, margins and rows grow together
+ * with the interface size, and fewer ticks are labelled where fewer fit.
+ */
+export const useZoom = () => useRem() / 16;
+
+/** What an SVG drawn `width` by `height` takes to be shown `zoom` times as large. */
+export const shown = (width: number, height: number, zoom: number) => ({ width: width * zoom, height: height * zoom, viewBox: `0 0 ${width} ${height}` });
+
+// The chat's small text at the default size, which a figure's ticks and titles are set in.
 export const TICK_SIZE = 12;
 export const TITLE_SIZE = 12.5;
 

@@ -1,7 +1,6 @@
 import React from 'react';
 
-// Drawn at this width until the reply's column is measured: a figure is laid out in pixels so its text stays the
-// chat's size.
+// Drawn at this width until the reply's column is measured.
 const BEFORE_MEASURED = 640;
 
 /** The width of the element `ref` is on, followed as the window or the panels beside the chat change it. */

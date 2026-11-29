@@ -16,7 +16,8 @@ Object.assign(globalThis, { window: browser, document: browser.document, navigat
   localStorage: browser.localStorage, sessionStorage: browser.sessionStorage, HTMLElement: browser.HTMLElement,
   Element: browser.Element, Node: browser.Node, Text: browser.Text, SVGElement: browser.SVGElement,
   customElements: browser.customElements, MutationObserver: browser.MutationObserver, DOMParser: browser.DOMParser,
-  ResizeObserver: browser.ResizeObserver, IntersectionObserver: browser.IntersectionObserver });
+  ResizeObserver: browser.ResizeObserver, IntersectionObserver: browser.IntersectionObserver,
+  getComputedStyle: browser.getComputedStyle.bind(browser) });
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 const { UiBlock } = await import('@/components/chat/uiBlocks/UiBlock');
 const { parseUiBlock } = await import('@/components/chat/uiBlocks/catalog');

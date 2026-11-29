@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 const { draw, host, invalid, texts } = await import('./testDom');
+const { useUIStore } = await import('@/stores/useUIStore');
 
 const EXPOSED = 'root = Stack([b])\nb = Bars(["Riverside", "Harbour", "Old Town", "Airport", "Hillcrest", "East Lake", "North Bank", "New Town", "West Hill"], [Series("People exposed", [16400, 9400, 7100, 5300, 3800, 2900, 1700, 1100, 500])], "People exposed", true)';
 const RAINFALL = 'root = Stack([p])\np = Plot([620, 680, 710, 760, 800, 840, 870, 900, 950, 980, 1010, 1050, 1090, 1120, 1160, 1200, 1250, 1290, 1340, 1390], [Series("Districts", [0.38, 0.43, 0.40, 0.47, 0.45, 0.49, 0.52, 0.48, 0.55, 0.51, 0.58, 0.54, 0.60, 0.63, 0.57, 0.66, 0.61, 0.69, 0.65, 0.72])], "Annual precipitation (mm)", "Growing-season NDVI", "points", true)';
@@ -24,6 +25,20 @@ describe('GeoCode: Bars', () => {
     // A bar a year: taken for bin edges, three years would make two bins.
     expect(host.querySelectorAll('rect').length).toBe(3);
     expect(invalid('root = Stack([b])\nb = Bars([0, 1, 2], [Series("NDVI", [3, 4])], "Pixels")')).toBe(false);
+  });
+
+  // Guards against a figure's text staying small when the interface size grows: a figure is drawn for the default size
+  // in the room it has divided by the size, and shown that much larger, its text, margins and rows with it.
+  test('grows with the interface size as a whole', async () => {
+    const years = 'root = Stack([b])\nb = Bars([2015, 2016, 2017], [Series("Built-up", [168, 172, 177])], "Area (km²)")';
+    useUIStore.getState().setFontSize(200);
+    try {
+      await draw(years);
+      const svg = host.querySelector('svg');
+      expect([svg?.getAttribute('width'), svg?.getAttribute('height'), svg?.getAttribute('viewBox')]).toEqual(['640', '480', '0 0 320 240']);
+    } finally {
+      useUIStore.getState().setFontSize(100);
+    }
   });
 
   // Guards against a finished block showing bars that do not match their labels or bins.

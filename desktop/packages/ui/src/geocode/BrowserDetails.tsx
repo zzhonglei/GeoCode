@@ -222,12 +222,12 @@ const Overview: React.FC<{
           <span className="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-background)] ring-1 ring-[var(--interactive-border)] ring-inset">
             <BrowserLogo className={cn('size-7', fault === 'none' && 'opacity-45 grayscale')} />
             {browser && icons[browser] ? (
-              <img src={icons[browser] ?? undefined} alt="" draggable={false} className="absolute -bottom-1 -end-1 size-5 rounded-[5px]" />
+              <img src={icons[browser] ?? undefined} alt="" draggable={false} className="absolute -bottom-1 -end-1 size-5 rounded-[0.3125rem]" />
             ) : null}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="h-6 truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] text-foreground" title={name}>{name}</p>
-            <p className="typography-micro mt-0.5 h-5 truncate leading-5 text-muted-foreground" title={second}>{second}</p>
+            <p className="h-[1.5rem] truncate text-[1.0625rem] font-semibold leading-[1.5rem] tracking-[-0.01em] text-foreground" title={name}>{name}</p>
+            <p className="typography-micro mt-0.5 h-[1.25rem] truncate leading-[1.25rem] text-muted-foreground" title={second}>{second}</p>
           </div>
           <Button variant="ghost" size="xs" className={cn('shrink-0 text-muted-foreground', !status && 'invisible')} onClick={onRecheck} title={text.recheck}>
             <Icon name="refresh" className="size-3.5" />
@@ -238,10 +238,10 @@ const Overview: React.FC<{
       <div className="grid grid-cols-3 border-t border-[var(--interactive-border)]">
         {facts.map(([value, label]) => (
           <div key={label} className="min-w-0 px-4 py-3 [&+&]:border-s [&+&]:border-[var(--interactive-border)]">
-            <div className={cn('h-[22px] truncate text-base leading-[22px]', value ? 'font-semibold text-foreground' : 'text-muted-foreground')} title={value}>
+            <div className={cn('h-[1.375rem] truncate text-base leading-[1.375rem]', value ? 'font-semibold text-foreground' : 'text-muted-foreground')} title={value}>
               {value ?? '—'}
             </div>
-            <div className="typography-micro h-4 truncate leading-4 text-muted-foreground">{label}</div>
+            <div className="typography-micro h-[1rem] truncate leading-[1rem] text-muted-foreground">{label}</div>
           </div>
         ))}
       </div>
@@ -284,9 +284,9 @@ const Choice: React.FC<{
           </span>
           <span className="typography-ui-label truncate font-semibold text-foreground">{name}</span>
         </span>
-        <span className="typography-micro mt-1 block min-h-[3.2em] ps-[26px] text-muted-foreground">{description}</span>
+        <span className="typography-micro mt-1 block min-h-[3.2em] ps-[calc(1.625rem*var(--padding-scale,1))] text-muted-foreground">{description}</span>
       </button>
-      <div className="mt-3 ps-[26px]">{children}</div>
+      <div className="mt-3 ps-[calc(1.625rem*var(--padding-scale,1))]">{children}</div>
     </div>
   );
 };
@@ -313,7 +313,7 @@ const AppTile: React.FC<{
         style={chosen ? { boxShadow: `0 0 0 2px ${ACCENT}` } : undefined}
       >
         {!installed ? (
-          <Icon name="download" className="size-[18px]" />
+          <Icon name="download" className="size-[calc(1.125rem*var(--padding-scale,1))]" />
         ) : icon ? (
           <img src={icon} alt="" draggable={false} className="size-7" />
         ) : (
@@ -321,7 +321,7 @@ const AppTile: React.FC<{
         )}
       </span>
       <span className={cn('typography-micro mt-1.5 max-w-full truncate font-semibold', installed ? 'text-foreground' : 'text-muted-foreground')}>{name}</span>
-      <span className="text-[10.5px] leading-3" style={{ color: chosen ? ACCENT : 'var(--muted-foreground)' }}>{line}</span>
+      <span className="text-[0.65625rem] leading-[0.75rem]" style={{ color: chosen ? ACCENT : 'var(--muted-foreground)' }}>{line}</span>
     </>
   );
   const className = 'flex w-16 flex-col items-center rounded-lg py-1 focus-visible:bg-[var(--interactive-hover)] focus-visible:outline-none';
@@ -414,7 +414,7 @@ const Guide: React.FC<{
   return (
     <div className={cn('oc-tile rounded-xl px-4 pb-3 pt-4 transition-opacity', !active && 'opacity-60')}>
       <CheckSteps steps={steps} columns={3} />
-      <div className="mt-4 flex min-h-[74px] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-[var(--surface-background)] px-4 py-3 ring-1 ring-[var(--interactive-border)] ring-inset">
+      <div className="mt-4 flex min-h-[4.625rem] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-[var(--surface-background)] px-4 py-3 ring-1 ring-[var(--interactive-border)] ring-inset">
         <div className="min-w-[12rem] flex-1">
           <p className="typography-ui-label font-semibold text-foreground">{title}</p>
           <p className="typography-micro mt-0.5 text-muted-foreground">{words}</p>
@@ -438,8 +438,8 @@ const Guide: React.FC<{
           )}
         </div>
       </div>
-      <div className="mt-4 flex h-[51px] items-center gap-2.5 border-t border-[var(--interactive-border)] pt-3">
-        <Icon name={VERDICT_ICON[verdict.kind].name} className={cn('size-[18px] shrink-0', VERDICT_ICON[verdict.kind].className)} aria-hidden />
+      <div className="mt-4 flex h-[calc(0.75rem*var(--padding-scale,1)+2.4375rem)] items-center gap-2.5 border-t border-[var(--interactive-border)] pt-3">
+        <Icon name={VERDICT_ICON[verdict.kind].name} className={cn('size-[1.125rem] shrink-0', VERDICT_ICON[verdict.kind].className)} aria-hidden />
         <p className="typography-meta line-clamp-2 min-w-0 flex-1 text-foreground" title={verdict.line}>{verdict.line}</p>
       </div>
     </div>

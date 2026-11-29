@@ -5,7 +5,7 @@ import type { BlockValue } from '@/components/chat/uiBlocks/catalog';
 import { Axes, type Margin } from './Axes';
 import { useSeriesColors } from './colors';
 import { numericX, props } from './catalog';
-import { INK, labelEvery, scale, seriesOf, textWidth, TICK_SIZE, type Series } from './chart';
+import { INK, labelEvery, scale, seriesOf, shown, textWidth, TICK_SIZE, useZoom, type Series } from './chart';
 import { fixed, formatNumber, significant } from './format';
 import { Legend } from './Legend';
 import { entrance, useEntrance } from './motion';
@@ -57,7 +57,8 @@ const equation = (fit: NonNullable<ReturnType<typeof leastSquares>>) => (
 export function Plot({ props: value }: { props: BlockValue }) {
   const plot = useProps(props.Plot, value);
   const ref = React.useRef<HTMLDivElement>(null);
-  const width = useWidth(ref);
+  const zoom = useZoom();
+  const width = useWidth(ref) / zoom;
   const mode = useEntrance(`Plot ${JSON.stringify(value)}`);
   const color = useSeriesColors();
   const series = plot ? seriesOf(plot.series) : [];
@@ -112,7 +113,7 @@ export function Plot({ props: value }: { props: BlockValue }) {
   return (
     <div ref={ref}>
       {series.length > 1 && <Legend names={series.map((item) => item.name)} color={color} lines={style !== 'points'} />}
-      <svg width={width} height={HEIGHT} role="img" aria-label={plot.yAxis} style={{ display: 'block', overflow: 'visible' }}>
+      <svg {...shown(width, HEIGHT, zoom)} role="img" aria-label={plot.yAxis} style={{ display: 'block', overflow: 'visible' }}>
         <Axes width={width} height={HEIGHT} margin={margin} valueTitle={plot.yAxis} categoryTitle={plot.xAxis}
           valueTicks={yTicks.map((tick, index) => ({ at: y(tick), label: yLabels[index] }))}
           categoryTicks={xTicks.map((tick, index) => ({ at: x(tick), label: index % every === 0 ? xLabel(tick) : '' }))} />

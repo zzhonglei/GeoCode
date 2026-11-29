@@ -223,29 +223,29 @@ const Overview: React.FC<{ status: QgisView | undefined; listedVersion: string |
         <OverviewBackdrop light={light} ready="var(--status-success)" texture="contours" />
         <div className="relative flex items-center gap-3.5 p-4">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-background)] ring-1 ring-[var(--interactive-border)] ring-inset">
-            <QgisLogo className={cn('size-[26px]', unset && 'opacity-45 grayscale')} />
+            <QgisLogo className={cn('size-[calc(1.625rem*var(--padding-scale,1))]', unset && 'opacity-45 grayscale')} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="flex h-6 min-w-0 items-baseline gap-2">
-              <span className="truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] text-foreground">
+            <div className="flex h-[1.5rem] min-w-0 items-baseline gap-2">
+              <span className="truncate text-[1.0625rem] font-semibold leading-[1.5rem] tracking-[-0.01em] text-foreground">
                 {unset ? text.notChosen : version ? `QGIS ${version}` : 'QGIS'}
               </span>
               {codename ? <span className="typography-meta shrink-0 text-muted-foreground">{codename}</span> : null}
             </div>
             {unset || !location ? (
-              <p className="typography-micro mt-0.5 h-5 truncate leading-5 text-muted-foreground">{unset ? text.notChosenText : null}</p>
+              <p className="typography-micro mt-0.5 h-[1.25rem] truncate leading-[1.25rem] text-muted-foreground">{unset ? text.notChosenText : null}</p>
             ) : reveal ? (
               <button
                 type="button"
                 onClick={() => showLocation(location)}
                 title={t(getRevealLabelKey())}
-                className="group typography-micro mt-0.5 flex h-5 max-w-full items-center gap-1.5 leading-5 text-muted-foreground hover:text-foreground"
+                className="group typography-micro mt-0.5 flex h-[1.25rem] max-w-full items-center gap-1.5 leading-[1.25rem] text-muted-foreground hover:text-foreground"
               >
                 <span className="truncate group-hover:underline group-hover:underline-offset-2">{location}</span>
                 <Icon name="folder-received" className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-80" aria-hidden />
               </button>
             ) : (
-              <p className="typography-micro mt-0.5 h-5 truncate leading-5 text-muted-foreground" title={location}>{location}</p>
+              <p className="typography-micro mt-0.5 h-[1.25rem] truncate leading-[1.25rem] text-muted-foreground" title={location}>{location}</p>
             )}
           </div>
           {/* Kept in place while there is nothing to check, so choosing a QGIS moves nothing. */}
@@ -272,10 +272,10 @@ const Overview: React.FC<{ status: QgisView | undefined; listedVersion: string |
 
 const Fact: React.FC<{ value: string | undefined; label: string }> = ({ value, label }) => (
   <div className="min-w-0 px-4 py-3 [&+&]:border-s [&+&]:border-[var(--interactive-border)]">
-    <div className={cn('h-[22px] truncate text-base leading-[22px]', value ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+    <div className={cn('h-[1.375rem] truncate text-base leading-[1.375rem]', value ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
       {value ?? '—'}
     </div>
-    <div className="typography-micro h-4 truncate leading-4 text-muted-foreground">{label}</div>
+    <div className="typography-micro h-[1rem] truncate leading-[1rem] text-muted-foreground">{label}</div>
   </div>
 );
 
@@ -344,7 +344,7 @@ const usesOf = (text: QgisText): Use[] => [
 
 /** No QGIS on this computer: as tall as a row of cards, with the way to get one and the way to choose one elsewhere. */
 const Nothing: React.FC<{ text: QgisText; locked: boolean; onChoose: () => void }> = ({ text, locked, onChoose }) => (
-  <div className="flex min-h-[132px] items-center gap-4 rounded-xl border border-dashed border-[color-mix(in_srgb,var(--foreground)_14%,transparent)] px-5 py-4">
+  <div className="flex min-h-[8.25rem] items-center gap-4 rounded-xl border border-dashed border-[color-mix(in_srgb,var(--foreground)_14%,transparent)] px-5 py-4">
     <span className="oc-tile-inset flex size-11 shrink-0 items-center justify-center rounded-xl">
       <QgisLogo className="size-6 opacity-50 grayscale" />
     </span>

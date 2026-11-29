@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 
 import { useI18n, type Locale } from '@/lib/i18n';
 import { pythonFractionOf, type PreparingGate, type PythonProgress } from './geoStatus';
+import { useRem } from './interfaceRem';
 
 type PreparingText = {
   preparing: string;
@@ -36,19 +37,22 @@ const stepText = (text: PreparingText, progress: PythonProgress) =>
   progress.step === 'creating' ? text.creating : text[progress.step](progress.done, progress.total);
 
 /**
- * How far the loading screen's logo rises while a note shows under it: half of what the note adds below the logo, its
- * offset below the logo in AppStartupOverlay and its three lines, so the two are centered together.
+ * How far the loading screen's logo rises while a note shows under it, in pixels and in rem: half of what the note adds
+ * below the logo, its gap below the logo in AppStartupOverlay and its three lines of text, so the two are centered
+ * together.
  */
-const NOTE_LIFT = 52;
+const LIFT_GAP = 12;
+const LIFT_LINES_REM = 2.5;
 
 /** Holds the loading screen's logo and note, centered, and raises both together while there is a note. */
 export const StartupNoteLift: React.FC<{ lifted: boolean; children: React.ReactNode }> = ({ lifted, children }) => {
   const reducedMotion = useReducedMotion();
+  const lift = LIFT_GAP + LIFT_LINES_REM * useRem();
   return (
     <motion.div
       className="absolute inset-0 flex items-center justify-center"
       initial={{ y: 0 }}
-      animate={{ y: lifted ? -NOTE_LIFT : 0 }}
+      animate={{ y: lifted ? -lift : 0 }}
       transition={{ duration: reducedMotion ? 0 : 0.4, ease: 'easeOut' }}
     >
       {children}

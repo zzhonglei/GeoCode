@@ -30,7 +30,7 @@ var hiding=document.createElement("style");hiding.textContent="body[data-geocode
 +"body[data-geocode-failed]>[data-geocode-error]{box-sizing:border-box;min-height:${HTML_RENDER_MIN_HEIGHT}px;margin:0!important;align-items:center!important}";document.head.appendChild(hiding);
 function show(){if(!bar){bar=document.createElement("div");bar.setAttribute("role","alert");bar.setAttribute("data-geocode-error","");
 if(!used)document.body.setAttribute("data-geocode-failed","");
-bar.style.cssText="display:flex;gap:6px;align-items:baseline;margin:0 0 8px;padding:3px 8px;border-radius:var(--radius,6px);background:color-mix(in srgb,var(--destructive) 10%,transparent);font-size:0.8125em;line-height:1.5;cursor:pointer";
+bar.style.cssText="display:flex;gap:calc(var(--oc-rem,16px)*6/16);align-items:baseline;margin:0 0 calc(var(--oc-rem,16px)*8/16);padding:calc(var(--oc-rem,16px)*3/16) calc(var(--oc-rem,16px)*8/16);border-radius:var(--radius,6px);background:color-mix(in srgb,var(--destructive) 10%,transparent);font-size:0.8125em;line-height:1.5;cursor:pointer";
 title=document.createElement("span");title.style.cssText="flex:none;color:var(--destructive);font-weight:500";
 detail=document.createElement("span");detail.style.cssText="flex:1;min-width:0;color:var(--muted-foreground);user-select:text";
 bar.append(title,detail);bar.addEventListener("click",function(){if(String(getSelection()))return;open=!open;show();});
@@ -80,7 +80,7 @@ var worker=URL.createObjectURL(new Blob([${inScript(workerSource)}],{type:"text/
 self.maplibregl.setWorkerUrl(worker);
 // Borders and padding within the widths a page sets, as most pages are written for: a map 100% wide with a border
 // would otherwise overflow the frame. Before the page's own styles, which win over it.
-var style=document.createElement("style");style.textContent="*,*::before,*::after{box-sizing:border-box}"+${inScript(maplibreCss)}+".maplibregl-ctrl.maplibregl-ctrl-attrib{background:transparent;padding:0 4px;font-size:9px;line-height:14px;color:var(--muted-foreground)}";document.head.appendChild(style);
+var style=document.createElement("style");style.textContent="*,*::before,*::after{box-sizing:border-box}"+${inScript(maplibreCss)}+".maplibregl-ctrl.maplibregl-ctrl-attrib{background:transparent;padding:0 calc(var(--oc-rem,16px)*4/16);font-size:calc(var(--oc-rem,16px)*9/16);line-height:calc(var(--oc-rem,16px)*14/16);color:var(--muted-foreground)}";document.head.appendChild(style);
 var asked=new Map(),next=1;
 // A failed read is shown even where the page catches it.
 function fail(w,error){own.add(error);report("data",error.message+(typeof w.path==="string"?" ("+w.path.split(/[\\\\/]/).pop()+")":""));w.reject(error);}

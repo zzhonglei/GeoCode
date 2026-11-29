@@ -79,37 +79,40 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
     if (d.type === 'geocode/draw-sync') shared.onSync?.(d.state);
   });
 
+  // Sized in the app's rem (--oc-rem), not the page's, which the agent writing the page sets. The tools wrap short of
+  // the top-right corner: 72px leaves its controls, 32px wide in px as MapLibre's own, and the corners' margins.
   const STYLE = `
-.gk-panel{background:var(--card);color:var(--card-foreground,var(--foreground));border-radius:calc(var(--radius,8px) + 2px);font-family:var(--font-sans);font-size:12.5px;line-height:1.4;
+.gk-panel,.gk-tip{--gk:calc(var(--oc-rem,16px)/16)}
+.gk-panel{background:var(--card);color:var(--card-foreground,var(--foreground));border-radius:calc(var(--radius,8px) + 2*var(--gk));font-family:var(--font-sans);font-size:calc(12.5*var(--gk));line-height:1.4;
   box-shadow:0 0 0 1px color-mix(in srgb,var(--foreground) 8%,transparent),0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.08)}
 .gk-panel button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;margin:0;padding:0}
 .gk-hidden{display:none!important}
-.gk-tools{padding:4px}
-.gk-row{display:flex;align-items:center;gap:2px}
-.gk-tool{position:relative;width:30px;height:30px;border-radius:6px;display:grid;place-items:center;color:var(--muted-foreground)!important}
-.gk-tool svg{width:17px;height:17px}
+.gk-tools{padding:calc(4*var(--gk));max-width:calc(100vw - 72px)}
+.gk-row{display:flex;flex-wrap:wrap;align-items:center;gap:calc(2*var(--gk))}
+.gk-tool{position:relative;width:calc(30*var(--gk));height:calc(30*var(--gk));border-radius:calc(6*var(--gk));display:grid;place-items:center;color:var(--muted-foreground)!important}
+.gk-tool svg{width:calc(17*var(--gk));height:calc(17*var(--gk))}
 .gk-tool:hover:not(:disabled){background:var(--muted);color:var(--foreground)!important}
 .gk-tool[aria-pressed=true]{background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)!important}
 .gk-tool:disabled{opacity:.3;cursor:default}
-.gk-panel [data-label]:hover::after{content:attr(data-label);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;padding:3px 7px;border-radius:5px;
-  background:var(--foreground);color:var(--background);font-size:11.5px;white-space:nowrap;pointer-events:none}
-.gk-ctrl [data-label]:hover::after{top:50%;left:auto;right:calc(100% + 6px);transform:translateY(-50%)}
-.gk-vr{width:1px;height:18px;background:var(--border);margin:0 3px}
-.gk-classes{margin-top:4px;padding-top:4px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:1px}
+.gk-panel [data-label]:hover::after{content:attr(data-label);position:absolute;top:calc(100% + calc(6*var(--gk)));left:50%;transform:translateX(-50%);z-index:5;padding:calc(3*var(--gk)) calc(7*var(--gk));border-radius:calc(5*var(--gk));
+  background:var(--foreground);color:var(--background);font-size:calc(11.5*var(--gk));white-space:nowrap;pointer-events:none}
+.gk-ctrl [data-label]:hover::after{top:50%;left:auto;right:calc(100% + calc(6*var(--gk)));transform:translateY(-50%)}
+.gk-vr{width:1px;height:calc(18*var(--gk));background:var(--border);margin:0 calc(3*var(--gk))}
+.gk-classes{margin-top:calc(4*var(--gk));padding-top:calc(4*var(--gk));border-top:1px solid var(--border);display:flex;flex-direction:column;gap:1px}
 .gk-list{display:flex;flex-direction:column;gap:1px}
 .gk-classes.gk-compact .gk-list{display:none}
-.gk-classes.gk-compact.gk-open .gk-list{display:flex;margin-top:3px;padding-top:3px;border-top:1px solid var(--border)}
-.gk-class{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px!important;border-radius:6px;text-align:left;width:100%}
+.gk-classes.gk-compact.gk-open .gk-list{display:flex;margin-top:calc(3*var(--gk));padding-top:calc(3*var(--gk));border-top:1px solid var(--border)}
+.gk-class{display:flex;align-items:center;gap:calc(8*var(--gk));height:calc(28*var(--gk));padding:0 calc(8*var(--gk))!important;border-radius:calc(6*var(--gk));text-align:left;width:100%}
 .gk-class:hover,.gk-class[aria-pressed=true]{background:var(--muted)}
 .gk-class[aria-pressed=true]{font-weight:500}
-.gk-class i{width:10px;height:10px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);flex:none}
+.gk-class i{width:calc(10*var(--gk));height:calc(10*var(--gk));border-radius:calc(3*var(--gk));background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);flex:none}
 .gk-class span{flex:1;white-space:nowrap}
 .gk-class b{font-weight:400;color:var(--muted-foreground);font-variant-numeric:tabular-nums;min-width:1.5em;text-align:right}
-.gk-current svg{width:14px;height:14px;color:var(--muted-foreground);transition:transform .15s}
+.gk-current svg{width:calc(14*var(--gk));height:calc(14*var(--gk));color:var(--muted-foreground);transition:transform .15s}
 .gk-open .gk-current svg{transform:rotate(180deg)}
-.gk-note{padding:4px 8px 2px;color:var(--muted-foreground);font-size:11.5px;max-width:190px}
+.gk-note{padding:calc(4*var(--gk)) calc(8*var(--gk)) calc(2*var(--gk));color:var(--muted-foreground);font-size:calc(11.5*var(--gk));max-width:calc(190*var(--gk))}
 .gk-note:empty{display:none}
-.gk-text{height:30px;padding:0 10px!important;border-radius:6px}
+.gk-text{height:calc(30*var(--gk));padding:0 calc(10*var(--gk))!important;border-radius:calc(6*var(--gk))}
 .gk-text:hover:not(:disabled){background:var(--muted)}
 .gk-text:disabled{color:var(--muted-foreground);opacity:.6;cursor:default}
 .gk-ctrl{display:flex;flex-direction:column}
@@ -120,16 +123,16 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
 .gk-ctrl button:only-child{border-radius:calc(var(--radius,8px) + 2px)}
 .gk-ctrl button+button{border-top:1px solid var(--border)}
 .gk-ctrl svg{width:16px;height:16px}
-.gk-foot{display:flex;align-items:center;gap:12px;padding:5px 5px 5px 12px;max-width:calc(100vw - 40px)}
-.gk-sum{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gk-foot{display:flex;align-items:center;gap:calc(12*var(--gk));padding:calc(5*var(--gk)) calc(5*var(--gk)) calc(5*var(--gk)) calc(12*var(--gk));max-width:calc(100vw - 40px)}
+.gk-sum{display:flex;align-items:center;gap:calc(10*var(--gk));font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .gk-sum.gk-empty{color:var(--muted-foreground)}
 .gk-sum .gk-area{color:var(--muted-foreground)}
-.gk-ok{height:30px;padding:0 16px!important;border-radius:6px;background:var(--primary)!important;color:var(--primary-foreground)!important;font-weight:500;flex:none}
+.gk-ok{height:calc(30*var(--gk));padding:0 calc(16*var(--gk))!important;border-radius:calc(6*var(--gk));background:var(--primary)!important;color:var(--primary-foreground)!important;font-weight:500;flex:none}
 .gk-ok:disabled{opacity:.35;cursor:default}
-.gk-badge{display:flex;gap:6px;align-items:center;padding:5px 10px}
-.gk-badge svg{width:14px;height:14px;color:var(--primary)}
-.gk-tip{position:absolute;z-index:4;pointer-events:none;left:0;top:0;padding:4px 8px;border-radius:6px;background:var(--foreground);color:var(--background);white-space:nowrap;
-  font-family:var(--font-sans);font-size:12px;line-height:1.45;transform:translate(16px,16px);transition:opacity .12s;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.gk-badge{display:flex;gap:calc(6*var(--gk));align-items:center;padding:calc(5*var(--gk)) calc(10*var(--gk))}
+.gk-badge svg{width:calc(14*var(--gk));height:calc(14*var(--gk));color:var(--primary)}
+.gk-tip{position:absolute;z-index:4;pointer-events:none;left:0;top:0;padding:calc(4*var(--gk)) calc(8*var(--gk));border-radius:calc(6*var(--gk));background:var(--foreground);color:var(--background);white-space:nowrap;
+  font-family:var(--font-sans);font-size:calc(12*var(--gk));line-height:1.45;transform:translate(16px,16px);transition:opacity .12s;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .gk-tip.gk-off,.gk-tip:empty{opacity:0}
 .gk-tip.gk-left{transform:translate(calc(-100% - 14px),16px)}.gk-tip.gk-up{transform:translate(16px,calc(-100% - 14px))}.gk-tip.gk-left.gk-up{transform:translate(calc(-100% - 14px),calc(-100% - 14px))}
 .gk-tip b{font-weight:600;font-variant-numeric:tabular-nums}
@@ -207,7 +210,9 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
         map.cooperativeGestures.disable();
         const container = map.getContainer();
         const rest = document.documentElement.scrollHeight - container.offsetHeight;
-        container.style.height = `${Math.max(container.offsetHeight, welcome.height - rest - 120)}px`;
+        // Room for the full-screen view's own title and margins, set in the app's rem.
+        const chrome = 120 * ((Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--oc-rem')) || 16) / 16);
+        container.style.height = `${Math.max(container.offsetHeight, welcome.height - rest - chrome)}px`;
         map.resize();
       }
       onReady(welcome);
@@ -221,7 +226,9 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
       tip.style.left = `${point.x}px`;
       tip.style.top = `${point.y}px`;
       tip.classList.toggle('gk-left', point.x + 16 + tip.offsetWidth > box.clientWidth - 8);
-      tip.classList.toggle('gk-up', point.y + 16 + tip.offsetHeight > box.clientHeight - 60);
+      // Clear of the foot, above the credits in the bottom corner, while it shows.
+      const floor = foot.offsetHeight > 0 ? foot.getBoundingClientRect().top - box.getBoundingClientRect().top - 8 : box.clientHeight - 8;
+      tip.classList.toggle('gk-up', point.y + 16 + tip.offsetHeight > floor);
     };
     return { panel, foot, sum: foot.querySelector('.gk-sum'), ok: foot.querySelector('.gk-ok'), badge, showTip };
   };

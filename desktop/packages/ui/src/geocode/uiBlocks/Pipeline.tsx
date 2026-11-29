@@ -51,10 +51,10 @@ export function Pipeline({ props: value }: { props: BlockValue }) {
           const after = entrance(mode, 'gc-fade', line + 200);
           return (
             <div key={index} className={cn('border-b border-[color-mix(in_srgb,var(--foreground)_10%,transparent)] py-1.5 last:border-b-0', row.className)} style={row.style}>
-              <div className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-baseline gap-2">
+              <div className="grid grid-cols-[calc(1.125rem*var(--padding-scale,1))_minmax(0,1fr)_auto] items-baseline gap-2">
                 {/* The mark sits in the first line's box, so it meets that line's middle however the title wraps. */}
                 <span className="flex h-[1lh] items-center self-start">
-                  <span className={cn('flex size-4 items-center justify-center rounded-full border-[1.5px] text-[10px] tabular-nums', MARK[state], mark.className)} style={mark.style}>
+                  <span className={cn('flex size-4 items-center justify-center rounded-full border-[1.5px] text-[0.625rem] tabular-nums', MARK[state], mark.className)} style={mark.style}>
                     {state === 'done' ? <Icon name="check" className="size-3" /> : state === 'failed' ? '!' : index + 1}
                   </span>
                 </span>
@@ -67,7 +67,7 @@ export function Pipeline({ props: value }: { props: BlockValue }) {
                 </span>
               </div>
               {state === 'failed' && step.error && (
-                <div className={cn('ps-[26px] typography-meta text-[var(--status-error)]', after.className)} style={after.style}>{step.error}</div>
+                <div className={cn('ps-[calc(1.625rem*var(--padding-scale,1))] typography-meta text-[var(--status-error)]', after.className)} style={after.style}>{step.error}</div>
               )}
             </div>
           );

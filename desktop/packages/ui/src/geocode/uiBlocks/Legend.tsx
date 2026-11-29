@@ -4,7 +4,7 @@ export function Legend({ names, color, lines = false }: { names: string[]; color
     <div className="mb-1 flex flex-wrap gap-x-4 gap-y-1 typography-meta">
       {names.map((name, index) => (
         <span key={index} className="inline-flex items-center gap-1.5">
-          <span className={lines ? 'h-0.5 w-4 rounded-full' : 'size-3 rounded-[2px]'} style={{ background: color(index) }} />
+          <span className={lines ? 'h-0.5 w-4 rounded-full' : 'size-3 rounded-[0.125rem]'} style={{ background: color(index) }} />
           {name}
         </span>
       ))}

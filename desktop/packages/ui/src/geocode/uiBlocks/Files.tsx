@@ -45,7 +45,7 @@ function FileRow({ file, missing, indented, delay, mode }: RowProps) {
   const open = useOpenAttachment(undefined);
   const files = React.useContext(RuntimeAPIContext)?.files;
   const row = entrance(mode, 'gc-rise', delay);
-  const icon = <FileTypeIcon filePath={file.path} className={cn('h-[18px] w-[18px]', missing && 'opacity-45')} />;
+  const icon = <FileTypeIcon filePath={file.path} className={cn('h-[1.125rem] w-[1.125rem]', missing && 'opacity-45')} />;
   // Its whole path on hover, as the name alone is cut short and a single folder has no heading to say where it is.
   const name = <span title={file.path} className={cn('min-w-0 max-w-[45%] shrink-0 truncate font-semibold', missing && 'opacity-45')}>{file.name}</span>;
   const lead = cn('flex min-w-0 flex-1 items-center gap-2.5 py-1.5', indented ? 'ps-7' : 'ps-2');

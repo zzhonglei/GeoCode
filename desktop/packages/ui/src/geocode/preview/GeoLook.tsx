@@ -69,7 +69,7 @@ const Segments = <T extends string>({ label, value, options, fill, onValue }: { 
           aria-disabled={option.off || undefined}
           title={option.hint}
           className={cn(
-            'h-5 whitespace-nowrap rounded-md typography-meta',
+            'h-[1.25rem] whitespace-nowrap rounded-md typography-meta',
             fill ? 'min-w-0 flex-1 truncate px-1.5' : 'px-2',
             chosen
               ? 'oc-raised bg-[var(--surface-background)] text-foreground dark:bg-[var(--surface-elevated)]'
@@ -130,7 +130,7 @@ const Ramps: React.FC<{
             aria-label={label}
             title={label}
             className={cn(
-              'h-3.5 w-[30px] rounded-[3px] border border-[color-mix(in_srgb,var(--foreground)_18%,transparent)]',
+              'h-3.5 w-[1.875rem] rounded-[0.1875rem] border border-[color-mix(in_srgb,var(--foreground)_18%,transparent)]',
               name === value && 'outline outline-2 outline-offset-1 outline-[var(--interactive-selection-foreground)]',
             )}
             style={{ background }}
@@ -168,7 +168,7 @@ const Suspect: React.FC<{ value: number; share: number; least: boolean; text: Pr
   // under them, so that neither squeezes the other.
   return (
     <div className="flex items-start gap-1.5 rounded-md border border-[color-mix(in_srgb,var(--status-info)_12%,transparent)] bg-[color-mix(in_srgb,var(--status-info)_5%,transparent)] py-1 pe-1 ps-2">
-      <Icon name="information" className="mt-[5px] size-3.5 shrink-0 text-[var(--status-info)]" />
+      <Icon name="information" className="mt-[0.3125rem] size-3.5 shrink-0 text-[var(--status-info)]" />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 py-1">
         <span>{text.blank.suspect(valueText(value, locale), share.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 }), least)}</span>
         <Button variant="info" size="xs" onClick={onTake}>{text.blank.take}</Button>
@@ -178,7 +178,7 @@ const Suspect: React.FC<{ value: number; share: number; least: boolean; text: Pr
   );
 };
 
-const CHIP = 'inline-flex items-center rounded font-mono leading-[18px]';
+const CHIP = 'inline-flex items-center rounded font-mono leading-[1.125rem]';
 
 /**
  * What the raster has no data by: the values its bands declare, and one the preview takes for no data besides them,
@@ -191,7 +191,7 @@ const Blanks: React.FC<{ description: RasterDescription; blank: number | null; t
   const declared = [...new Set(description.bands.flatMap((band) => (band.nodata === null ? [] : [band.nodata])))];
   return (
     <Section title={text.blank.title}>
-      <div className="flex min-h-[26px] flex-wrap items-center gap-1.5">
+      <div className="flex min-h-[1.625rem] flex-wrap items-center gap-1.5">
         {declared.length === 0 ? <span className="text-muted-foreground">{text.blank.undeclared}</span> : null}
         {declared.map((value) => (
           <span key={value} title={text.blank.declared} className={cn(CHIP, 'px-1.5 bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)]')}>{valueText(value, locale)}</span>
@@ -199,8 +199,8 @@ const Blanks: React.FC<{ description: RasterDescription; blank: number | null; t
         {blank !== null ? (
           <span title={text.blank.only} className={cn(CHIP, 'bg-interactive-selection ps-1.5 text-interactive-selection-foreground')}>
             {valueText(blank, locale)}
-            <span className="ms-1 font-sans text-[10px] opacity-85">{text.blank.preview}</span>
-            <button type="button" aria-label={text.blank.remove} title={text.blank.remove} className="inline-flex size-[18px] items-center justify-center opacity-70 hover:opacity-100" onClick={() => onBlank(null)}>
+            <span className="ms-1 font-sans text-[0.625rem] opacity-85">{text.blank.preview}</span>
+            <button type="button" aria-label={text.blank.remove} title={text.blank.remove} className="inline-flex size-[1.125rem] items-center justify-center opacity-70 hover:opacity-100" onClick={() => onBlank(null)}>
               <Icon name="close" className="size-3" />
             </button>
           </span>
@@ -222,13 +222,13 @@ const Blanks: React.FC<{ description: RasterDescription; blank: number | null; t
               inputMode="decimal"
               aria-label={text.blank.value}
               placeholder={text.blank.value}
-              className="w-14 bg-transparent font-mono leading-[18px] text-foreground outline-none"
+              className="w-14 bg-transparent font-mono leading-[1.125rem] text-foreground outline-none"
               onChange={(event) => setTyped(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setAdding(false);
               }}
             />
-            <button type="submit" aria-label={text.blank.confirm} title={text.blank.confirm} className="inline-flex size-[18px] items-center justify-center text-[var(--interactive-selection-foreground)]">
+            <button type="submit" aria-label={text.blank.confirm} title={text.blank.confirm} className="inline-flex size-[1.125rem] items-center justify-center text-[var(--interactive-selection-foreground)]">
               <Icon name="check" className="size-3" />
             </button>
           </form>
@@ -273,7 +273,7 @@ const Spread: React.FC<{ band: Measured; range: Range; colours: readonly string[
   return (
     <div className="flex flex-col">
       <div
-        className="relative h-[72px] cursor-ew-resize touch-none"
+        className="relative h-[4.5rem] cursor-ew-resize touch-none"
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -300,13 +300,13 @@ const Spread: React.FC<{ band: Measured; range: Range; colours: readonly string[
         <div className="absolute inset-y-0 w-px bg-foreground" style={{ left: `${to}%` }} />
       </div>
       <div aria-hidden="true" className="h-2" style={{ background: `linear-gradient(90deg, ${between.join(', ')})` }} />
-      <div className="relative h-[30px] font-mono text-[11px] text-foreground">
+      <div className="relative h-[1.875rem] font-mono text-[0.6875rem] text-foreground">
         {[from, to].map((at, index) => (
-          <div key={index} aria-hidden="true" className="absolute top-0.5 size-0 -translate-x-1/2 border-x-[4.5px] border-b-[6px] border-x-transparent border-b-foreground" style={{ left: `${at}%` }} />
+          <div key={index} aria-hidden="true" className="absolute top-0.5 size-0 -translate-x-1/2 border-x-[0.28125rem] border-b-[0.375rem] border-x-transparent border-b-foreground" style={{ left: `${at}%` }} />
         ))}
         {/* Each kept within the strip, where a line stands at its end. */}
-        <div className="absolute top-[11px] whitespace-nowrap" style={{ left: `${from}%`, transform: `translateX(-${from}%)` }}>{valueText(low, locale)}</div>
-        <div className="absolute top-[11px] whitespace-nowrap" style={{ left: `${to}%`, transform: `translateX(-${to}%)` }}>{valueText(high, locale)}</div>
+        <div className="absolute top-[0.6875rem] whitespace-nowrap" style={{ left: `${from}%`, transform: `translateX(-${from}%)` }}>{valueText(low, locale)}</div>
+        <div className="absolute top-[0.6875rem] whitespace-nowrap" style={{ left: `${to}%`, transform: `translateX(-${to}%)` }}>{valueText(high, locale)}</div>
       </div>
     </div>
   );
@@ -323,7 +323,7 @@ const ClassList: React.FC<{ classes: Classes; sampled: boolean; text: PreviewTex
     <div>
       {classes.map((each) => (
         <div key={each.value} className="flex items-center gap-2.5 border-b border-edge-muted py-1.5 last:border-b-0">
-          <span aria-hidden="true" className="size-3.5 shrink-0 rounded-[3px] border border-edge-muted" style={{ backgroundColor: classColour(each) }} />
+          <span aria-hidden="true" className="size-3.5 shrink-0 rounded-[0.1875rem] border border-edge-muted" style={{ backgroundColor: classColour(each) }} />
           <span className="w-10 shrink-0 font-mono tabular-nums text-foreground">{each.value}</span>
           <span className="min-w-0 flex-1 truncate text-foreground">
             {each.name ?? (
@@ -333,7 +333,7 @@ const ClassList: React.FC<{ classes: Classes; sampled: boolean; text: PreviewTex
           <span className="w-12 shrink-0 text-end font-mono tabular-nums text-muted-foreground">{(each.share * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</span>
         </div>
       ))}
-      {sampled ? <div className="py-1.5 text-[11px] text-muted-foreground">{text.sampled}</div> : null}
+      {sampled ? <div className="py-1.5 text-[0.6875rem] text-muted-foreground">{text.sampled}</div> : null}
     </div>
   );
 };
@@ -422,12 +422,12 @@ const oneBand = ({ number, bytes, statistics, classes, look, dragged, text, onLo
         <div className="grid grid-cols-4 gap-2">
           {(['min', 'max', 'mean', 'std'] as const).map((measure) => (
             <div key={measure} className="flex min-w-0 flex-col gap-px">
-              <div className="truncate text-[11px] text-muted-foreground">{text.measures[measure]}</div>
+              <div className="truncate text-[0.6875rem] text-muted-foreground">{text.measures[measure]}</div>
               <div className="truncate font-mono text-foreground">{valueText(band[measure], locale)}</div>
             </div>
           ))}
         </div>
-        <div className="pt-2 text-[11px] text-muted-foreground">{text.sampled}</div>
+        <div className="pt-2 text-[0.6875rem] text-muted-foreground">{text.sampled}</div>
       </Section>
     ),
   };
@@ -448,12 +448,12 @@ const pictureOf = (bands: number[], statistics: GeoStatistics, stretch: Stretch)
 /** How the values of the three bands of a picture are spread, a line each in the colour the band is drawn as, along one scale. */
 const Spreads: React.FC<{ bands: (Measured | null)[] }> = ({ bands }) => {
   const known = bands.flatMap((band) => (band ? [band] : []));
-  if (known.length === 0) return <div className="h-[72px]" />;
+  if (known.length === 0) return <div className="h-[4.5rem]" />;
   const least = Math.min(...known.map((band) => band.min));
   const span = Math.max(...known.map((band) => band.max)) - least || 1;
   const peak = Math.sqrt(Math.max(1, ...known.flatMap((band) => band.counts)));
   return (
-    <svg aria-hidden="true" viewBox="0 0 256 100" preserveAspectRatio="none" className="block h-[72px] w-full">
+    <svg aria-hidden="true" viewBox="0 0 256 100" preserveAspectRatio="none" className="block h-[4.5rem] w-full">
       {bands.map((band, channel) => {
         if (!band) return null;
         const step = (band.edges[1] - band.edges[0]) / Math.max(1, band.counts.length);
@@ -483,7 +483,7 @@ const Picture: React.FC<{ description: RasterDescription; statistics: GeoStatist
     <div className="flex flex-col gap-2">
       <Spreads bands={look.bands.map((number) => statistics.bands[number - 1] ?? null)} />
       <StretchChoice value={stretch} options={kinds.map((kind) => ({ value: kind, label: text.stretches[kind] }))} text={text} onValue={(chosen) => onLook(pictureOf(look.bands, statistics, chosen))} />
-      <div className="text-[11px] text-muted-foreground">{text.sampled}</div>
+      <div className="text-[0.6875rem] text-muted-foreground">{text.sampled}</div>
     </div>
   );
 };
@@ -507,7 +507,7 @@ const BandTable: React.FC<{
   const cell = 'border-b border-edge-muted px-1 py-1';
   const mark = 'size-3 rounded-full border border-[color-mix(in_srgb,var(--foreground)_30%,transparent)] align-middle';
   return (
-    <table className="w-full border-collapse font-mono text-[11px] [&_tr:last-child>td]:border-b-0">
+    <table className="w-full border-collapse font-mono text-[0.6875rem] [&_tr:last-child>td]:border-b-0">
       <thead>
         <tr>
           <th scope="col" className={cn(head, 'text-start')}>{text.band}</th>
