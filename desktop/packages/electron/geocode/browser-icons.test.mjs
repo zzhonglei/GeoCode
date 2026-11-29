@@ -29,7 +29,8 @@ test('GeoCode: the icon on macOS is the one the bundle names, converted to PNG',
       return { stdout: '' };
     };
     const icons = createBrowserIcons({ platform: 'darwin', exec, tmpdir: folder });
-    const executable = path.join(bundle, 'Contents', 'MacOS', 'Google Chrome');
+    // Spelled as macOS spells it on any platform the test runs on: path.join would use Windows's separators there.
+    const executable = `${bundle}/Contents/MacOS/Google Chrome`;
     assert.deepEqual(await icons({ executables: { chrome: executable } }), {
       chrome: `data:image/png;base64,${Buffer.from('png').toString('base64')}`,
     });
