@@ -5,7 +5,7 @@ import os
 
 from osgeo import gdal
 
-from geocodekit import _opening
+from geocodekit import _encoding, _opening
 
 
 class Unshown(Exception):
@@ -35,14 +35,36 @@ def configure():
 DRIVERS = ["ESRI Shapefile", "GPKG", "GTiff", "GeoJSON", "GeoJSONSeq"]
 
 
+# The encoding a Shapefile's text was found in, by its path and stamp, so it is found once for each version of it;
+# None where the file is read as it declares.
+_encodings = {}
+
+
 def opened(path, flags, table=None):
     """The dataset, or None when no driver of that kind reads it. `table` names one of the several rasters a
-    GeoPackage may hold."""
+    GeoPackage may hold. A Shapefile's text is read in the encoding readgeodata reads it in."""
     try:
         options = _opening.untouched(path, flags, drivers=DRIVERS) + ([] if table is None else ["TABLE=" + table])
+        dataset = gdal.OpenEx(path, flags | gdal.OF_READONLY, allowed_drivers=DRIVERS, open_options=options)
+        if not flags & gdal.OF_VECTOR or dataset.GetDriver().ShortName != "ESRI Shapefile":
+            return dataset
+        encoding = _shapefile_encoding(dataset, path)
+        if encoding is None:
+            return dataset
+        options = options + ["ENCODING=" + encoding]
         return gdal.OpenEx(path, flags | gdal.OF_READONLY, allowed_drivers=DRIVERS, open_options=options)
     except RuntimeError:
         return None
+
+
+def _shapefile_encoding(dataset, path):
+    key = (path, stamp(files(dataset, path)))
+    if key not in _encodings:
+        layer = dataset.GetLayer(0)
+        facts = _encoding.detected(layer)
+        layer.ResetReading()
+        _encodings[key] = facts["name"] if facts["source"] == "detected" else None
+    return _encodings[key]
 
 
 def files(dataset, path):

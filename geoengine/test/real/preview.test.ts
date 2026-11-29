@@ -329,6 +329,19 @@ test("a layer's table is read a page at a time, with or without a place on the m
   assert.deepEqual((await (await open("unplaced.shp")).rows(0)).rows, [["a", 1.5]])
 })
 
+// Guards against the Chinese text of a Shapefile that declares no encoding, or a wrong one, shown as garbled bytes in
+// its field names and its table.
+test("a Shapefile's text is read in the encoding found for it", { skip: missing }, async () => {
+  for (const name of ["县.shp", "乡.shp"]) {
+    const county = await open(name)
+    assert.deepEqual(
+      county.described.fields?.map((field) => field.name),
+      ["名称"],
+    )
+    assert.deepEqual((await county.rows(0)).rows, [["鄂城区"], ["华容区"], ["梁子湖区"]])
+  }
+})
+
 // Guards a GeoPackage's rasters, which a file described by its vector layers alone would hide for good.
 test("a GeoPackage shows each of its layers, vector layers and rasters alike", { skip: missing }, async () => {
   const both = await open("both.gpkg")

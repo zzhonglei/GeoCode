@@ -230,6 +230,23 @@ for name, srs in (("unplaced", None), ("roads", wgs84)):
     layer(made, name, srs, ogr.wkbLineString, [("a", "LINESTRING (0.1 0.1, 0.2 0.2)")])
     made = None
 
+# Chinese text in GBK, as many Shapefiles made in China hold it: one that declares no encoding, and one whose .cpg
+# says UTF-8 against its text.
+for name, cpg in (("县", None), ("乡", "UTF-8")):
+    made = ogr.GetDriverByName("ESRI Shapefile").CreateDataSource(os.path.join(folder, name + ".shp"))
+    created = made.CreateLayer(name, wgs84, ogr.wkbPoint, options=["ENCODING=CP936"])
+    created.CreateField(ogr.FieldDefn("名称", ogr.OFTString))
+    for county in ("鄂城区", "华容区", "梁子湖区"):
+        feature = ogr.Feature(created.GetLayerDefn())
+        feature.SetField("名称", county)
+        feature.SetGeometry(ogr.CreateGeometryFromWkt("POINT (0.1 0.1)"))
+        created.CreateFeature(feature)
+    made = None
+    os.remove(os.path.join(folder, name + ".cpg"))
+    if cpg:
+        with open(os.path.join(folder, name + ".cpg"), "w") as out:
+            out.write(cpg)
+
 side = 0.3515625
 def raster(name, bands, kind, fill):
     made = gdal.GetDriverByName("GTiff").Create(os.path.join(folder, name), 256, 256, bands, kind)
