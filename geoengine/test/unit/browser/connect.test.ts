@@ -7,8 +7,8 @@ import { connect } from "../../../src/browser/connect.ts"
 
 /**
  * A stand-in for the browser MCP server: it answers MCP's handshake, then answers the tool as `tool` says ("ok" with the
- * extension's blank tab current, "shared" with a tab the user shared current, "error" for a tool that failed, or
- * "never" for an extension that never connects). It writes its pid to `pidFile` and each tool call to `pidFile.calls`.
+ * extension's blank tab current, "shared" with a tab the user shared current, "exits" like "ok" but exiting at the
+ * close instead of answering it, "error" for a tool that failed, or "never" for an extension that never connects). It writes its pid to `pidFile` and each tool call to `pidFile.calls`.
  */
 const SERVER = `
 const fs = require("node:fs")
@@ -25,6 +25,7 @@ process.stdin.on("data", (chunk) => {
       process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: "2025-06-18", capabilities: {} } }) + "\\n")
     if (message.method !== "tools/call" || tool === "never") continue
     fs.appendFileSync(pidFile + ".calls", JSON.stringify(message.params.arguments) + "\\n")
+    if (tool === "exits" && message.params.arguments.action === "close") process.exit(1)
     const tabs = tool === "shared" ? "- 0: (current) [Mail](https://mail.example.com/)" : "- 0: (current) [](about:blank)"
     const result = tool === "error"
       ? { isError: true, content: [{ type: "text", text: "Extension connection rejected" }] }
@@ -95,6 +96,14 @@ test("a passed test closes the blank tab it was given, and never a tab the user 
       (await calls()).map((line) => JSON.parse(line)),
       [{ action: "list" }],
     )
+  })
+})
+
+// Guards against a passed test reported as failed because its server ended while closing the blank tab, as an
+// extension might when its last tab closes: the connection was made, and the user would be told otherwise.
+test("a test the extension answered has passed, however the server ends afterwards", async () => {
+  await withServer(async (command) => {
+    assert.deepEqual(await connect(command("exits"), {}, new AbortController().signal), { ok: true })
   })
 })
 

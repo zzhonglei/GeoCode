@@ -9,13 +9,13 @@ export type Outcome =
 /** Long enough to switch to the browser and approve its connect page; the server itself never gives up waiting. */
 export const TIMEOUT_MS = 120_000
 
+/** How long a passed test waits for its blank tab to close before stopping the server anyway. */
+const CLOSING_MS = 5_000
+
 /**
  * The client's name as the kernel's MCP client gives it (kernel/packages/server/src/routes.ts), so the extension, which
  * shows it on its connect page, sees the test and the agent as one client.
  */
-/** How long a passed test waits for its blank tab to close before stopping the server anyway. */
-const CLOSING_MS = 5_000
-
 const CLIENT = { name: "geocode", version: "1" }
 
 /**
@@ -37,6 +37,8 @@ export const connect = (
       windowsHide: true,
     })
     let settled = false
+    // Set once the extension has answered: however the test ends after that, closing its tab, it has passed.
+    let passed = false
     let stderr = ""
     const end = (outcome: Outcome) => {
       if (settled) return
@@ -44,7 +46,7 @@ export const connect = (
       clearTimeout(timer)
       signal.removeEventListener("abort", abort)
       child.kill()
-      resolve(outcome)
+      resolve(passed ? { ok: true } : outcome)
     }
     const timer = setTimeout(
       () => end({ ok: false, code: "timeout", message: "the extension did not connect in two minutes" }),
@@ -95,6 +97,8 @@ export const connect = (
         }
         // Connected. The blank tab the extension opened for the test is closed again, so the test leaves nothing in the
         // user's browser; a tab the user chose to share on the connect page is theirs and stays.
+        passed = true
+        clearTimeout(timer)
         const tabs = message.result?.content?.map((part) => part.text ?? "").join("\n") ?? ""
         const blank = /^- (\d+): \(current\) \[[^\]]*\]\(about:blank\)/m.exec(tabs)
         if (!blank) return end({ ok: true })

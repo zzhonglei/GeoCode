@@ -382,4 +382,40 @@ describe("GeoCode: the browser MCP server", () => {
       }).pipe(Effect.ensuring(Effect.sync(() => (answering = answer)))),
     ),
   )
+
+  // Guards against an allow keyed by the project alone: one given to an ask made for GeoCode's own profile, answered
+  // after the switch, or kept from before it by a project not running at the time, would let the agent into the user's
+  // signed-in browser without asking.
+  it.live("an allow answers for the profile the ask was made for", () =>
+    inKernel(
+      {},
+      Effect.gen(function* () {
+        const before = watches.length
+        const permission = yield* Permission.Service
+        const mcp = yield* Mcp.Service
+        const session = yield* open
+        const pending = yield* permission.assert(call(session.id)).pipe(Effect.forkScoped)
+        const asked = yield* waiting(1)
+        for (let tries = 0; tries < 100 && watches.length === before; tries++) yield* Effect.sleep("20 millis")
+
+        const seen: string[][] = []
+        yield* mcp.transform((editor) => {
+          const found = editor.get(GeoBrowser.SERVER)
+          if (found?.type === "local") seen.push([...found.command])
+        })
+        answering = { command: [ELECTRON, CLI, "--extension"], environment: answer.environment, profile: "user" }
+        for (const watch of watches.slice(before)) watch.enqueue(JSON.stringify({ type: "progress", data: {} }) + "\n")
+        for (let tries = 0; tries < 100 && !seen.at(-1)?.includes("--extension"); tries++) {
+          yield* mcp.reload()
+          yield* Effect.sleep("20 millis")
+        }
+        expect(seen.at(-1)).toContain("--extension")
+
+        yield* permission.reply({ requestID: asked[0].id, reply: "once" })
+        yield* Fiber.join(pending)
+        yield* Effect.sleep("100 millis")
+        expect(yield* permission.allows(call(session.id))).toBe(false)
+      }).pipe(Effect.ensuring(Effect.sync(() => (answering = answer)))),
+    ),
+  )
 })

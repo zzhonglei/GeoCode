@@ -382,10 +382,16 @@ export const capability = (places: Places): Engine.Capability =>
               }
               return yield* new Engine.Failure({ code: outcome.code, message: outcome.message })
             }
+            // Remembered only while the settings still choose this browser: one changed during the test, back to
+            // GeoCode's profile or to the other browser, would otherwise be armed by a test the user left behind.
+            const now = yield* look
+            if (now.mode !== "yours" || now.yours !== state.yours) return {}
             const connected = state.yours ?? undefined
             yield* block
               .update((written) => ({ ...written, connected }))
               .pipe(Effect.mapError((error) => new Engine.Failure({ code: "write-failed", message: error.message })))
+            // Published before the page hears of the pass, so it does not show "not connected" for a moment.
+            yield* look
             return {}
           }),
         // Opens the extension's page in the browser the user's mode drives, not the system's default one, which may

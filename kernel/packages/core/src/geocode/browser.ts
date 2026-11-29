@@ -79,8 +79,13 @@ export const install = (server: Mcp.LocalConfig) => (editor: MCPEditor) => {
  */
 export const isBrowserTool = (action: string) => action.startsWith(`${McpTool.namespace(SERVER)}_`)
 
-/** Projects whose user allowed the browser, until the app quits; every place in a project shares the answer. */
+/**
+ * The projects whose user allowed the browser, each with the profile allowed, until the app quits; every place in a
+ * project shares the answer. An allow for GeoCode's own profile is not one for the user's signed-in browser, nor the
+ * other way, whichever place was running when the settings changed.
+ */
 const allowed = new Set<string>()
+const consent = (project: string, profile: Answer["profile"]) => `${project}\0${profile}`
 
 const UNATTENDED =
   "The browser is not available to a schedule's check, which runs with nobody present to allow it. The check can use other tools; the task the schedule starts can use the browser."
@@ -100,6 +105,8 @@ export const Plugin = define({
     const location = yield* Location.Service
     const permission = yield* Permission.Service
     const bus = yield* Bus.Service
+    // The profile this place's server drives, as GeoEngine last answered; GeoCode's own until it has.
+    let profile: Answer["profile"] = "geocode"
 
     // Where the rules allow the browser, its first call in a project asks; a schedule's check may not use it, nor may
     // the schedule be set up with one: nobody is there to allow it. Upstream settles a check's asks by its own rules,
@@ -112,7 +119,7 @@ export const Plugin = define({
           event.message = UNATTENDED
           return
         }
-        if (event.effect === "allow" && !allowed.has(location.project.id)) event.effect = "ask"
+        if (event.effect === "allow" && !allowed.has(consent(location.project.id, profile))) event.effect = "ask"
       }),
     )
 
@@ -120,15 +127,18 @@ export const Plugin = define({
     // browser's are known from their asking; the bus brings this place's events alone. An allow, here or from the tray,
     // also answers the browser's other asks waiting in this place that the rules now let through, as one allow covers
     // the project: those a user's own rule asks about still ask. A decline is not kept.
-    const asking = new Set<string>()
+    // Each ask's profile as it was asked, so an allow given before a switch stays with the profile it was given for.
+    const asking = new Map<string, Answer["profile"]>()
     yield* bus.subscribe([Permission.Event.Asked, Permission.Event.Replied]).pipe(
       Stream.runForEach((event) => {
         if (event.type === "permission.asked") {
-          if (isBrowserTool(event.data.action)) asking.add(event.data.id)
+          if (isBrowserTool(event.data.action)) asking.set(event.data.id, profile)
           return Effect.void
         }
-        if (!asking.delete(event.data.requestID) || event.data.reply === "reject") return Effect.void
-        allowed.add(location.project.id)
+        const asked = asking.get(event.data.requestID)
+        if (!asking.delete(event.data.requestID) || asked === undefined || event.data.reply === "reject")
+          return Effect.void
+        allowed.add(consent(location.project.id, asked))
         return permission.list().pipe(
           Effect.flatMap((pending) =>
             Effect.forEach(
@@ -151,7 +161,6 @@ export const Plugin = define({
     // The server as GeoEngine last said to start it; the settings can change it while the project runs, as when the
     // user switches to their own browser, and a reload starts it again as it now is.
     let server: Mcp.LocalConfig | undefined
-    let profile: Answer["profile"] | undefined
     yield* ctx.mcp.transform((editor) => {
       if (server) install(server)(editor)
     })
@@ -160,9 +169,7 @@ export const Plugin = define({
       Effect.flatMap((answer) => {
         const next = answer === null ? undefined : config(answer, location.directory, Global.Path.data)
         if (next?.command.join("\0") === server?.command.join("\0")) return Effect.void
-        // An allow given for GeoCode's own profile is not one for the user's signed-in browser, nor the other way.
-        if (answer !== null && profile !== undefined && answer.profile !== profile) allowed.delete(location.project.id)
-        profile = answer?.profile ?? profile
+        if (answer !== null) profile = answer.profile
         server = next
         return answer === null
           ? Effect.logInfo("GeoCode's browser is not added: no Chrome or Edge, or the app was built without it").pipe(
