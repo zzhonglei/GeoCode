@@ -1,7 +1,7 @@
 import React from 'react';
 import { z } from 'zod';
 
-import { getDesktopBridge } from '@/lib/desktop';
+import { getDesktopBridge, invokeDesktop } from '@/lib/desktop';
 import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import {
@@ -12,6 +12,8 @@ import {
   withGeoStatusEvent,
   withGeoStatusSnapshot,
   type BasemapStatus,
+  type BrowserChannel,
+  type BrowserStatus,
   type GeoStatuses,
   type PythonGate,
   type PreparingGate,
@@ -132,6 +134,64 @@ export const configureBasemap = (change: BasemapChange) => request('/api/geocode
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(change),
 });
+
+const BROWSER_PATH = '/api/geocode/browser';
+
+/** Whose profile the agent browses with, and which browser is the user's; the outcome arrives as a status. */
+export const configureBrowser = (change: { mode?: BrowserStatus['mode']; yours?: BrowserChannel }) =>
+  request(BROWSER_PATH, doneSchema, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(change),
+  });
+
+/** GeoEngine looks again for the browsers and the extension; the outcome arrives as a status. */
+export const recheckBrowser = () => request(`${BROWSER_PATH}/recheck`, doneSchema, { method: 'POST' });
+
+/** Opens the extension's page in the Chrome Web Store, in the user's browser rather than the system's default one. */
+export const installBrowserExtension = () => request(`${BROWSER_PATH}/install`, doneSchema, { method: 'POST' });
+
+const connectLineSchema = z.object({
+  type: z.literal('result'),
+  ok: z.boolean(),
+  error: z.object({ code: z.string(), message: z.string() }).optional(),
+});
+
+/** How a connection test ended; `aborted` when the page stopped it. */
+export type ConnectEnd = { ok: true } | { ok: false; code: string; reason: string };
+
+/**
+ * Connects once to the user's browser through the extension, waiting while they approve it there; the outcome is also
+ * in the status, which remembers a browser that connected. Aborting the signal cancels the test.
+ */
+export const connectBrowser = async (signal: AbortSignal): Promise<ConnectEnd> => {
+  const response = await runtimeFetch(`${BROWSER_PATH}/connect`, { method: 'POST', signal })
+    .catch((error) => ({ error: error instanceof Error ? error.message : String(error) }));
+  if ('error' in response) return { ok: false, code: signal.aborted ? 'aborted' : 'unavailable', reason: response.error };
+  if (!response.ok) return { ok: false, code: 'unavailable', reason: `GeoEngine request failed (${response.status})` };
+  const text = await response.text().catch(() => '');
+  for (const line of text.split('\n').reverse()) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const parsed = connectLineSchema.safeParse(raw);
+    if (!parsed.success) continue;
+    if (parsed.data.ok) return { ok: true };
+    return { ok: false, code: parsed.data.error?.code ?? 'failed', reason: parsed.data.error?.message ?? '' };
+  }
+  return { ok: false, code: signal.aborted ? 'aborted' : 'unavailable', reason: 'the connection to GeoEngine ended' };
+};
+
+const iconsSchema = z.record(z.string(), z.string().nullable());
+
+/** The icon each browser found carries on this computer, read by the app; none outside the desktop app. */
+export const fetchBrowserIcons = async (): Promise<Record<string, string | null>> => {
+  const parsed = iconsSchema.safeParse(await invokeDesktop('geocode_browser_icons').catch(() => null));
+  return parsed.success ? parsed.data : {};
+};
 
 const pickedSchema = z.string().min(1);
 

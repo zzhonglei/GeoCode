@@ -45,4 +45,14 @@ export const registerGeoEngine = (app, { geoEngine, broadcast }) => {
     // What the body names of a change, and nothing it does not: GeoEngine leaves the rest as written.
     ['source', 'openfreemap', 'versatiles', 'tianditu', 'custom'].flatMap((key) => (req.body?.[key] === undefined ? [] : [[key, req.body[key]]])),
   )));
+
+  // Whose profile the agent browses with and which browser is the user's; the browsers and the extension found again;
+  // the extension's page in the Chrome Web Store, opened in the user's browser.
+  app.put('/api/geocode/browser', express.json({ limit: '64kb' }), (req, res) => answer(res, 'browser.configure', Object.fromEntries(
+    ['mode', 'yours'].flatMap((key) => (req.body?.[key] === undefined ? [] : [[key, req.body[key]]])),
+  )));
+  app.post('/api/geocode/browser/recheck', (_req, res) => answer(res, 'browser.recheck'));
+  app.post('/api/geocode/browser/install', (_req, res) => answer(res, 'browser.install'));
+  // Waits for the user to approve the connection in their browser; leaving the page's request cancels it.
+  app.post('/api/geocode/browser/connect', (_req, res) => streamGeoEngine(res, geoEngine, 'browser.connect', {}));
 };

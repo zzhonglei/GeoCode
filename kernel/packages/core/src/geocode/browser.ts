@@ -26,34 +26,45 @@ export const hidden = [
   "browser_resize",
 ].map((tool) => ({ action: McpTool.name(SERVER, tool), resource: "*", effect: "deny" }) as const)
 
-/** GeoEngine's `browser.server` (geoengine/src/browser/index.ts): how the server starts, or null where it cannot. */
+/**
+ * GeoEngine's `browser.server` (geoengine/src/browser/index.ts): how the server starts, and whose browser profile it
+ * drives, GeoCode's own or the user's through Playwright's extension; or null where it cannot start.
+ */
 const Answer = Schema.NullOr(
   Schema.Struct({
     command: Schema.Array(Schema.String),
     environment: Schema.Struct({ ELECTRON_RUN_AS_NODE: Schema.Literal("1") }),
+    profile: Schema.Literals(["geocode", "user"]),
   }),
 )
 type Answer = NonNullable<typeof Answer.Type>
 const decode = Schema.decodeUnknownEffect(Answer)
 
 /**
- * The server for the project in `directory`: one browser profile for every project, in GeoCode's data directory, and
- * what the browser downloads in the project's downloads folder. The page after each action is not written to that
- * folder as a file; the agent reads the page when it needs to.
+ * How long a call to the user's browser may take. A call waits there while the extension connects, which it never
+ * does once the extension is removed or its approval revoked; without this the kernel's own limit is twelve hours.
+ * Above Playwright's minute for a page to load.
+ */
+export const USER_BROWSER_TIMEOUT = 5 * 60 * 1000
+
+/**
+ * The server for the project in `directory`: GeoCode's one browser profile for every project, in its data directory,
+ * unless it drives the user's browser; what the browser downloads in the project's downloads folder. The page after
+ * each action is not written to that folder as a file; the agent reads the page when it needs to.
  */
 export const config = (answer: Answer, directory: string, data: string) =>
   new Mcp.LocalConfig({
     type: "local",
     command: [
       ...answer.command,
-      "--user-data-dir",
-      path.join(data, "browser"),
+      ...(answer.profile === "geocode" ? ["--user-data-dir", path.join(data, "browser")] : []),
       "--output-dir",
       path.join(directory, "downloads"),
       "--snapshot-mode",
       "none",
     ],
     environment: { ...answer.environment },
+    ...(answer.profile === "user" ? { timeout: new Mcp.TimeoutConfig({ execution: USER_BROWSER_TIMEOUT }) } : {}),
   })
 
 /** Adds `server` where the user's config has no server of the name, whose own then stands in its place. */
@@ -137,15 +148,35 @@ export const Plugin = define({
       Effect.forkScoped({ startImmediately: true }),
     )
 
-    // Forked: GeoEngine, starting alongside, answers once it is up, and the project need not wait for it.
-    yield* GeoEngine.call("browser.server", {}).pipe(
+    // The server as GeoEngine last said to start it; the settings can change it while the project runs, as when the
+    // user switches to their own browser, and a reload starts it again as it now is.
+    let server: Mcp.LocalConfig | undefined
+    let profile: Answer["profile"] | undefined
+    yield* ctx.mcp.transform((editor) => {
+      if (server) install(server)(editor)
+    })
+    const follow = GeoEngine.call("browser.server", {}).pipe(
       Effect.flatMap((result) => decode(result)),
-      Effect.flatMap((answer) =>
-        answer === null
-          ? Effect.logInfo("GeoCode's browser is not added: no Chrome or Edge, or the app was built without it")
-          : ctx.mcp.transform(install(config(answer, location.directory, Global.Path.data))),
-      ),
+      Effect.flatMap((answer) => {
+        const next = answer === null ? undefined : config(answer, location.directory, Global.Path.data)
+        if (next?.command.join("\0") === server?.command.join("\0")) return Effect.void
+        // An allow given for GeoCode's own profile is not one for the user's signed-in browser, nor the other way.
+        if (answer !== null && profile !== undefined && answer.profile !== profile) allowed.delete(location.project.id)
+        profile = answer?.profile ?? profile
+        server = next
+        return answer === null
+          ? Effect.logInfo("GeoCode's browser is not added: no Chrome or Edge, or the app was built without it").pipe(
+              Effect.andThen(ctx.mcp.reload()),
+            )
+          : ctx.mcp.reload()
+      }),
       Effect.catch((failure) => Effect.logWarning("GeoCode's browser is not available", failure.message)),
+    )
+    // Forked: GeoEngine, starting alongside, answers once it is up, and the project need not wait for it. Its watch
+    // stays open while the project runs, telling of each change to the browser's settings and what it finds.
+    yield* follow.pipe(
+      Effect.andThen(GeoEngine.call("browser.watch", {}, () => follow)),
+      Effect.catch((failure) => Effect.logWarning("GeoCode's browser no longer follows its settings", failure.message)),
       Effect.forkScoped,
     )
   }),

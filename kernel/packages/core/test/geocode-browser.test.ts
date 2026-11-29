@@ -29,20 +29,32 @@ import { testEffect } from "./lib/effect"
 
 const ELECTRON = "/nonexistent/GeoCode"
 const CLI = "/nonexistent/browser-mcp/node_modules/@playwright/mcp/cli.js"
-const answer = { command: [ELECTRON, CLI, "--browser", "chrome"], environment: { ELECTRON_RUN_AS_NODE: "1" } } as const
+const answer = {
+  command: [ELECTRON, CLI, "--browser", "chrome"],
+  environment: { ELECTRON_RUN_AS_NODE: "1" },
+  profile: "geocode",
+} as const
 
 /** The GeoEngine methods the kernel called. */
 const asked: string[] = []
+/** What browser.server answers now: the settings can change it while the kernel runs. */
+let answering: unknown = answer
+/** The browser.watch calls held open, one for each running place, to tell of a change through. */
+const watches: ReadableStreamDefaultController<string>[] = []
 let server: ReturnType<typeof Bun.serve>
 beforeAll(() => {
-  // Stands in for the shell server's geo tool route, GeoEngine answering browser.server.
+  // Stands in for the shell server's geo tool route, GeoEngine answering browser.server and holding browser.watch open.
   server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
+    // A watch says nothing until a change, and Bun would end a request quiet for 10 seconds.
+    idleTimeout: 0,
     fetch: async (request) => {
       const body = Schema.decodeUnknownSync(Schema.Struct({ method: Schema.String }))(await request.json())
       asked.push(body.method)
-      const result = body.method === "browser.server" ? answer : null
+      if (body.method === "browser.watch")
+        return new Response(new ReadableStream<string>({ start: (controller) => void watches.push(controller) }))
+      const result = body.method === "browser.server" ? answering : null
       return new Response(JSON.stringify({ type: "result", ok: true, result }) + "\n")
     },
   })
@@ -317,6 +329,57 @@ describe("GeoCode: the browser MCP server", () => {
           "deny",
         )
       }),
+    ),
+  )
+
+  // Guards against a running project kept on the browser it started with after the user switches to their own, and
+  // against the user's browser driven with GeoCode's profile, which Playwright's extension mode does not take.
+  // Also guards against an allow given for GeoCode's own profile standing for the user's signed-in browser, and against
+  // a call to the user's browser waiting the kernel's twelve hours for an extension that is gone.
+  it.live("starts the server again as GeoEngine now says, once its watch tells of a change", () =>
+    inKernel(
+      {},
+      Effect.gen(function* () {
+        // Counted first: this place opens its watch as it starts.
+        const before = watches.length
+        const permission = yield* Permission.Service
+        const session = yield* open
+        const allowing = yield* permission.assert(call(session.id)).pipe(Effect.forkScoped)
+        const asked = yield* waiting(1)
+        yield* permission.reply({ requestID: asked[0].id, reply: "once" })
+        yield* Fiber.join(allowing)
+        expect(yield* allowsSoon(call(session.id))).toBe(true)
+
+        const mcp = yield* Mcp.Service
+        const directory = (yield* Location.Service).directory
+        const seen: Types.DeepMutable<McpConfig.ServerConfig>[] = []
+        yield* mcp.transform((editor) => {
+          const found = editor.get(GeoBrowser.SERVER)
+          if (found) seen.push(structuredClone(found))
+        })
+        /** The server's command as the kernel holds it now. */
+        const command = Effect.gen(function* () {
+          yield* mcp.reload()
+          const last = seen.at(-1)
+          return last?.type === "local" ? last.command : undefined
+        })
+        const yours = [ELECTRON, CLI, "--browser", "msedge", "--extension", "--session-name", "GeoCode"]
+        for (let tries = 0; tries < 100 && watches.length === before; tries++) yield* Effect.sleep("20 millis")
+        expect((yield* command)?.slice(0, 4)).toEqual([...answer.command])
+
+        answering = { command: yours, environment: answer.environment, profile: "user" }
+        for (const watch of watches.slice(before)) watch.enqueue(JSON.stringify({ type: "progress", data: {} }) + "\n")
+        const expected = [...yours, "--output-dir", path.join(directory, "downloads"), "--snapshot-mode", "none"]
+        let now = yield* command
+        for (let tries = 0; tries < 100 && now?.join(" ") !== expected.join(" "); tries++) {
+          yield* Effect.sleep("20 millis")
+          now = yield* command
+        }
+        expect(now).toEqual(expected)
+        const last = seen.at(-1)
+        expect(last?.type === "local" ? last.timeout?.execution : undefined).toBe(GeoBrowser.USER_BROWSER_TIMEOUT)
+        expect(yield* permission.allows(call(session.id))).toBe(false)
+      }).pipe(Effect.ensuring(Effect.sync(() => (answering = answer)))),
     ),
   )
 })

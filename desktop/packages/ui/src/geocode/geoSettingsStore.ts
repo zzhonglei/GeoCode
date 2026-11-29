@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { useAgentsStore } from '@/stores/useAgentsStore';
 import { useUIStore } from '@/stores/useUIStore';
 
-type GeoDomain = 'qgis' | 'gee' | 'basemap';
+type GeoDomain = 'qgis' | 'gee' | 'basemap' | 'browser';
 
 type GeoSettingsState = {
   /** An environment whose details the Work environment page should open; the page takes it and clears it. */

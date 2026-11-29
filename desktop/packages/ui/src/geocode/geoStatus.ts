@@ -238,6 +238,48 @@ export const basemapStatusOf = (statuses: GeoStatuses): BasemapStatus | undefine
 
 export type Light = 'ready' | 'checking' | 'idle' | 'failed';
 
+// State in geoengine/src/browser/index.ts.
+const browserChannels = z.enum(['chrome', 'msedge']);
+const browserSchema = z.object({
+  mode: z.enum(['isolated', 'yours']),
+  browsers: z.array(browserChannels),
+  executables: z.record(z.string(), z.string()),
+  yours: browserChannels.nullable(),
+  extension: z.object({ profile: z.string(), name: z.string() }).nullable(),
+  connected: z.boolean(),
+  invalid: z.string().optional(),
+});
+
+export type BrowserStatus = z.infer<typeof browserSchema>;
+export type BrowserChannel = z.infer<typeof browserChannels>;
+
+/** Chrome and Edge, in the order GeoEngine prefers them. */
+export const BROWSER_CHANNELS = browserChannels.options;
+
+/** GeoCode's browser as the settings choose it; undefined before GeoEngine reports it, or as a value this interface cannot read. */
+export const browserStatusOf = (statuses: GeoStatuses): BrowserStatus | undefined => {
+  const parsed = browserSchema.safeParse(statuses.browser?.value);
+  return parsed.success ? parsed.data : undefined;
+};
+
+/**
+ * What keeps the browser from being used as chosen: neither Chrome nor Edge is installed, the settings are written
+ * wrong, or the user's browser is chosen but has not connected through the extension, while the agent browses with
+ * GeoCode's own profile.
+ */
+export type BrowserFault = 'none' | 'invalid' | 'unverified';
+
+export const browserFaultOf = (status: BrowserStatus | undefined): BrowserFault | undefined => {
+  if (!status) return undefined;
+  if (status.browsers.length === 0) return 'none';
+  if (status.invalid !== undefined) return 'invalid';
+  return status.mode === 'yours' && !status.connected ? 'unverified' : undefined;
+};
+
+/** As the basemap's: ready out of the box, so the card and the header show a light only once something needs doing. */
+export const browserLightOf = (status: BrowserStatus | undefined): Light | undefined =>
+  browserFaultOf(status) ? 'failed' : undefined;
+
 /** Why no basemap is drawn: the block is written wrong, the offline basemap's files are missing, its tiles do not load. */
 export type BasemapFault = 'invalid' | 'missing' | 'unreachable';
 

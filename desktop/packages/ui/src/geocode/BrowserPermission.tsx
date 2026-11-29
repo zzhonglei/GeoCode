@@ -8,12 +8,19 @@ import { cn } from '@/lib/utils';
 import type { PermissionReply } from '@/types/permission';
 
 import { browserText } from './browser';
+import { useGeoStatuses } from './geoEngineClient';
+import { browserStatusOf } from './geoStatus';
 
-/** The browser's permission card: GeoCode asks to use it, whatever the call. */
+/**
+ * The browser's permission card: GeoCode asks to use it, whatever the call; the user's own browser by that name, once
+ * the settings choose it and it has connected, as the kernel then starts it (geoengine/src/browser/index.ts).
+ */
 export const BrowserPermission: React.FC = () => {
   // Subscribed so the card follows a change of language.
   const locale = useI18nStore((state) => state.locale);
-  return <div className="typography-meta px-2 py-2 text-foreground">{browserText(locale).ask}</div>;
+  const status = browserStatusOf(useGeoStatuses());
+  const text = browserText(locale);
+  return <div className="typography-meta px-2 py-2 text-foreground">{status?.mode === 'yours' && status.connected ? text.askYours : text.ask}</div>;
 };
 
 /**

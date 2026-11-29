@@ -7,12 +7,13 @@ import type { Locale } from '@/lib/i18n';
  */
 export const isBrowserAction = (action: string) => action.startsWith('playwright_');
 
-type Texts = { name: string; ask: string; allow: string };
+/** `askYours` while the agent works in the user's own browser, with their sign-ins. */
+type Texts = { name: string; ask: string; askYours: string; allow: string };
 
 const TEXT: { en: Texts } & Partial<Record<Locale, Texts>> = {
-  en: { name: 'Use a browser', ask: 'GeoCode asks to use a browser.', allow: 'Allow' },
-  'zh-CN': { name: '使用浏览器', ask: 'GeoCode 请求使用浏览器。', allow: '允许' },
-  'zh-TW': { name: '使用瀏覽器', ask: 'GeoCode 請求使用瀏覽器。', allow: '允許' },
+  en: { name: 'Use a browser', ask: 'GeoCode asks to use a browser.', askYours: 'GeoCode asks to use your browser.', allow: 'Allow' },
+  'zh-CN': { name: '使用浏览器', ask: 'GeoCode 请求使用浏览器。', askYours: 'GeoCode 请求使用你的浏览器。', allow: '允许' },
+  'zh-TW': { name: '使用瀏覽器', ask: 'GeoCode 請求使用瀏覽器。', askYours: 'GeoCode 請求使用你的瀏覽器。', allow: '允許' },
 };
 
 /** The browser's card in the interface's language. */

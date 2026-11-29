@@ -1493,6 +1493,7 @@ import { assertDesktopCommandOpen } from './geocode/closed-commands.mjs'; // Geo
 import { isMadeJumpListLink, jumpListSessionLinks } from './geocode/jump-list.mjs'; // GeoCode: see handleDeepLinks
 import { localClientToken, localServerPassword, mintLocalClientToken } from './geocode/local-access.mjs'; // GeoCode: see spawnLocalServer and readDesktopLocalClientToken
 import { geoEngineFailure, geoEngineRequest, geoEngineStatuses, onGeoEngineStatus, startGeoEngine, stopGeoEngine } from './geocode/geoengine.mjs'; // GeoCode: see resolveInitialUrl, shutdownBackgroundServices, handleInvoke, startWebUiServer and the startup failure
+import { browserIcons } from './geocode/browser-icons.mjs'; // GeoCode: see handleInvoke
 import { openInQgis } from './geocode/open-in-qgis.mjs'; // GeoCode: see handleInvoke
 
 // Merge the user's login-shell env (PATH, etc.) into this process before we
@@ -4302,6 +4303,9 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
 
     case 'geocode_open_in_qgis': // GeoCode: a file in the QGIS set up in Settings, for the files view's Open In menu
       return openInQgis(args.filePath, geoEngineStatuses().qgis);
+
+    case 'geocode_browser_icons': // GeoCode: the icons of the browsers GeoEngine found, for the Browser settings page
+      return browserIcons(geoEngineStatuses().browser, (file, options) => app.getFileIcon(file, options));
 
     case 'desktop_get_launch_at_login': {
       if (process.platform === 'linux') {

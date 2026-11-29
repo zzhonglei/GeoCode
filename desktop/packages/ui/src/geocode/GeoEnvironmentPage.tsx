@@ -6,12 +6,15 @@ import { useI18n } from '@/lib/i18n';
 import { BasemapDetails } from './BasemapDetails';
 import { BasemapLogo } from './BasemapLogo';
 import { basemapLineOf, basemapText } from './basemapText';
+import { BrowserDetails } from './BrowserDetails';
+import { BrowserLogo } from './BrowserLogo';
+import { browserLineOf, browserPageText } from './browserPageText';
 import { GeeDetails } from './GeeDetails';
 import { GeeLogo } from './GeeLogo';
 import { geeText } from './geeText';
 import { useGeoStatuses } from './geoEngineClient';
 import { useGeoSettingsStore } from './geoSettingsStore';
-import { basemapLightOf, basemapStatusOf, geeStatusOf, lightOf, qgisStatusOf, type QgisView } from './geoStatus';
+import { basemapLightOf, basemapStatusOf, browserLightOf, browserStatusOf, geeStatusOf, lightOf, qgisStatusOf, type QgisView } from './geoStatus';
 import { LightPill, QgisDetails } from './QgisDetails';
 import { QgisLogo } from './QgisLogo';
 import { qgisText, releaseOf, type QgisText } from './qgisText';
@@ -46,6 +49,7 @@ export const GeoEnvironmentPage: React.FC = () => {
     return <QgisDetails status={status} revision={statuses.qgis?.revision ?? -1} onBack={() => setOpen(null)} />;
   }
   if (open === 'basemap') return <BasemapDetails onBack={() => setOpen(null)} />;
+  if (open === 'browser') return <BrowserDetails onBack={() => setOpen(null)} />;
   if (open === 'gee') {
     return (
       <GeeDetails
@@ -62,6 +66,8 @@ export const GeoEnvironmentPage: React.FC = () => {
   const geeLight = gee ? lightOf(gee.status) : undefined;
   const basemap = basemapStatusOf(statuses);
   const basemapWords = basemapText(locale);
+  const browser = browserStatusOf(statuses);
+  const browserWords = browserPageText(locale);
 
   // Every card has a description and a last line whatever its state, so a change of state moves nothing on the page.
   return (
@@ -92,6 +98,14 @@ export const GeoEnvironmentPage: React.FC = () => {
           badges={<LightPill light={basemapLightOf(basemap)} text={text} />}
           footer={<CardLine>{basemapLineOf(basemap, basemapWords)}</CardLine>}
           onOpen={() => setOpen('basemap')}
+        />
+        <SettingsCard
+          icon={<BrowserLogo className="size-5" />}
+          title={browserWords.title}
+          description={browserWords.cardDescription}
+          badges={<LightPill light={browserLightOf(browser)} text={text} />}
+          footer={<CardLine>{browserLineOf(browser, browserWords)}</CardLine>}
+          onOpen={() => setOpen('browser')}
         />
       </div>
     </SettingsPageLayout>

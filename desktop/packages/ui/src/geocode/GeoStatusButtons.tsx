@@ -7,12 +7,14 @@ import { useWaitingBlink } from '@/hooks/useDurationTicker';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/stores/useUIStore';
+import { BrowserLogo } from './BrowserLogo';
+import { browserPageText } from './browserPageText';
 import { GeeLogo } from './GeeLogo';
 import { GeeStatusDetails } from './GeeStatusDetails';
 import { geeLabel, geeText } from './geeText';
 import { useGeoStatuses } from './geoEngineClient';
 import { useGeoSettingsStore } from './geoSettingsStore';
-import { DOT_CLASS, geeStatusOf, lightOf, qgisStatusOf } from './geoStatus';
+import { browserFaultOf, browserStatusOf, DOT_CLASS, geeStatusOf, lightOf, qgisStatusOf } from './geoStatus';
 import { QgisLogo } from './QgisLogo';
 import { QgisStatusDetails } from './QgisStatusDetails';
 import { QGIS_STATUS, qgisText } from './qgisText';
@@ -75,7 +77,11 @@ const GeoIndicator: React.FC<{
   );
 };
 
-/** The environments' indicators in the window header, QGIS then Google Earth Engine; each only once GeoEngine reports it. */
+/**
+ * The environments' indicators in the window header, QGIS then Google Earth Engine, each once GeoEngine reports it; the
+ * browser's only while the user's own browser waits to connect or its settings are written wrong: it works out of the
+ * box, and a computer without Chrome or Edge is told so on its settings page, not by a light that never goes out.
+ */
 export const GeoStatusButtons: React.FC<{ className?: string }> = ({ className }) => {
   const { locale } = useI18n();
   const text = qgisText(locale);
@@ -83,8 +89,11 @@ export const GeoStatusButtons: React.FC<{ className?: string }> = ({ className }
   const statuses = useGeoStatuses();
   const qgis = React.useMemo(() => qgisStatusOf(statuses), [statuses]);
   const gee = React.useMemo(() => geeStatusOf(statuses), [statuses]);
+  const browserFault = browserFaultOf(React.useMemo(() => browserStatusOf(statuses), [statuses]));
+  const browserNeeds = browserFault === 'unverified' || browserFault === 'invalid' ? browserFault : undefined;
+  const browserWords = browserPageText(locale);
 
-  const manage = (domain: 'qgis' | 'gee') => ({
+  const manage = (domain: 'qgis' | 'gee' | 'browser') => ({
     text: text.manage,
     open: () => {
       useGeoSettingsStore.getState().request(domain);
@@ -116,6 +125,17 @@ export const GeoStatusButtons: React.FC<{ className?: string }> = ({ className }
           label={geeLabel(gee)}
           details={<GeeStatusDetails status={gee} text={text} quota={quota} />}
           manage={manage('gee')}
+          className={className}
+        />
+      ) : null}
+      {browserNeeds ? (
+        <GeoIndicator
+          name={browserWords.title}
+          logo={BrowserLogo}
+          status="failed"
+          label={text.lights.failed}
+          details={<p className="typography-meta text-muted-foreground">{browserWords.faults[browserNeeds]}</p>}
+          manage={manage('browser')}
           className={className}
         />
       ) : null}

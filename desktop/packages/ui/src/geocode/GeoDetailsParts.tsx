@@ -9,8 +9,9 @@ import { cn } from '@/lib/utils';
 import type { Light } from './geoStatus';
 
 /**
- * The parts the settings pages of QGIS and Google Earth Engine share: the overview's backdrop, the check drawn step by
- * step with its verdict, and what GeoCode uses the software for. Each part keeps its height whatever the state.
+ * The parts the settings pages of QGIS, Google Earth Engine and the browser share: the overview's backdrop, the check
+ * drawn step by step with its verdict, and what GeoCode uses the software for. Each part keeps its height whatever the
+ * state.
  */
 
 /** The colour of a light, for the overview's texture and glow; `ready` is the software's own. */
@@ -53,13 +54,39 @@ const Graticule: React.FC<{ className: string }> = ({ className }) => {
   );
 };
 
+/** Browser windows overlapping, a route dashed across each, as behind the browser's overview. */
+const WINDOWS = [
+  { x: 150, y: 26, scale: 1, opacity: 0.9 },
+  { x: 176, y: 52, scale: 1, opacity: 0.7 },
+  { x: 202, y: 78, scale: 1, opacity: 0.5 },
+  { x: 110, y: 96, scale: 0.8, opacity: 0.35 },
+];
+
+const Windows: React.FC<{ className: string }> = ({ className }) => (
+  <svg viewBox="0 0 360 220" fill="none" stroke="currentColor" strokeWidth="1" className={cn('absolute -end-8 -top-9 h-[220px] w-[360px]', className)}>
+    {WINDOWS.map(({ x, y, scale: s, opacity }) => (
+      <g key={`${x} ${y}`} opacity={opacity}>
+        <rect x={x} y={y} width={150 * s} height={104 * s} rx="10" />
+        <path d={`M${x} ${y + 18 * s}H${x + 150 * s}`} />
+        {[11, 19, 27].map((dx) => <circle key={dx} cx={x + dx * s} cy={y + 9 * s} r="2.2" />)}
+        <path
+          d={`M${x + 14 * s} ${y + 82 * s} L${x + 46 * s} ${y + 56 * s} L${x + 78 * s} ${y + 70 * s} L${x + 120 * s} ${y + 38 * s}`}
+          strokeDasharray="3 4"
+        />
+      </g>
+    ))}
+  </svg>
+);
+
+const TEXTURES = { contours: Contours, graticule: Graticule, windows: Windows } as const;
+
 /**
  * Behind the overview's upper part: a glow from its top corner, and a texture on its right fading towards the text,
  * both in the colour of the light. Decoration only.
  */
-export const OverviewBackdrop: React.FC<{ light: Light; ready: string; texture: 'contours' | 'graticule' }> = ({ light, ready, texture }) => {
+export const OverviewBackdrop: React.FC<{ light: Light; ready: string; texture: keyof typeof TEXTURES }> = ({ light, ready, texture }) => {
   const tint = tintOf(light, ready);
-  const Texture = texture === 'contours' ? Contours : Graticule;
+  const Texture = TEXTURES[texture];
   return (
     <>
       <div
@@ -95,14 +122,14 @@ const DOT_CLASS = {
   skipped: 'border-dashed border-[var(--interactive-border-hover)] bg-[var(--surface-background)] text-muted-foreground',
 } satisfies Record<StepMark, string>;
 
-/** Six steps to a row for QGIS, four for Earth Engine; a column below the container's @xl. */
-const ROW_CLASS = { 4: '@xl:grid-cols-4', 6: '@xl:grid-cols-6' } as const;
+/** Six steps to a row for QGIS, four for Earth Engine, three for the browser; a column below the container's @xl. */
+const ROW_CLASS = { 3: '@xl:grid-cols-3', 4: '@xl:grid-cols-4', 6: '@xl:grid-cols-6' } as const;
 
 /** Where the row's line starts and ends: at the first and last dots, half a column in. */
-const LINE_INSET = { 4: 'start-[12.5%] end-[12.5%]', 6: 'start-[8.333%] end-[8.333%]' } as const;
+const LINE_INSET = { 3: 'start-[16.667%] end-[16.667%]', 4: 'start-[12.5%] end-[12.5%]', 6: 'start-[8.333%] end-[8.333%]' } as const;
 
 /** The steps of a check in order, a line joining them, green as far as the last step passed or the one that failed. */
-export const CheckSteps: React.FC<{ steps: readonly CheckStep[]; columns: 4 | 6 }> = ({ steps, columns }) => {
+export const CheckSteps: React.FC<{ steps: readonly CheckStep[]; columns: 3 | 4 | 6 }> = ({ steps, columns }) => {
   const blink = useWaitingBlink(steps.some((step) => step.mark === 'busy'));
   const reached = steps.reduce((last, step, i) => (step.mark === 'done' || step.mark === 'failed' ? i : last), 0);
   const share = `${(reached / (steps.length - 1)) * 100}%`;
