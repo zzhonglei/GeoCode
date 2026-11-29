@@ -1,0 +1,23 @@
+{
+  "client_id": "https://zzhonglei.github.io/GeoCode/oauth/client.json",
+  "client_name": "GeoCode",
+  "client_uri": "https://github.com/zzhonglei/GeoCode",
+  "logo_uri": "https://zzhonglei.github.io/GeoCode/oauth/logo.png",
+  "application_type": "native",
+  "redirect_uris": [
+    "http://127.0.0.1/callback",
+    "http://localhost/callback",
+    "http://127.0.0.1/mcp/oauth/callback"
+  ],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none",
+  "token_endpoint_auth_methods_supported": [
+    "none"
+  ]
+}

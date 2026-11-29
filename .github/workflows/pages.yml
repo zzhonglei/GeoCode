@@ -1,0 +1,54 @@
+# Publishes GeoCode's OAuth client metadata document, with the app's icon it names, at
+# https://zzhonglei.github.io/GeoCode/oauth/. MCP servers that support Client ID Metadata Documents take that URL as
+# GeoCode's client ID (CLIENT_METADATA_URL in kernel/packages/core/src/mcp/oauth.ts), so the address must never change:
+# a user's authorization is held under it. The repository's Pages must be set to deploy from GitHub Actions.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/pages/**
+      - .github/workflows/pages.yml
+      - desktop/packages/web/public/pwa-512.png
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/pages
+            desktop/packages/web/public/pwa-512.png
+          sparse-checkout-cone-mode: false
+
+      # Assembled apart: the upload leaves out any folder named .github.
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/oauth
+          cp .github/pages/oauth/client.json _site/oauth/client.json
+          cp desktop/packages/web/public/pwa-512.png _site/oauth/logo.png
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

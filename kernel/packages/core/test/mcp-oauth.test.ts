@@ -551,6 +551,20 @@ describe("MCP OAuth", () => {
       })
     })
 
+    // --- GeoCode: the login a server reading GeoCode's document sees ---
+    // Guards against every server that reads the document refusing GeoCode's login: it requires the client ID to be
+    // the document's own address, and the callback to be one the document lists, the loopback port aside.
+    test("GeoCode: a login sends the client ID and a callback its published document names", async () => {
+      const { server } = authorizationServer(cimd)
+      const { url } = await Effect.runPromise(Effect.scoped(start(server))).finally(() => server.stop(true))
+      const document = await Bun.file(new URL("../../../../.github/pages/oauth/client.json", import.meta.url)).json()
+      expect(url.searchParams.get("client_id")).toBe(document.client_id)
+      const callback = new URL(url.searchParams.get("redirect_uri")!)
+      callback.port = ""
+      expect(document.redirect_uris).toContain(callback.toString())
+    })
+    // --- /GeoCode ---
+
     test("registers dynamically when the server does not accept public clients", async () => {
       const { server, registrations } = authorizationServer({
         client_id_metadata_document_supported: true,
