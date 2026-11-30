@@ -272,6 +272,7 @@ Important:
     placeholders: [
       { key: 'todo_text', description: 'Todo text selected by the user.' },
     ],
+    // GeoCode: in the words of geographic work rather than of a code repository; a template takes no marker inside
     template: `You are starting from a project todo item.
 Todo: {{todo_text}}
 Your job right now is to produce a thorough implementation plan for this todo, not to implement it yet. Optimize for a well-considered plan, not a fast one.
@@ -310,6 +311,7 @@ Final plan:
       { key: 'plan_title', description: 'Current plan title.' },
       { key: 'plan_path', description: 'Absolute path to the saved plan file.' },
     ],
+    // GeoCode: in the words of geographic work rather than of a code repository; a template takes no marker inside
     template: `You are starting from an existing implementation plan.
 Plan title: {{plan_title}}
 This plan is stored in the file: {{plan_path}}
@@ -350,6 +352,7 @@ Final step:
       { key: 'plan_title', description: 'Current plan title.' },
       { key: 'plan_path', description: 'Absolute path to the saved plan file.' },
     ],
+    // GeoCode: in the words of geographic work rather than of a code repository; a template takes no marker inside
     template: `You are starting from an existing implementation plan.
 Plan title: {{plan_title}}
 This plan is stored in the file: {{plan_path}}
@@ -558,6 +561,7 @@ Review the current diff again. For each earlier finding, say whether it is fixed
     title: 'Feature Planning Visible Prompt',
     group: 'Session',
     description: 'Visible user message sent by the /plan-feature command.',
+    // GeoCode: in the words of geographic work rather than of a code repository; a template takes no marker inside
     template: 'I want to start planning a piece of work.',
   },
   {
@@ -565,6 +569,7 @@ Review the current diff again. For each earlier finding, say whether it is fixed
     title: 'Feature Planning Instructions',
     group: 'Session',
     description: 'Hidden instructions attached to the /plan-feature command. Runs a guided, batched-question dialogue that researches the code before producing an implementation plan.',
+    // GeoCode: in the words of geographic work rather than of a code repository; a template takes no marker inside
     template: `The user wants to plan a piece of work through a guided, back-and-forth conversation. They will describe an idea — often briefly and informally. Your job is to turn that idea into a concrete, validated implementation plan, without guessing.
 
 Run this as a dialogue, not a one-shot answer.
@@ -602,6 +607,7 @@ Respond in the same language the user uses.`,
     title: 'Goal Crafting Instructions',
     group: 'Session',
     description: 'Hidden instructions attached to the /craft-goal command. Guides discovery and produces a ready-to-use Goal objective.',
+    // GeoCode: in the words of geographic work rather than of a code repository; a template takes no marker inside
     template: `The user wants help turning a task, idea, or desired outcome into a strong Goal for an autonomous, multi-turn working session.
 
 A Goal is a persistent completion contract, not an implementation plan and not a larger one-shot prompt. Help the user define what "done" means clearly enough that another agent can work toward it, verify it against evidence, continue through uncertain intermediate steps, and stop honestly when completion is blocked.
@@ -670,8 +676,8 @@ Respond in the same language the user uses.`,
     id: 'session.scheduleTask.instructions',
     title: 'Scheduled Task Instructions',
     group: 'Session',
-    description: 'Hidden instructions attached to the /schedule-task command. Guides the dialogue that defines a scheduled task and optionally creates it through the geocode tool.',
-    template: `The user wants to set up a scheduled task: a saved prompt that GeoCode runs automatically on a schedule (daily, weekly, one time, or cron) in a chosen project, with a chosen model and optional Goal Mode.
+    description: 'Hidden instructions attached to the /schedule-task command. Guides the dialogue that defines a scheduled task and optionally creates it through the openchamber tool.',
+    template: `The user wants to set up a scheduled task: a saved prompt that OpenChamber runs automatically on a schedule (daily, weekly, one time, or cron) in a chosen project, with a chosen model and optional Goal Mode.
 
 Run this as a guided dialogue, not a one-shot answer.
 
@@ -691,7 +697,7 @@ Use the \`question\` tool only for clarifying decisions that have a small set of
 
 5. Do not perform the task's work in this session. The deliverable is the scheduled task definition.
 
-6. When everything is settled, present the final task definition clearly. If the \`geocode\` tool is available, offer to create the task yourself and, only after the user explicitly confirms, create it and report the result. If the tool is unavailable, present the definition so the user can add it in GeoCode's scheduled tasks UI.
+6. When everything is settled, present the final task definition clearly. If the \`openchamber\` tool is available, offer to create the task yourself and, only after the user explicitly confirms, create it and report the result. If the tool is unavailable, present the definition so the user can add it in OpenChamber's scheduled tasks UI.
 
 Respond in the same language the user uses.`,
   },
@@ -881,6 +887,7 @@ Read diffs selectively, file by file; do not print every attempt in full.
     placeholders: [
       { key: 'memory_entries', description: 'Every stored memory entry in both scopes: id, scope, type, dates, title and body.' },
     ],
+    // GeoCode: in the words of geographic work rather than of a code repository; a template takes no marker inside
     template: `You are tidying up the memory you keep through the geocode_memory tool. Agents save entries as they work and rarely revisit them, while the project and the decisions behind it keep moving. Your job is to bring the store back in line with what is true now. Every stored entry is listed in full below, so you do not need memory.read or memory.list.
 
 During this session, save no new memories: you only restructure what is already stored, whatever the usual memory rules say.

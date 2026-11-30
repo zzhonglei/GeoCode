@@ -370,8 +370,8 @@ const NOTIFY_TOOL_DESCRIPTION = "Notify the user outside the chat: when long wor
 // GeoCode: in GeoCode the description names no UI blocks either: see session-knowledge's RENDER_PAGE_GUIDANCE.
 const RENDER_TOOL_DESCRIPTION = "Draw a finished HTML page inline in the chat, above your reply, such as an interactive map, or have the user answer on one (awaitAnswer). " // GeoCode: maps and the like, and an answer on one
   /* --- GeoCode: names no UI blocks, and ui is not taught ---
-  + "Never for data other than maps: tables, charts, comparisons, steps and flows are openui-lang UI blocks in your reply, even when the user asks to see them. " // GeoCode: maps of geographic data
-  + "A choice that sets the direction of the work: send ui with awaitAnswer; the form adds a note field for the user's conditions. html is for mockups, custom drawings and interactive maps of geographic data. " // GeoCode: maps of geographic data
+  + "Never for data: tables, charts, comparisons, steps and flows are openui-lang UI blocks in your reply, even when the user asks to see them. "
+  + "A choice that sets the direction of the work: send ui with awaitAnswer; the form adds a note field for the user's conditions. html is for mockups and custom drawings. "
   */
   // --- /GeoCode ---
   + "The page is part of your reply and sits on the chat's background: leave html, body and the outermost element without a background, add no outer card, border or banner title, and set boxes apart by tone. Style with the theme variables listed under html. "

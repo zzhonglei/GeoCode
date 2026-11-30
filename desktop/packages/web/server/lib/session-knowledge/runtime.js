@@ -139,14 +139,14 @@ export const DIRECT_TOOLS_GUIDANCE = "The geocode tools (geocode, geocode_render
 export const RENDER_PAGE_GUIDANCE = "The geocode_render tool draws an HTML page inline in the chat, above your reply:" // GeoCode: the tool's name in GeoCode; what a page holds follows
   /* --- GeoCode: names no UI blocks: in GeoCode a page and a reply's blocks have nothing in common, and told together, models reached for this tool to draw a block ---
   + " Use it for what UI blocks cannot show: how something looks (a proposed interface change, before and after, layout options),"
-  + " or a custom drawing the block components do not cover. Never for data other than maps: charts, tables and comparisons are UI blocks, even when the user asks to see them." // GeoCode: maps of geographic data
+  + " or a custom drawing the block components do not cover. Never for data: charts, tables and comparisons are UI blocks, even when the user asks to see them."
   */
   + " whatever HTML, SVG and script can show, such as an interactive map or a diagram."
   // --- /GeoCode ---
   + " " + MAP_PAGE_GUIDANCE // GeoCode: when to draw a map
   + " At most one page per answer."
   /* --- GeoCode: a page is not for mockups ---
-  + " A mockup of the user's own project takes its look from that project's code (theme tokens, CSS variables, styles), not from GeoCode's theme." // GeoCode: product name
+  + " A mockup of the user's own project takes its look from that project's code (theme tokens, CSS variables, styles), not from OpenChamber's theme."
   */
   // --- /GeoCode ---
   + " Draw a page that only shows right before your final reply, and keep the reply to what the page does not show."
