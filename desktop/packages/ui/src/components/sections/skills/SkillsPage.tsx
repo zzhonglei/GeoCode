@@ -50,6 +50,7 @@ import {
   type SkillLocationValue,
 } from './skillLocations';
 import { useI18n } from '@/lib/i18n';
+import { reservedSkillName } from '@/geocode/skillNames'; // GeoCode: see skillNameError
 import { languageByExtension } from '@/lib/codemirror/languageByExtension';
 import { createFlexokiCodeMirrorTheme } from '@/lib/codemirror/flexokiTheme';
 import { codeHighlightExtension } from '@/lib/codemirror/codeHighlight';
@@ -340,6 +341,8 @@ const SkillsInstalledPage: React.FC = () => {
     if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/.test(skillName) || skillName.length > 64) {
       return t('settings.skills.page.toast.invalidSkillName');
     }
+    const reserved = reservedSkillName(skillName); // GeoCode: the closed catalog routes' names
+    if (reserved) return reserved; // GeoCode: see the line above
     return null;
   };
 
