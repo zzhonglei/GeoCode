@@ -117,6 +117,28 @@ describe("GeoCode: snapshots of datasets", () => {
     }),
   )
 
+  // Guards against a large file of another format taking the small files of a shapefile of its name with it, which
+  // left the .shp in the snapshot and its .dbf out.
+  it.live("keep a dataset whole beside a large file of its name", () =>
+    Effect.gen(function* () {
+      const { write, capture, entries } = yield* setup
+      yield* write({
+        "roads.geojson": large,
+        "roads.shp": small,
+        "roads.shx": small,
+        "roads.dbf": small,
+        "roads.prj": small,
+        "dem.tif": large,
+        "dem.shp": small,
+        "dem.dbf": small,
+        "slope.asc": large,
+        "slope.prj": small,
+      })
+
+      expect(yield* entries(yield* capture())).toEqual(["a.txt", "roads.dbf", "roads.prj", "roads.shp", "roads.shx"])
+    }),
+  )
+
   // Guards against reverting a session touching a dataset it rewrote or wrote, which would leave it broken.
   it.live("keep a reverted session off the datasets they leave out", () =>
     Effect.gen(function* () {

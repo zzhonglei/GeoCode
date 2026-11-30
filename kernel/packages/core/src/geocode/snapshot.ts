@@ -36,10 +36,13 @@ const SIDECARS = new Set([
 ])
 
 /** Extensions of the files those sidecars go with: a large sidecar leaves its dataset's main file out too. */
-const MAIN = new Set(["shp", "tif", "tiff", "img", "jpg", "jpeg", "png", "gif", "bmp", "jp2"])
+const MAIN = new Set(["shp", "tif", "tiff", "img", "jpg", "jpeg", "png", "gif", "bmp", "jp2", "asc", "bil", "grd"])
 
 /** SQLite's files beside a database, as GeoPackage, while it is open. */
 const SQLITE = ["-wal", "-shm", "-journal"]
+
+/** An extension of a dataset's main file or of its sidecars, which the files of the dataset share their stem by. */
+const ofDataset = (extension: string) => SIDECARS.has(extension.toLowerCase()) || MAIN.has(extension.toLowerCase())
 
 const extension = (file: string) => {
   const base = path.posix.basename(file)
@@ -61,22 +64,22 @@ const geodatabase = (file: string) => {
  * not the dataset's main one (a point shapefile's `.dbf`, `dem.tif.ovr`, a GeoPackage's `-wal`). Restoring part of a
  * dataset would break it: a reverted session would bring back an old `.dbf` beside a new `.shp`, or delete the small
  * files of a new one and leave its `.shp`. Other files of the same name, such as `roads.geojson` made from
- * `roads.shp`, stay in.
+ * `roads.shp`, stay in, and a large one of them leaves the dataset in: only the files of these datasets go by name.
  */
 export const companions = (oversized: Iterable<RelativePath>, candidates: readonly RelativePath[]) => {
   const large = new Set<string>(oversized)
   if (!large.size) return []
-  const sidecarStems = new Set(
+  const datasetStems = new Set(
     [...large].flatMap((file) => {
       const named = extension(file)
-      return named && SIDECARS.has(named.extension.toLowerCase()) ? [named.stem] : []
+      return named && ofDataset(named.extension) ? [named.stem] : []
     }),
   )
   const main = (file: string) => {
     if (SQLITE.some((suffix) => large.has(file + suffix))) return true
     if ([...large].some((other) => other.startsWith(file + "."))) return true
     const named = extension(file)
-    return named !== undefined && MAIN.has(named.extension.toLowerCase()) && sidecarStems.has(named.stem)
+    return named !== undefined && MAIN.has(named.extension.toLowerCase()) && datasetStems.has(named.stem)
   }
   // The main files join the large ones, so their own sidecars follow below as well.
   const left = new Set<string>([...large, ...candidates.filter(main)])
@@ -84,7 +87,7 @@ export const companions = (oversized: Iterable<RelativePath>, candidates: readon
   const geodatabases = new Set<string>()
   for (const file of left) {
     const named = extension(file)
-    if (named) stems.add(named.stem)
+    if (named && ofDataset(named.extension)) stems.add(named.stem)
     const gdb = geodatabase(file)
     if (gdb) geodatabases.add(gdb)
   }
@@ -93,7 +96,7 @@ export const companions = (oversized: Iterable<RelativePath>, candidates: readon
     if (gdb && geodatabases.has(gdb)) return true
     if (SQLITE.some((suffix) => file.endsWith(suffix) && left.has(file.slice(0, -suffix.length)))) return true
     const named = extension(file)
-    if (named && SIDECARS.has(named.extension.toLowerCase()) && stems.has(named.stem)) return true
+    if (named && ofDataset(named.extension) && stems.has(named.stem)) return true
     // The large file's whole name, then more: each shorter name ending before a dot.
     const base = path.posix.basename(file)
     const directory = file.slice(0, file.length - base.length)
