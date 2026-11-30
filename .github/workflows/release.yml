@@ -114,7 +114,8 @@ jobs:
           retention-days: 3
 
   release:
-    if: github.ref_type == 'tag'
+    # A pushed tag alone: run by hand on a tag, it is a trial build too.
+    if: github.event_name == 'push'
     needs: [version, ci, build]
     runs-on: ubuntu-latest
     permissions:
