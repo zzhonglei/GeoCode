@@ -116,7 +116,7 @@ test("files are found by the type of a parameter, never by what its value looks 
 test("an output that would overwrite takes the first free name, a folder holding files too", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
   try {
-    for (const name of ["OUT.gpkg", "out_1.gpkg", "roads.dbf", "dem.tif"])
+    for (const name of ["OUT.gpkg", "out_1.gpkg", "roads.dbf", "dem.tif", "sites.gpkg-wal"])
       await fs.writeFile(path.join(directory, name), "")
     const at = (name: string) => path.join(directory, name)
     const number = async (request: Plan.Request, files: string[], reserved = new Set<string>()) => {
@@ -138,6 +138,12 @@ test("an output that would overwrite takes the first free name, a folder holding
     // A Shapefile is taken by any one of its files.
     const shp = await number({ algorithm: "native:buffer", parameters: { OUTPUT: "roads.shp" } }, [at("roads.shp")])
     assert.equal(shp.slots[0]!.file, at("roads_1.shp"))
+
+    // Guards against a journal left beside no database: the run's check before it starts finds the name taken.
+    const journal = await number({ algorithm: "native:buffer", parameters: { OUTPUT: "sites.gpkg" } }, [
+      at("sites.gpkg"),
+    ])
+    assert.equal(journal.slots[0]!.file, at("sites_1.gpkg"))
 
     const free = await number({ algorithm: "native:buffer", parameters: { OUTPUT: "new.gpkg" } }, [at("new.gpkg")])
     assert.equal(free.slots[0]!.file, at("new.gpkg"))
@@ -197,6 +203,60 @@ test("a run that does not finish loses the folders it made, nothing that was the
     assert.deepEqual((await fs.readdir(directory)).sort(), ["fresh.gpkg", "fresh.gpkg-wal", "kept", "old.gpkg"])
     assert.deepEqual(await fs.readdir(at("kept")), ["mine.txt"])
     assert.deepEqual(left, [`${at("old.gpkg")} (table t)`, `${at("fresh.gpkg")} (table t)`])
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true })
+  }
+})
+
+// Guards against an answer that leaves unsaid the part of a Shapefile that could not be removed, the main file gone.
+// Not on Windows, where the mode of a folder keeps nothing in it from being removed.
+test(
+  "a run that does not finish tells of each part of its Shapefile it could not remove",
+  { skip: process.platform === "win32" },
+  async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
+    const at = (...names: string[]) => path.join(directory, ...names)
+    try {
+      const request = { algorithm: "native:buffer", parameters: { OUTPUT: "out.shp" } }
+      const found = Plan.substitute(request.parameters, located(request).slots, [at("out.shp")]).slots
+      const before = await Plan.present(found)
+      await fs.writeFile(at("out.shp"), "")
+      // A part that cannot be removed, as one another program holds open on Windows.
+      await fs.mkdir(at("out.dbf", "held"), { recursive: true })
+      await fs.writeFile(at("out.dbf", "held", "x"), "")
+      await fs.chmod(at("out.dbf", "held"), 0o555)
+
+      assert.deepEqual(await Plan.discard(found, before), [at("out.dbf")])
+    } finally {
+      await fs.chmod(at("out.dbf", "held"), 0o755).catch(() => {})
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  },
+)
+
+// Guards against a run writing over what was saved at its output while the user was asked, the name numbered before.
+test("a run finds its output taken by a file, a part of a Shapefile or a folder's files that came after numbering", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
+  const at = (...names: string[]) => path.join(directory, ...names)
+  try {
+    const slots = (OUTPUT: string, parameter = "OUTPUT", algorithm = "native:buffer") =>
+      Plan.substitute({ [parameter]: OUTPUT }, located({ algorithm, parameters: { [parameter]: OUTPUT } }).slots, [
+        at(OUTPUT),
+      ]).slots
+    const gpkg = slots("out.gpkg")
+    const shp = slots("roads.shp")
+    const tiles = slots("tiles", "OUTPUT_DIRECTORY", "native:tilesxyzdirectory")
+    await fs.mkdir(at("tiles"))
+    assert.deepEqual(await Promise.all([gpkg, shp, tiles].map(Plan.taken)), [undefined, undefined, undefined])
+
+    await fs.writeFile(at("out.gpkg"), "")
+    await fs.writeFile(at("roads.dbf"), "")
+    await fs.writeFile(at("tiles", "0.png"), "")
+    assert.deepEqual(await Promise.all([gpkg, shp, tiles].map(Plan.taken)), [
+      at("out.gpkg"),
+      at("roads.shp"),
+      at("tiles"),
+    ])
   } finally {
     await fs.rm(directory, { recursive: true, force: true })
   }

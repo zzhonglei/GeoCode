@@ -504,6 +504,8 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         if (cwd !== undefined && !(yield* Effect.promise(() => isDirectory(cwd)))) {
           return yield* new Engine.Failure({ code: "invalid-params", message: `${cwd} is not a directory` })
         }
+        const over = yield* Effect.promise(() => Plan.taken(located.slots))
+        if (over !== undefined) return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(over) })
         // What is there before it runs, which a run that does not finish leaves alone; asked before folders are made.
         const before = yield* Effect.promise(() => Plan.present(located.slots))
         yield* Effect.promise(() => Plan.folders(located.slots))

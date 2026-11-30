@@ -119,9 +119,12 @@ interface Message {
   readonly text: string
 }
 
-/** What GeoAgent reads when GeoEngine cannot answer; a QGIS that is not ready comes with what to do about it. */
+/**
+ * What GeoAgent reads when GeoEngine cannot answer; a QGIS that is not ready, or an output taken meanwhile, comes with
+ * what to do about it.
+ */
 const failureMessage = (failure: GeoEngine.Failure) => {
-  if (failure.code === "not-ready") return failure.message
+  if (failure.code === "not-ready" || failure.code === "taken") return failure.message
   if (failure.code === "catalog-failed") return "QGIS could not list its algorithms."
   // Only the survey of the data before asking ends so; a run that does says so in its answer.
   if (failure.code === "timeout" || failure.code === "crashed")
@@ -296,7 +299,7 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
         return answer(
           "timeout",
           [
-            `Stopped after ${GeoAnswer.seconds(now() - started)}, with no message from QGIS for the last ${limit()} s; the output files and folders it created were removed.`,
+            `Stopped after ${GeoAnswer.seconds(now() - started)}, with no message from QGIS for the last ${limit()} s; the output files and folders this run created are removed once QGIS has exited, except any that cannot be removed.`,
             ...(tables.length ? ["These outputs may be incomplete:", ...tables] : []),
           ].join("\n"),
         )

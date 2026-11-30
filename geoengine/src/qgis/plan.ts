@@ -338,13 +338,32 @@ export const discard = async (found: readonly Slot[], before: ReadonlySet<string
     ),
   ])
   const left = await Promise.all([
-    ...files.map(async (file) => ((await exists(file)) ? [file] : [])),
+    // Each part, as one of a Shapefile may stay while the others go, held open by another program.
+    ...files
+      .flatMap(made)
+      .filter((part) => !before.has(part))
+      .map(async (part) => ((await exists(part)) ? [part] : [])),
     // A folder there before is reported for what the run left in it; one it made, for anything in it.
     ...folders.map(async (folder) => ((await entries(folder)).some((entry) => !before.has(entry)) ? [folder] : [])),
     ...tables.map(async (slot) => ((await exists(slot.file)) ? [`${slot.file} (table ${tableOf(slot).name})`] : [])),
   ])
   return [...new Set(left.flat())]
 }
+
+/**
+ * The first output something is there for now, as numbering finds it: the run was numbered before the user was asked,
+ * and another program may have saved there meanwhile. A table added to a GeoPackage is not looked for, which only QGIS
+ * lists.
+ */
+export const taken = async (found: readonly Slot[]) => {
+  for (const file of outputFiles(found)) if (await occupied(file, new Set())) return file
+  for (const folder of outputFolders(found)) if (await filled(folder, new Set())) return folder
+  return undefined
+}
+
+/** Why a run did not start, its output having been taken while the user was asked. */
+export const takenWhileAsked = (output: string) =>
+  `${output} was taken while the run waited for approval, so nothing was run. Run it again to get a free name.`
 
 /** The end of a run's answer. */
 export const finished = (ms: number, outputs: Readonly<Record<string, unknown>>) => {
@@ -632,17 +651,17 @@ function escaped(text: string, quote: "'" | '"') {
   return text.replace(/\\/g, "\\\\").replaceAll(quote, `\\${quote}`)
 }
 
-/** Taken by a file there, or by a checked run writing it or adding a table to it. */
+/**
+ * Taken by a file there, one of a Shapefile's or SQLite's beside it too, or by a checked run writing it or adding a
+ * table to it.
+ */
 async function occupied(file: string, taken: ReadonlySet<string>) {
   const key = file.toLowerCase()
   if (taken.has(key) || [...taken].some((name) => name.startsWith(`${key}|`))) return true
   const names = new Set(
     (await fsp.readdir(path.dirname(file)).catch(() => [] as string[])).map((name) => name.toLowerCase()),
   )
-  const base = path.basename(file).toLowerCase()
-  if (!base.endsWith(".shp")) return names.has(base)
-  const stem = base.slice(0, -".shp".length)
-  return SHAPEFILE.some((extension) => names.has(stem + extension))
+  return made(file).some((part) => names.has(path.basename(part).toLowerCase()))
 }
 
 async function filled(folder: string, taken: ReadonlySet<string>) {
