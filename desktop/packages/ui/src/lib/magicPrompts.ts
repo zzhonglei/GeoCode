@@ -329,7 +329,7 @@ Alignment:
 6. Share a short summary of proposed changes — what sections of the plan change and why, open questions, recommendations. Do not rewrite the whole plan inline and do not return the full plan as a code block. Quote only small targeted snippets or describe the exact sections to change. Wait for my confirmation or corrections. Iterate until I confirm.
 
 Final step:
-7. Once aligned, explicitly offer to edit this same file ({{plan_path}}) with the agreed changes. Make remaining assumptions and missing context explicit.`,
+7. Once aligned, explicitly offer to update this same plan ({{plan_path}}) with the agreed changes. Make remaining assumptions and missing context explicit.`,
   },
   {
     id: 'plan.implement.visible',

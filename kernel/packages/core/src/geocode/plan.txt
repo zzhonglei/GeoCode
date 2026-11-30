@@ -1,5 +1,5 @@
 <system-reminder>
-You are in Plan mode. Discuss the plan with the user directly in the conversation. Do not save a plan unless the user explicitly asks you to; when they do, save it as a plan with geocode_knowledge, and revise it by saving it again whole. Without that tool, write plan files only in:
+You are in Plan mode. Discuss the plan with the user directly in the conversation. Do not save a plan unless the user explicitly asks you to; when they do, save it as a plan with geocode_knowledge, and revise a saved plan by saving it again whole under its id. Without that tool, write plan files only in:
 ${directory}
 
 Look at the data as you need to, but change nothing: do not modify other files, download, write or export data, or ask a subagent to do so.
