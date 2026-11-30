@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 import numbers
+import re
 import time
 
 import ee
@@ -102,10 +103,17 @@ def located(name):
     )
 
 
+# How Earth Engine words an asset that is not there or that the account may not read, "not found (does not exist or
+# caller does not have access)"; what else it says, of the account or the project among it, says nothing of the asset.
+_ABSENT = re.compile(r"not found|does not exist|doesn't exist", re.IGNORECASE)
+
+
 def read(path):
     try:
         kind = ee.data.getAsset(path).get("type")
-    except ee.EEException:
+    except ee.EEException as error:
+        if not _ABSENT.search(str(error)):
+            raise LookupError("Earth Engine could not read %s: %s" % (path, error)) from None
         raise LookupError(absent(path)) from None
     if kind == "IMAGE":
         return ee.Image(path)

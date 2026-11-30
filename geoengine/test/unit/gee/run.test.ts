@@ -90,6 +90,27 @@ test(
   },
 )
 
+// Guards against a request Earth Engine failed being told as an asset that is not there, which the agent would export
+// again.
+test("an asset Earth Engine could not read is told apart from one that is not there", { skip: !python3 }, async () => {
+  const engine = await start("majestic")
+  try {
+    assert.equal((await engine.settled()).status, "ready")
+    const run = async (name: string) => {
+      const script = `import geocodekit.gee as gee\ngee.load(${JSON.stringify(name)})\n`
+      const done = result(await engine.response(engine.send({ script, cwd: engine.directory })))
+      assert.equal(done.outcome, "failed")
+      return done.output
+    }
+    assert.match(await run("projects/majestic/assets/none"), /LookupError: There is no asset/)
+    const failed = await run("projects/majestic/assets/unavailable")
+    assert.match(failed, /LookupError: .*Earth Engine capacity exceeded\./)
+    assert.doesNotMatch(failed, /There is no asset/)
+  } finally {
+    await engine.stop()
+  }
+})
+
 test(
   "a file in the session's folder named like a module the run needs does not replace it, and the script runs as __main__",
   { skip: !python3 },

@@ -194,6 +194,8 @@ def listAssets(params):
 
 
 def getAsset(name):
+    if name.endswith("/unavailable"):
+        raise EEException("Earth Engine capacity exceeded.")
     for asset in _store()["assets"]:
         if asset["name"] == name:
             return asset
