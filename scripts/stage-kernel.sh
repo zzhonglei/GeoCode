@@ -14,8 +14,12 @@ EXT=$(node -p 'process.platform === "win32" ? ".exe" : ""')
 NAME="$NAME$EXT"
 VERSION=$(node -p 'require(process.argv[1]).version' "$ROOT/kernel/package.json")
 
+# On Windows x64 the kernel that needs no AVX2, as OpenChamber ships it: low-cost and older processors lack it, and the
+# other kernel quits on them at once. The target alone, as --single with --baseline would build both.
+TARGET=$(node -p 'process.platform === "win32" && process.arch === "x64" ? "windows-x64-baseline" : ""')
+
 # Without it the build stamps a 0.0.0-<branch> preview version, which the shell rejects.
-(cd "$CLI" && OPENCODE_VERSION="$VERSION" bun run script/build.ts --single --skip-web-ui --skip-install)
+(cd "$CLI" && env OPENCODE_VERSION="$VERSION" ${TARGET:+OPENCODE_TARGET=$TARGET} bun run script/build.ts --single --skip-web-ui --skip-install)
 
 set -- "$CLI"/dist/cli-*/bin/"opencode$EXT"
 if [ "$#" -ne 1 ] || [ ! -x "$1" ]; then
