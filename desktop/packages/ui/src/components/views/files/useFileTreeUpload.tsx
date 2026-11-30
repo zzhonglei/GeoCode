@@ -16,7 +16,7 @@ import { isFilesystemError } from '@/lib/api/files-errors';
 import { notifyFileContentInvalidated } from '@/lib/fileContentInvalidation';
 import { useI18n } from '@/lib/i18n';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { staleAfterUpload, staleBeforeUpload } from '@/geocode/files/geoDatasets'; // GeoCode: see uploadFiles
+import { heldWithDatasets, replacesExisting, staleAfterUpload, staleBeforeUpload } from '@/geocode/files/geoDatasets'; // GeoCode: see uploadFiles and the replace dialog
 import { ReplacedPartsNote } from '@/geocode/files/DatasetPartsNote'; // GeoCode: see the replace dialog
 
 type UploadConflicts = {
@@ -84,6 +84,7 @@ export const useFileTreeUpload = ({ root, refreshDirectory }: FileTreeUploadOpti
     setUploadingDirectory(directory);
     if (overwrite) setUploadConflicts(null);
     const staleParts = await staleBeforeUpload(directory, selectedFiles, overwrite); // GeoCode: the old data's sidecars, read before anything is written
+    const heldBack = await heldWithDatasets(directory, selectedFiles, overwrite); // GeoCode: see the loop
 
     const outcomes: UploadOutcome[] = [];
     for (let index = 0; index < selectedFiles.length; index += MAX_PARALLEL_UPLOADS) {
@@ -91,6 +92,7 @@ export const useFileTreeUpload = ({ root, refreshDirectory }: FileTreeUploadOpti
       const batchOutcomes = await Promise.all(batch.map(async (file): Promise<UploadOutcome> => {
         const name = getUploadName(file);
         if (!name || getRuntimeKey() !== operationRuntime) return 'failed';
+        if (heldBack.has(file)) return 'conflict'; // GeoCode: a dataset with a taken name waits whole for the replace question
 
         try {
           const result = await uploadFile(joinPath(directory, name), file, {
@@ -181,7 +183,7 @@ export const useFileTreeUpload = ({ root, refreshDirectory }: FileTreeUploadOpti
             </DialogDescription>
           </DialogHeader>
           <ScrollableOverlay outerClassName="max-h-52" className="flex flex-col gap-1 pe-2">
-            {uploadConflicts?.files.map((file, index) => (
+            {uploadConflicts?.files.filter(replacesExisting).map((file, index) => ( // GeoCode: only the files that exist, see replacesExisting
               <div key={`${file.name}-${file.size}-${index}`} className="truncate rounded-md bg-muted px-2 py-1 typography-meta" title={file.name}>
                 {file.name}
               </div>

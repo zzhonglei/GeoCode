@@ -41,6 +41,8 @@ export const createFolderWatch = ({
   const paths = platform === 'win32' ? path.win32 : path.posix;
   // Windows paths ignore case. Names inside a folder are compared as they are, so a rename of case alone shows.
   const keyOf = (location) => (platform === 'win32' ? location.toLowerCase() : location);
+  // A drive's root as a tree spells it without its slash, `C:`, is that drive's current folder to Windows.
+  const rooted = (location) => (platform === 'win32' && /^[A-Za-z]:$/.test(location) ? `${location}\\` : location);
   /** client -> { root, directories: folder key -> the path as that window spells it, expires } */
   const clients = new Map();
   /** root key -> { path, watcher, folders: folder key -> { path, names, version, settle, deadline } } */
@@ -162,13 +164,13 @@ export const createFolderWatch = ({
   /** Replaces what `client` shows: folders under `rootPath`, none to stop. */
   const register = (client, rootPath, directories) => {
     clients.delete(client);
-    if (directories.length > 0 && paths.isAbsolute(rootPath)) {
-      const resolvedRoot = paths.resolve(rootPath);
+    if (directories.length > 0 && paths.isAbsolute(rooted(rootPath))) {
+      const resolvedRoot = paths.resolve(rooted(rootPath));
       const rootKey = keyOf(resolvedRoot);
       const root = roots.get(rootKey) ?? { path: resolvedRoot, watcher: null, folders: new Map() };
       const shown = new Map();
       for (const directory of directories) {
-        const resolved = paths.resolve(directory);
+        const resolved = paths.resolve(rooted(directory));
         const key = keyOf(resolved);
         shown.set(key, directory);
         if (root.folders.has(key)) continue;

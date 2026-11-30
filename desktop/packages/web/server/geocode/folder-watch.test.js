@@ -98,6 +98,19 @@ describe('GeoCode: a folder a window shows is reported when its names change on 
     ]));
   });
 
+  // Guards against a project at a drive's root going unwatched: the sidebar spells its root `C:`, without the slash.
+  it('watches a drive root a tree spells without its slash, and reports it as spelled', async () => {
+    const disk = makeDisk({ 'C:\\': ['Data'], 'C:\\Data': [] }, 'win32');
+    disk.watch.register('w1', 'C:', ['C:', 'C:/Data']);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(disk.watches.map((watcher) => watcher.root)).toEqual(['C:\\']);
+
+    disk.set('C:\\', ['Data', 'roads.shp']);
+    disk.watches[0].report('roads.shp');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(disk.sent).toEqual([{ client: 'w1', directories: ['C:'] }]);
+  });
+
   // Guards against the endless events Windows sends while the watched root is being deleted.
   it('closes the watch when Windows reports the root itself, and reopens it later', async () => {
     const disk = makeDisk({ 'C:\\Proj': [] }, 'win32');

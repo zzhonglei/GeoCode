@@ -4,17 +4,20 @@ import { FilesystemError } from '@/lib/api/files-errors';
 import type { FilesAPI } from '@/lib/api/types';
 import {
   deleteDataset,
+  heldWithDatasets,
   refusesDatasetRename,
   refusesHiddenSidecarName,
   renameDataset,
+  replacesExisting,
   staleAfterUpload,
   staleBeforeUpload,
   staleOfReplace,
 } from './geoDatasets';
 
+// As Windows reads them, a file at a drive's root is in `C:/`; `C:` alone is the drive's current folder, another one.
 const splitPath = (path: string): [string, string] => {
   const cut = path.lastIndexOf('/');
-  return [path.slice(0, cut), path.slice(cut + 1)];
+  return [/^[A-Za-z]:\/[^/]*$/.test(path) ? path.slice(0, 3) : path.slice(0, cut), path.slice(cut + 1)];
 };
 
 // Folders of files in memory. A disk that folds case finds a name in any case; `failing` names the files whose rename
@@ -67,7 +70,8 @@ const makeDisk = (layout: Record<string, string[]>, options: { folds?: boolean; 
 };
 
 // Runs an upload as the file tree does: the first pass writes the files whose names are free and holds back the rest,
-// which a second pass writes over when the user replaces them. `failing` names the files whose upload fails.
+// a dataset with a name taken whole, which a second pass writes over when the user replaces them. `failing` names the
+// files whose upload fails.
 const upload = async (
   disk: ReturnType<typeof makeDisk>,
   folder: string,
@@ -77,12 +81,14 @@ const upload = async (
   const failing = new Set(options.failing ?? []);
   const drop = names.map((name) => new File([''], name));
   const first = await staleBeforeUpload(folder, drop, false, disk.files);
-  const heldBack = drop.filter((file) => disk.has(folder, file.name));
+  const held = await heldWithDatasets(folder, drop, false, disk.files);
+  const heldBack = drop.filter((file) => held.has(file) || disk.has(folder, file.name));
   for (const file of drop) if (!heldBack.includes(file) && !failing.has(file.name)) disk.put(folder, file.name);
   await staleAfterUpload(folder, first, { replacing: false, heldBack, replaced: [] }, disk.files);
   if (!options.replace) return heldBack;
   const second = await staleBeforeUpload(folder, heldBack, true, disk.files);
   const replaced = heldBack.filter((file) => !failing.has(file.name)).map((file) => file.name);
+  for (const name of replaced) disk.put(folder, name);
   await staleAfterUpload(folder, second, { replacing: true, heldBack: [], replaced }, disk.files);
   return heldBack;
 };
@@ -105,6 +111,13 @@ describe('GeoCode: a geographic dataset renamed, moved and deleted as one', () =
     await renameDataset(disk.files, '/a/db.gpkg', '/b/db.gpkg');
     expect(disk.ls('/a')).toEqual([]);
     expect(disk.ls('/b')).toEqual(['db.gpkg', 'db.gpkg-shm', 'db.gpkg-wal']);
+  });
+
+  // Guards against a dataset at a drive's root listed as `C:`, which Windows reads as the drive's current folder.
+  test('a rename at a drive root takes each part along', async () => {
+    const disk = makeDisk({ 'C:/': ['roads.shp', 'roads.dbf', 'roads.prj'] });
+    await renameDataset(disk.files, 'C:/roads.shp', 'C:/streets.shp');
+    expect(disk.ls('C:/')).toEqual(['streets.dbf', 'streets.prj', 'streets.shp']);
   });
 
   // Guards against a rename taking a file another dataset also owns.
@@ -180,14 +193,24 @@ describe('GeoCode: a geographic dataset renamed, moved and deleted as one', () =
     expect(disk.ls('/d')).toEqual(['dem.qml', 'dem.shp', 'dem.tif', 'dem.tif.aux.xml', 'notes.txt', 'roads.dbf', 'roads.shp']);
   });
 
-  // Guards against deleting a new sidecar the first pass wrote, which the replacing pass would take for old data.
-  test('a new sidecar written in the first pass survives the replace, and the dialog names only the old', async () => {
+  // Guards against deleting a new sidecar the upload brought, which the replacing pass would take for old data.
+  test('a new sidecar survives the replace, and the dialog names only the old as deleted', async () => {
     const disk = makeDisk({ '/d': ['a.shp', 'a.dbf', 'a.qix'] });
     const heldBack = await upload(disk, '/d', ['a.shp', 'a.dbf', 'a.prj'], { replace: false });
     expect(staleOfReplace(heldBack)).toEqual(['a.qix']);
     const replaced = makeDisk({ '/d': ['a.shp', 'a.dbf', 'a.qix'] });
     await upload(replaced, '/d', ['a.shp', 'a.dbf', 'a.prj'], { replace: true });
     expect(replaced.ls('/d')).toEqual(['a.dbf', 'a.prj', 'a.shp']);
+  });
+
+  // Guards against a sidecar the old data lacked landing beside it before the user answers, which kept the new .prj
+  // beside the old geometry when the replace was cancelled.
+  test('a dataset with a taken name waits whole, and a cancelled replace leaves the folder as it was', async () => {
+    const disk = makeDisk({ '/d': ['a.shp', 'a.dbf'] });
+    const heldBack = await upload(disk, '/d', ['a.shp', 'a.dbf', 'a.prj', 'b.shp', 'b.dbf', 'notes.txt'], { replace: false });
+    expect(disk.ls('/d')).toEqual(['a.dbf', 'a.shp', 'b.dbf', 'b.shp', 'notes.txt']);
+    expect(heldBack.map((file) => file.name)).toEqual(['a.shp', 'a.dbf', 'a.prj']);
+    expect(heldBack.filter(replacesExisting).map((file) => file.name)).toEqual(['a.shp', 'a.dbf']);
   });
 
   // Guards against deleting the old data's sidecars when the new main file never arrived.

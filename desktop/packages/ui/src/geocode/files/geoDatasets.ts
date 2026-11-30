@@ -4,7 +4,7 @@ import type { FilesAPI } from '@/lib/api/types';
 import { useI18nStore } from '@/lib/i18n';
 import { geoDataFormat } from '@/geocode/preview/geoFiles';
 import { datasetText } from './datasetText';
-import { sidecarClaims } from './geoSidecars';
+import { claimSidecars, sidecarClaims } from './geoSidecars';
 
 /**
  * Renaming, moving and deleting a geographic dataset as one, as QGIS and ArcGIS do: its main file takes the sidecars
@@ -15,10 +15,16 @@ import { sidecarClaims } from './geoSidecars';
  * delete there acts on the file alone.
  */
 
+// A drive's root keeps its slash: `C:` alone, as a file tree may spell the root, is the drive's current folder to
+// Windows.
+const folderOf = (directory: string): string => (/^[A-Za-z]:$/.test(directory) ? `${directory}/` : directory);
+
 const parentAndName = (path: string) => {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-  return { parent: path.slice(0, cut), name: path.slice(cut + 1) };
+  return { parent: folderOf(path.slice(0, cut)), name: path.slice(cut + 1) };
 };
+
+const inFolder = (folder: string, name: string): string => `${folder.replace(/[\\/]+$/, '')}/${name}`;
 
 const stemOf = (name: string): string => name.slice(0, name.lastIndexOf('.'));
 
@@ -77,8 +83,8 @@ export const renameDataset = async (files: FilesAPI, fromPath: string, toPath: s
   const to = parentAndName(toPath);
   const stem = stemOf(from.name);
   const moves = parts.map((part) => ({
-    from: `${from.parent}/${part}`,
-    to: `${to.parent}/${stemOf(to.name)}${part.slice(stem.length)}`,
+    from: inFolder(from.parent, part),
+    to: inFolder(to.parent, `${stemOf(to.name)}${part.slice(stem.length)}`),
   }));
   const result = await rename(fromPath, toPath);
   if (!result.success) return result;
@@ -106,10 +112,9 @@ export const renameDataset = async (files: FilesAPI, fromPath: string, toPath: s
  * A replacing upload deletes the sidecars of the old data that it does not bring, as GDAL deletes a dataset it writes
  * over: left beside the new data they describe the old, and GDAL draws a stale `.ovr` as the new raster's overviews.
  *
- * An upload runs twice. The first pass writes the files whose names are free and holds back the rest; the second
- * replaces those the user confirms. By then the first pass has written the upload's new sidecars beside the old main
- * files, so the old sidecars are read in the first pass, before anything is written, and kept with the held-back
- * files for the second to delete and the replace dialog to name.
+ * An upload runs twice. The first pass writes the files whose names are free and holds back the rest, a dataset with
+ * a name taken whole; the second replaces those the user confirms. The old sidecars are read in the first pass, for
+ * the replace dialog to name them before it is answered, and kept with the held-back files for the second to delete.
  */
 type Stale = Map<string, string[]>;
 
@@ -119,9 +124,9 @@ const readStale = async (files: FilesAPI, directory: string, names: readonly str
   const stale: Stale = new Map();
   if (!names.some((name) => geoDataFormat(name))) return stale;
   // A folder that cannot be read names none, and the upload goes on as upstream does it.
-  const listed = await files.listDirectory(directory, { respectGitignore: false }).catch(() => null);
+  const listed = await files.listDirectory(folderOf(directory), { respectGitignore: false }).catch(() => null);
   if (!listed) return stale;
-  const claims = await sidecarClaims(directory, listed.entries, files);
+  const claims = await sidecarClaims(folderOf(directory), listed.entries, files);
   const brought = new Set(names.map((name) => name.toLowerCase()));
   for (const [part, owners] of claims) {
     if (owners.length !== 1 || !names.includes(owners[0]) || brought.has(part.toLowerCase())) continue;
@@ -160,7 +165,7 @@ export const staleAfterUpload = async (
   if (!remove || parts.length === 0) return;
   const left: string[] = [];
   for (const part of parts) {
-    const deleted = await remove(`${directory}/${part}`).then((answer) => answer.success, () => false);
+    const deleted = await remove(inFolder(directory, part)).then((answer) => answer.success, () => false);
     if (!deleted) left.push(part);
   }
   if (left.length > 0) toast.error(text().partsLeft(left));
@@ -168,6 +173,43 @@ export const staleAfterUpload = async (
 
 /** The old sidecars that replacing these held-back files would delete, for the replace dialog. */
 export const staleOfReplace = (heldBack: readonly File[]): string[] => [...(staleOfHeldBack.get(heldBack)?.values() ?? [])].flat();
+
+const addedWithDataset = new WeakSet<File>();
+
+/**
+ * Before an upload's first pass: the files of each dataset it brings that has a name taken in the folder, held back
+ * whole for the replace question. Written one by one, the free names would land beside the old data at once, a `.prj`
+ * it lacked among them, and stay there however the question is answered. Compared without case, which on a disk that
+ * keeps case only asks about one dataset more.
+ */
+export const heldWithDatasets = async (
+  directory: string,
+  uploads: readonly File[],
+  replacing: boolean,
+  files: FilesAPI | undefined = getRegisteredRuntimeAPIs()?.files,
+): Promise<ReadonlySet<File>> => {
+  const names = uploads.map((file) => file.name);
+  if (replacing || !files || !names.some((name) => geoDataFormat(name))) return new Set();
+  // A folder that cannot be read holds nothing back, and the upload goes on as upstream does it.
+  const listed = await files.listDirectory(folderOf(directory), { respectGitignore: false }).catch(() => null);
+  if (!listed) return new Set();
+  const taken = new Set(listed.entries.map((entry) => entry.name.toLowerCase()));
+  const owners = claimSidecars(names.map((name) => ({ name, isDirectory: false })), 'folded');
+  const held = new Set<string>();
+  for (const main of names.filter((name) => geoDataFormat(name))) {
+    const dataset = [main, ...[...owners].filter(([, by]) => by.includes(main)).map(([part]) => part)];
+    if (dataset.some((name) => taken.has(name.toLowerCase()))) for (const name of dataset) held.add(name);
+  }
+  const heldBack = new Set(uploads.filter((file) => held.has(file.name)));
+  for (const file of heldBack) if (!taken.has(file.name.toLowerCase())) addedWithDataset.add(file);
+  return heldBack;
+};
+
+/**
+ * Whether the replace question lists a held-back file: one no file in the folder has the name of comes in or stays out
+ * with its dataset, and is not one the question can say exists.
+ */
+export const replacesExisting = (file: File): boolean => !addedWithDataset.has(file);
 
 /**
  * Deletes a file as `files.delete` does; a dataset's main file takes its sidecars along. The main file goes first, so
@@ -182,7 +224,7 @@ export const deleteDataset = async (files: FilesAPI, path: string): Promise<{ su
   const { parent } = parentAndName(path);
   const left: string[] = [];
   for (const part of parts) {
-    const deleted = await remove(`${parent}/${part}`).then((answer) => answer.success, () => false);
+    const deleted = await remove(inFolder(parent, part)).then((answer) => answer.success, () => false);
     if (!deleted) left.push(part);
   }
   if (left.length > 0) toast.error(text().partsLeft(left));
