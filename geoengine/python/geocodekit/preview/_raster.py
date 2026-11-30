@@ -194,21 +194,29 @@ def _counted(band, sure):
     if band.XSize * band.YSize > COUNTED:
         return values, counts, True
     if band.DataType == gdal.GDT_Byte:
-        counts = numpy.array(band.GetHistogram(-0.5, 255.5, 256, 0, 0), dtype=numpy.int64)
+        # Counted here rather than by GetHistogram, which GDAL would keep in an .aux.xml beside the data.
+        counts = numpy.zeros(256, dtype=numpy.int64)
+        for part in _valid_rows(band):
+            counts += numpy.bincount(part, minlength=256)
         return numpy.flatnonzero(counts), counts[counts > 0], False
     found = {}
-    rows = max(1, CHUNK // band.XSize)
-    mask = band.GetMaskBand()
-    for top in range(0, band.YSize, rows):
-        height = min(rows, band.YSize - top)
-        part = band.ReadAsArray(0, top, band.XSize, height)
-        part = part[mask.ReadAsArray(0, top, band.XSize, height) != 0]
+    for part in _valid_rows(band):
         for value, count in zip(*numpy.unique(part, return_counts=True)):
             found[int(value)] = found.get(int(value), 0) + int(count)
         if not sure and len(found) > CLASSES:
             return None
     values = numpy.array(sorted(found), dtype=numpy.int64)
     return values, numpy.array([found[int(value)] for value in values], dtype=numpy.int64), False
+
+
+def _valid_rows(band):
+    """The band's valid pixels, as its mask has them, a run of whole rows at a time."""
+    rows = max(1, CHUNK // band.XSize)
+    mask = band.GetMaskBand()
+    for top in range(0, band.YSize, rows):
+        height = min(rows, band.YSize - top)
+        part = band.ReadAsArray(0, top, band.XSize, height)
+        yield part[mask.ReadAsArray(0, top, band.XSize, height) != 0]
 
 
 def _distinct(count):

@@ -840,6 +840,25 @@ test("data past 180 degrees of longitude lies where the map shows it", { skip: m
   assert.ok((antarctica.resolution ?? 0) > 6000 && (antarctica.resolution ?? 0) < 30000, String(antarctica.resolution))
 })
 
+// Guards against a raster whose place and no-data value only its .aux.xml holds being read as without them, and against
+// reading it changing that file.
+test(
+  "a raster's place and no-data value kept in its .aux.xml are read, and the file is left as it was",
+  { skip: missing },
+  async () => {
+    const before = fs.readFileSync(file("aside.tif.aux.xml"), "utf-8")
+    const aside = await open("aside.tif")
+    assert.equal(aside.described.unplaced, undefined)
+    assert.deepEqual(
+      aside.described.bounds?.map((value) => Math.round(value * 100) / 100),
+      [0.1, 0.28, 0.12, 0.3],
+    )
+    assert.equal((aside.described.bands?.[0] as { nodata?: unknown } | undefined)?.nodata, 127)
+    await aside.statistics()
+    assert.equal(fs.readFileSync(file("aside.tif.aux.xml"), "utf-8"), before)
+  },
+)
+
 // Guards the user's folder: the statistics GDAL writes down once it has computed them are what reading would leave.
 test("the readers leave nothing beside the data", { skip: missing }, () => {
   const made = fs.readdirSync(folder).filter((name) => !name.endsWith(".webp"))

@@ -22,8 +22,6 @@ class Cancelled(Exception):
 
 def configure():
     gdal.UseExceptions()
-    # GDAL would write the statistics it computes into an .aux.xml beside the data.
-    gdal.SetConfigOption("GDAL_PAM_ENABLED", "NO")
     # In megabytes. A reader stays for as long as its preview is looked at, and several run at once.
     gdal.SetConfigOption("GDAL_CACHEMAX", "256")
 

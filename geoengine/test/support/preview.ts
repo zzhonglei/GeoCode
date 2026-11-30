@@ -429,6 +429,16 @@ for table in ("heights", "picture"):
     )
 # Under a GeoTIFF's name, a virtual raster: a list of other files for GDAL to open.
 gdal.BuildVRT(os.path.join(folder, "virtual.tif"), [os.path.join(folder, "picture.tif")]).FlushCache()
+# A GeoTIFF whose place and no-data value only its .aux.xml holds: GDAL keeps there what is set on a file opened to
+# read.
+made = gdal.GetDriverByName("GTiff").Create(os.path.join(folder, "aside.tif"), 2, 2, 1, gdal.GDT_Byte)
+made.GetRasterBand(1).WriteArray(numpy.array([[1, 2], [127, 3]], dtype="u1"))
+made = None
+made = gdal.Open(os.path.join(folder, "aside.tif"))
+made.SetGeoTransform((0.1, 0.01, 0, 0.3, 0, -0.01))
+made.SetProjection(wgs84.ExportToWkt())
+made.GetRasterBand(1).SetNoDataValue(127)
+made = None
 `
 
 /**
