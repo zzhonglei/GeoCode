@@ -15,7 +15,7 @@ Use these functions of GeoCode's package geocodekit.gee (import geocodekit.gee a
     Finds the dataset's images over the region from start to end, printing for each acquisition the share of the region it covers and how much of that is cloud-free. Clouds are not masked yet; gee.composite masks them.
 
   gee.composite(images: ee.ImageCollection, region: ee.Geometry, dates: str | list[str] | None = None, method: str | None = None, mask: bool = True, min_coverage: float = 0.999) -> ee.Image
-    Composites the images with clouds masked, the clearest first; stops when holes leave less than 99.9% of the region covered, saying where they are and how to fill them.
+    Composites the images with clouds masked, the clearest first; stops when holes leave less than 99.9% of the region's pixels covered, saying where they are and how to fill them.
 
   gee.save(data: ee.Image | ee.FeatureCollection, name: str, *, title: str, description: str, crs: str | None = None, crs_transform: list[float] | None = None, shape: tuple[int, int] | None = None, scale: float | None = None, bands: list[str] | None = None) -> ee.Image | ee.FeatureCollection
     Saves to the task and reads it back, reusing the same content saved before. Write title and description in the user's language.

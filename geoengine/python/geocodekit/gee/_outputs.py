@@ -188,7 +188,9 @@ def destination(path):
     if os.path.isdir(folder):
         return target, []
     moved = os.path.join(os.getcwd(), os.path.basename(target))
-    return moved, ["There is no folder %s, so the file was saved in the session's directory." % _files.shown(folder)]
+    return moved, [
+        "%s is not there or cannot be reached, so the file was saved in the session's directory." % _files.shown(folder)
+    ]
 
 
 def figure(value):
