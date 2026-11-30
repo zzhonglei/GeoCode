@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import fs from "node:fs/promises"
+import { createRequire } from "node:module"
 import path from "node:path"
 import { test } from "node:test"
 import { Browser } from "../../../src/browser/index.ts"
@@ -28,6 +29,16 @@ const diskOf = (
 
 /** The extension's settings record, as a profile's Preferences keeps it once the extension is installed. */
 const preferences = JSON.stringify({ extensions: { settings: { [Browser.EXTENSION]: { state: 1 } } } })
+
+// Guards the kernel's word for GeoCode's profile held elsewhere (PROFILE_IN_USE in
+// kernel/packages/core/src/geocode/browser.ts), which looks for the words of the server GeoCode ships.
+test("the shipped browser server tells of a profile in use in the words the kernel looks for", async () => {
+  const server = createRequire(import.meta.url).resolve("@playwright/mcp/package.json")
+  const core = path.dirname(createRequire(server).resolve("playwright-core/package.json"))
+  assert.ok(
+    (await fs.readFile(path.join(core, "lib", "coreBundle.js"), "utf-8")).includes("Browser is already in use for "),
+  )
+})
 
 // Guards against a browser found where Playwright does not look, which would start the server only for it to fail at
 // the first page, and against Edge left unused where Chrome is missing.

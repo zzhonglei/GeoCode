@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import path from "node:path"
+import { ToolFailure } from "@opencode/ai/effect"
 import type { MCPEditor } from "@opencode/plugin/effect/mcp"
 import { Duration, Effect, Exit, Fiber, Layer, LayerMap, Schema, Types } from "effect"
 import { Agent } from "@opencode/core/agent"
@@ -12,6 +13,7 @@ import { LocationServiceMap } from "@opencode/core/location-services"
 import { Mcp } from "@opencode/core/mcp/index"
 import { Permission } from "@opencode/core/permission"
 import { Plugin } from "@opencode/core/plugin"
+import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
@@ -416,6 +418,39 @@ describe("GeoCode: the browser MCP server", () => {
         yield* Effect.sleep("100 millis")
         expect(yield* permission.allows(call(session.id))).toBe(false)
       }).pipe(Effect.ensuring(Effect.sync(() => (answering = answer)))),
+    ),
+  )
+
+  // Guards against the agent hearing Playwright's way out of a profile another project holds, --isolated, which it
+  // cannot take, and its other failures being reworded.
+  it.live("tells of GeoCode's profile held by another project in words the agent can act on", () =>
+    inKernel(
+      {},
+      Effect.gen(function* () {
+        const hooks = yield* PluginHooks.Service
+        const session = yield* open
+        const failed = (tool: string, message: string) => ({
+          tool: McpTool.name(GeoBrowser.SERVER, tool),
+          sessionID: session.id,
+          agent: Agent.ID.make("geoagent"),
+          messageID: "msg_browser" as never,
+          id: "call_browser" as never,
+          input: {},
+          status: "error" as const,
+          error: new ToolFailure({ message }),
+        })
+        const held = failed(
+          "browser_navigate",
+          `### Error\nError: ${GeoBrowser.PROFILE_IN_USE}/data/browser, use --isolated to run multiple instances of the same browser`,
+        )
+        const other = failed("browser_click", "### Error\nError: Ref e12 not found in the current page snapshot.")
+        yield* hooks.trigger("tool", "execute.after", held)
+        yield* hooks.trigger("tool", "execute.after", other)
+        expect([held.error.message, other.error.message]).toEqual([
+          GeoBrowser.IN_USE,
+          "### Error\nError: Ref e12 not found in the current page snapshot.",
+        ])
+      }),
     ),
   )
 })

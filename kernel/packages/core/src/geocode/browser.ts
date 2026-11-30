@@ -5,6 +5,7 @@ import type { MCPEditor } from "@opencode/plugin/effect/mcp"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Mcp } from "@opencode/schema/mcp"
 import { Global } from "@opencode/util/global"
+import { ToolFailure } from "@opencode/ai/effect"
 import { Effect, Schema, Stream } from "effect"
 import { Bus } from "../bus.js"
 import { Location } from "../location.js"
@@ -80,6 +81,16 @@ export const install = (server: Mcp.LocalConfig) => (editor: MCPEditor) => {
 export const isBrowserTool = (action: string) => action.startsWith(`${McpTool.namespace(SERVER)}_`)
 
 /**
+ * How Playwright tells of a profile another browser holds, as its MCP server words it: geoengine/test/unit/browser
+ * checks the server GeoCode ships still does. GeoCode's own profile is one for every place, so one at a time uses it.
+ */
+export const PROFILE_IN_USE = "Browser is already in use for "
+
+/** What the agent hears instead: Playwright's own words tell it to start the server with --isolated, which it can't. */
+export const IN_USE =
+  "GeoCode's browser is in use by another project or chat; it serves one at a time. It is free again once the browser it opened there is quit."
+
+/**
  * The projects whose user allowed the browser, each with the profile allowed, until the app quits; every place in a
  * project shares the answer. An allow for GeoCode's own profile is not one for the user's signed-in browser, nor the
  * other way, whichever place was running when the settings changed.
@@ -101,6 +112,11 @@ export const Plugin = define({
   effect: Effect.fn("GeoBrowser.Plugin")(function* (ctx) {
     yield* ctx.agent.transform((editor) => {
       for (const agent of editor.list()) editor.update(agent.id, (item) => item.permissions.push(...hidden))
+    })
+    yield* ctx.tool.hook("execute.after", (event) => {
+      if (event.status === "error" && isBrowserTool(event.tool) && event.error.message.includes(PROFILE_IN_USE))
+        event.error = new ToolFailure({ message: IN_USE })
+      return Effect.void
     })
     const location = yield* Location.Service
     const permission = yield* Permission.Service
