@@ -53,16 +53,33 @@ export function Bars({ props: value }: { props: BlockValue }) {
   return <div ref={ref}>{legend}{drawing}</div>;
 }
 
-/** The largest a bar reaches: the tallest stack, or the tallest bar. */
-const highest = (series: Series[], stacked: boolean) => {
-  const count = Math.max(...series.map((item) => item.values.length));
-  const tops = Array.from({ length: count }, (_, index) => (stacked
-    ? series.reduce((sum, item) => sum + valueOf(item.values[index]), 0)
-    : Math.max(...series.map((item) => valueOf(item.values[index])))));
-  return Math.max(0, ...tops);
+/**
+ * Where each series' bar of a category starts when stacked: the positive parts upward from zero and the negative ones
+ * downward, as spreadsheets and plotting libraries stack them, so that neither covers the other.
+ */
+const stackedBases = (series: Series[], index: number): number[] => {
+  let up = 0;
+  let down = 0;
+  return series.map((item) => {
+    const part = valueOf(item.values[index]);
+    const base = part < 0 ? down : up;
+    if (part < 0) down += part;
+    else up += part;
+    return base;
+  });
 };
 
-const lowest = (series: Series[]) => Math.min(0, ...series.flatMap((item) => item.values.map(valueOf)));
+const categoryIndexes = (series: Series[]) => Array.from({ length: Math.max(...series.map((item) => item.values.length)) }, (_, index) => index);
+
+/** The largest a bar reaches: the tallest stack of positive parts, or the tallest bar. */
+const highest = (series: Series[], stacked: boolean) => Math.max(0, ...categoryIndexes(series).map((index) => (stacked
+  ? series.reduce((sum, item) => sum + Math.max(0, valueOf(item.values[index])), 0)
+  : Math.max(...series.map((item) => valueOf(item.values[index]))))));
+
+/** The lowest a bar reaches: the deepest stack of negative parts, or the lowest bar. */
+const lowest = (series: Series[], stacked: boolean) => Math.min(0, ...categoryIndexes(series).map((index) => (stacked
+  ? series.reduce((sum, item) => sum + Math.min(0, valueOf(item.values[index])), 0)
+  : Math.min(...series.map((item) => valueOf(item.values[index]))))));
 
 function Upright({ width, zoom, labels, histogram, series, axis, stacked, whole, mode, color }: {
   width: number;
@@ -76,7 +93,7 @@ function Upright({ width, zoom, labels, histogram, series, axis, stacked, whole,
   mode: 'enter' | 'still';
   color: (index: number) => string;
 }) {
-  const ticks = axisTicks(lowest(series), highest(series, stacked));
+  const ticks = axisTicks(lowest(series, stacked), highest(series, stacked));
   const tickLabels = ticks.map(formatNumber);
   const margin: Margin = {
     top: whole ? 20 : 10,
@@ -109,11 +126,10 @@ function Upright({ width, zoom, labels, histogram, series, axis, stacked, whole,
   const rects = layout.bands.flatMap((band, index) => {
     const group = histogram ? band.size - 1 : Math.min(band.size * 0.7, 28 * (stacked ? 1 : series.length));
     const left = band.start + (band.size - group) / 2;
-    let below = 0;
+    const bases = stacked ? stackedBases(series, index) : null;
     return series.map((item, k) => {
       const part = valueOf(item.values[index]);
-      const base = stacked ? below : 0;
-      below += stacked ? part : 0;
+      const base = bases?.[k] ?? 0;
       const barWidth = stacked ? group : group / series.length;
       const top = y(Math.max(base, base + part));
       const motion = entrance(mode, 'gc-grow-y', index * 40 + k * 20);
@@ -124,7 +140,9 @@ function Upright({ width, zoom, labels, histogram, series, axis, stacked, whole,
     });
   });
   const shares = whole ? layout.bands.map((band, index) => {
-    const part = valueOf(series[0].values[index]);
+    const part = series[0].values[index];
+    // Missing is not none: it has no share to write.
+    if (part === null || part === undefined) return null;
     const motion = entrance(mode, 'gc-fade', 450 + index * 40);
     return (
       <text key={index} x={band.start + band.size / 2} y={y(part) - 5} textAnchor="middle" className={motion.className}
@@ -152,10 +170,10 @@ function Lying({ width, zoom, categories, series, axis, stacked, whole, mode, co
   mode: 'enter' | 'still';
   color: (index: number) => string;
 }) {
-  const ticks = axisTicks(lowest(series), highest(series, stacked));
+  const ticks = axisTicks(lowest(series, stacked), highest(series, stacked));
   const total = whole ? series[0].values.reduce<number>((sum, part) => sum + valueOf(part), 0) : 0;
   const ends = series.length === 1 && !stacked
-    ? series[0].values.map((part) => formatNumber(valueOf(part)) + (whole ? ` (${fixed((valueOf(part) / total) * 100, 1)}%)` : ''))
+    ? series[0].values.map((part) => (part === null || part === undefined ? '' : formatNumber(part) + (whole ? ` (${fixed((part / total) * 100, 1)}%)` : '')))
     : [];
   const margin: Margin = {
     top: 4,
@@ -168,11 +186,10 @@ function Lying({ width, zoom, categories, series, axis, stacked, whole, mode, co
   const bars = categories.flatMap((_, index) => {
     const middle = margin.top + ROW * index + ROW / 2;
     const thickness = stacked ? 14 : 14 / series.length;
-    let before = 0;
+    const bases = stacked ? stackedBases(series, index) : null;
     return series.map((item, k) => {
       const part = valueOf(item.values[index]);
-      const base = stacked ? before : 0;
-      before += stacked ? part : 0;
+      const base = bases?.[k] ?? 0;
       const motion = entrance(mode, 'gc-grow-x', index * 40 + k * 20);
       return (
         <rect key={`${index}-${k}`} x={x(Math.min(base, base + part))} y={middle - 7 + (stacked ? 0 : thickness * k)}
@@ -182,6 +199,7 @@ function Lying({ width, zoom, categories, series, axis, stacked, whole, mode, co
     });
   });
   const labels = ends.map((end, index) => {
+    if (!end) return null;
     const motion = entrance(mode, 'gc-fade', 450 + index * 40);
     return (
       <text key={index} x={x(valueOf(series[0].values[index])) + 6} y={margin.top + ROW * index + ROW / 2} dominantBaseline="central"

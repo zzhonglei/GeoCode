@@ -41,6 +41,18 @@ describe('GeoCode: Bars', () => {
     }
   });
 
+  // Guards against stacked negative parts running past the axis, and against a negative part drawn over a positive one
+  // of its category, as when every part was stacked on the one before.
+  test('stacks positive parts upward and negative ones downward, the axis reaching both', async () => {
+    await draw('root = Stack([b])\nb = Bars(["Loss", "Gain"], [Series("Forest", [-5, 4]), Series("Crop", [-5, -3])], "Change (km²)", false, true)');
+    expect(texts().some((text) => /^[−-]10$/.test(text ?? ''))).toBe(true);
+    const [, , gained, lost] = [...host.querySelectorAll('svg rect')].map((rect) => ({
+      top: Number(rect.getAttribute('y')),
+      bottom: Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')),
+    }));
+    expect(lost.top).toBeCloseTo(gained.bottom, 6);
+  });
+
   // Guards against a finished block showing bars that do not match their labels or bins.
   test('a finished chart whose values do not fit its labels or bins is not drawn', () => {
     expect(invalid('root = Stack([b])\nb = Bars(["A", "B"], [Series("x", [1])], "n")')).toBe(true);

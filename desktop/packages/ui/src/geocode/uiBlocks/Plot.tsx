@@ -89,9 +89,10 @@ export function Plot({ props: value }: { props: BlockValue }) {
   const fitLines = fits.map((fit, k) => {
     if (!fit) return null;
     const motion = entrance(mode, 'gc-draw', 550);
-    // Over the data alone: past the last point it would be extrapolation.
-    const from = Math.min(...xs);
-    const to = Math.max(...xs);
+    // Over the series' own data alone: past its last point it would be extrapolation.
+    const fitted = segmentsOf(xs, series[k].values).flat().map((point) => point.x);
+    const from = Math.min(...fitted);
+    const to = Math.max(...fitted);
     return (
       <path key={k} d={`M${x(from)},${y(fit.intercept + fit.slope * from)} L${x(to)},${y(fit.intercept + fit.slope * to)}`} pathLength={1}
         fill="none" stroke={series.length > 1 ? color(k) : INK.text} strokeWidth={1.4} className={motion.className} style={motion.style} />
