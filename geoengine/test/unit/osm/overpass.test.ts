@@ -319,6 +319,7 @@ test(
         uncounted: ["amenity"],
         together: null,
         remark,
+        superset: false,
       })
       const term = await engine.call("probe", { area: BOX, term: "hospital" })
       assert.ok(term.ok, JSON.stringify(term))
@@ -334,6 +335,7 @@ test(
         uncounted: ["building", "amenity"],
         together: null,
         remark,
+        superset: false,
       })
       // Guards against a word the server stopped before counting being taken for one OSM has no tags for.
       const unknown = await engine.call("probe", { area: BOX, term: "hospital" })

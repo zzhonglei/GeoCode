@@ -634,7 +634,10 @@ test("an area of many parts finds what holds each by a point inside the part its
   try {
     const file = path.join(engine.directory, "islands.geojson")
     await fs.writeFile(file, JSON.stringify(boundary))
-    assert.ok((await engine.call("probe", { area: `file:${file}`, tags: ["natural=water"] })).ok)
+    const looked = await engine.call("probe", { area: `file:${file}`, tags: ["natural=water"] })
+    assert.ok(looked.ok)
+    // Guards against counts over the box around the islands read as counts over the islands.
+    assert.equal((looked.result as { superset: boolean }).superset, true)
     const [query] = queriesOf(services.asked).map((request) => request.query)
     const points = [...query.matchAll(/is_in\(([-\d.]+),([-\d.]+)\)/g)].map((match) => [
       Number(match[1]),
@@ -683,6 +686,7 @@ test(
       // still: the one holding the count would stop the call before the others were asked.
       assert.ok(done.ok, JSON.stringify(done))
       assert.equal((done.result as { rows: { total: number }[] }).rows[0].total, 4)
+      assert.equal((done.result as { superset: boolean }).superset, false)
     } finally {
       await engine.stop()
       await services.close()

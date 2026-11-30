@@ -62,6 +62,10 @@ def probe(request):
     if len(asked) != 1:
         raise Invalid("give exactly one of term, tags, keys and theme")
     area = _area.parse(request["area"])
+    return dict(_looked(request, asked, area), superset=area.superset)
+
+
+def _looked(request, asked, area):
     # Those the server stopped before counting are named apart: not counted is not that none are there.
     if asked == ["term"]:
         rows = _rows(request["term"])

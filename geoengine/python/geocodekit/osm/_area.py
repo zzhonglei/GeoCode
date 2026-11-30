@@ -26,15 +26,16 @@ FORMS = (
 
 class Area:
     """What a query filters by: the filters a statement ends with, one per part of the area, the box holding it, as
-    south, west, north and east, the polygon features are kept within, if any, and a point inside each part, as
-    latitude and longitude."""
+    south, west, north and east, the polygon features are kept within, if any, a point inside each part, as latitude
+    and longitude, and whether the filters take in more than the polygon, which only a download cuts back to."""
 
-    def __init__(self, text, clauses, bounds, points, exact=None):
+    def __init__(self, text, clauses, bounds, points, exact=None, superset=False):
         self.text = text
         self.clauses = clauses
         self.bounds = bounds
         self.points = points
         self.exact = exact
+        self.superset = superset
 
     def select(self, alternatives, cell=None, elements=None):
         """The union of the features meeting any alternative in the area, each of the kinds of element given for it
@@ -250,11 +251,13 @@ def _polygon(text, exact):
     """An area that is a polygon: queried by each part's outer ring, or a superset of it, never by less."""
     pieces = list(exact.geoms) if exact.geom_type == "MultiPolygon" else [exact]
     parts = pieces if len(pieces) <= PARTS else [exact.envelope]
+    superset = len(parts) < len(pieces) or any(piece.interiors for piece in pieces)
     rings = []
     for part in parts:
         ring = part.exterior
         if len(ring.coords) > RING_VERTICES:
             ring = part.convex_hull.exterior
+            superset = True
         if len(ring.coords) > RING_VERTICES:
             ring = part.envelope.exterior
         rings.append(ring)
@@ -263,4 +266,5 @@ def _polygon(text, exact):
     # A point inside each part, of the largest PARTS of them when there are more: of the parts themselves, as the box
     # standing for many may have its middle in none, as between islands.
     inside = [piece.representative_point() for piece in sorted(pieces, key=lambda piece: -piece.area)[:PARTS]]
-    return Area(text, clauses, (south, west, north, east), [(point.y, point.x) for point in inside], exact=exact)
+    points = [(point.y, point.x) for point in inside]
+    return Area(text, clauses, (south, west, north, east), points, exact=exact, superset=superset)

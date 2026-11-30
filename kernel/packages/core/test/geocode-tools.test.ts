@@ -1467,7 +1467,7 @@ describe("GeoCode: the OSM tools", () => {
         JSON.stringify({
           type: "result",
           ok: true,
-          result: { area: `file:${outside}`, rows: [], uncounted: [], together: null, remark: null },
+          result: { area: `file:${outside}`, rows: [], uncounted: [], together: null, remark: null, superset: false },
         }),
       ])
       const registry = yield* Tool.Service
@@ -1695,7 +1695,7 @@ describe("GeoCode: the OSM tools", () => {
   it.effect("a look tells its tool row what it waits on: the call before it, then a server", () =>
     Effect.gen(function* () {
       reset()
-      const looked = { area: "R1", rows: [], uncounted: [], together: null, remark: null }
+      const looked = { area: "R1", rows: [], uncounted: [], together: null, remark: null, superset: false }
       answer = started(() => [
         progress({ osm: { type: "queued" } }),
         progress({ osm: { type: "started" } }),

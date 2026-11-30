@@ -47,6 +47,7 @@ const Looked = Schema.Union([
     ),
     uncounted: Schema.Array(Schema.String),
     remark: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    superset: Schema.Boolean,
   }),
   Schema.Struct({
     area: Schema.String,
@@ -54,6 +55,7 @@ const Looked = Schema.Union([
     uncounted: Schema.Array(Schema.String),
     together: Schema.NullOr(Counted),
     remark: Schema.NullOr(Schema.String),
+    superset: Schema.Boolean,
   }),
   Schema.Struct({
     area: Schema.String,
@@ -68,6 +70,7 @@ const Looked = Schema.Union([
     ),
     sampled: Schema.Boolean,
     remark: Schema.NullOr(Schema.String),
+    superset: Schema.Boolean,
   }),
 ])
 const decodeLooked = Schema.decodeUnknownExit(Looked)
@@ -93,6 +96,11 @@ const answer = (looked: typeof Looked.Type) => {
     "uncounted" in looked && looked.uncounted.length
       ? [`Not counted before the server stopped: ${looked.uncounted.join(", ")}`]
       : []
+  const superset = looked.superset
+    ? [
+        `Counted over a larger area holding ${looked.area}: its outline without holes, or a hull or box around it. A download keeps only what lies inside, so it may hold fewer.`,
+      ]
+    : []
   if ("term" in looked) {
     if (!looked.rows.length && !looked.uncounted.length) {
       return `No kind of thing in OSM's tagging conventions is called "${looked.term}".`
@@ -105,6 +113,7 @@ const answer = (looked: typeof Looked.Type) => {
       ...(none.length
         ? [`None in the area: ${none.map((row) => `${row.filter} (${WHY[row.why](row.preset)})`).join(", ")}`]
         : []),
+      ...superset,
       ...uncounted,
       ...stopped,
     ].join("\n")
@@ -114,6 +123,7 @@ const answer = (looked: typeof Looked.Type) => {
       `In ${looked.area}:`,
       ...looked.rows.map((row) => `${row.filter}: ${counted(row)}`),
       ...(looked.together ? [`Any of them: ${counted(looked.together)}`] : []),
+      ...superset,
       ...uncounted,
       ...stopped,
     ].join("\n")
@@ -126,6 +136,7 @@ const answer = (looked: typeof Looked.Type) => {
       return `${key.key}, on ${key.features.toLocaleString("en-US")} features: ${values || "none"}${others}`
     }),
     ...(looked.sampled ? ["The area has many features; these values are from part of them."] : []),
+    ...superset,
     ...stopped,
   ].join("\n")
 }
