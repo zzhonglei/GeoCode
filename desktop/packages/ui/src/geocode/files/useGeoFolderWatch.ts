@@ -6,7 +6,7 @@ import { runtimeFetch } from '@/lib/runtime-fetch';
 
 const FOLDER_WATCH_PATH = '/api/geocode/folder-watch';
 
-/** Well inside the server's lease (LEASE_MS in web/server/geocode/folder-watch.js), after which it forgets a tree. */
+/** Well inside the server's lease (LEASE_MS in web/server/geocode/folder-watch.ts), after which it forgets a tree. */
 const RENEW_MS = 60_000;
 
 const register = (client: string, root: string, directories: readonly string[]): void => {

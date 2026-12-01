@@ -3,7 +3,7 @@ import type { Locale } from '@/lib/i18n';
 /**
  * Whether a request asks for GeoCode's browser, an MCP server whose tools are `playwright_browser_click` and the like.
  * The kernel knows them by the same prefix (isBrowserTool in kernel/packages/core/src/geocode/browser.ts), and so do
- * the shell server's notifications (desktop/packages/web/server/geocode/geo-permissions.js).
+ * the shell server's notifications (desktop/packages/web/server/geocode/geo-permissions.ts).
  */
 export const isBrowserAction = (action: string) => action.startsWith('playwright_');
 
@@ -24,6 +24,6 @@ export const browserPermissionName = (locale: Locale) => browserText(locale).nam
 
 /**
  * The tray's label for the browser's request, in English like the rest of the tray; the shell server's notifications
- * copy it (desktop/packages/web/server/geocode/geo-permissions.js).
+ * copy it (desktop/packages/web/server/geocode/geo-permissions.ts).
  */
 export const BROWSER_TRAY_LABEL = TEXT.en.name;

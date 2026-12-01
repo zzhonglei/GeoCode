@@ -103,7 +103,7 @@ export function registerQuotaRoutes(app: Application, { getQuotaProviders }: Quo
   app.put('/api/quota/credentials/:providerId', express.json({ limit: '16kb' }), async (req, res) => {
     const providerId = getProvider(req, res);
     if (!providerId) return;
-    const credential = normalizers[providerId](isCredentialJson(req.body) ? req.body : undefined);
+    const credential = normalizers[providerId]?.(isCredentialJson(req.body) ? req.body : undefined); // GeoCode: a closed provider has none, see withoutClosedQuotaProviders
     if (!credential) return credentialError(res, new Error('Invalid credential'));
     try {
       await validateCredential(providerId, credential);

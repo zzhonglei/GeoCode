@@ -4,7 +4,7 @@ import { runtimeFetch } from '@/lib/runtime-fetch';
 
 /**
  * The basemap under the app's maps, as GeoEngine serves it (geoengine/src/basemap/index.ts) through the shell server's
- * routes (web/server/geocode/geo-preview.js): a MapLibre style in the interface's theme and language, whose tiles and
+ * routes (web/server/geocode/geo-preview.ts): a MapLibre style in the interface's theme and language, whose tiles and
  * icons it names by SCHEME.
  */
 export const BASEMAP_SCHEME = 'geocode-basemap';

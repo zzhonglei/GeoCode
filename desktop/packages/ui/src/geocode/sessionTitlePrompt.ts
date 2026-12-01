@@ -1,6 +1,6 @@
 // The system prompt of "AI rename", in place of upstream's TITLE_SYSTEM_PROMPT in lib/sessionTitle.ts: the same, in wording that fits
 // geographic work as well as code. Same title style as the prompt that names a new session in
-// packages/web/server/geocode/session-title-prompt.js; change both together.
+// packages/web/server/geocode/session-title-prompt.ts; change both together.
 export const sessionTitlePrompt = [
   'You are a title generator. Output ONLY a thread title. Nothing else.',
   'Generate a brief title that helps the user find this session later in a list of sessions.',

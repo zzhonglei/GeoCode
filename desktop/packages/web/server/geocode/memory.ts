@@ -1,10 +1,5 @@
-// What the agent reads about memory, in place of upstream's: when to save, in the session guidance of
-// lib/session-knowledge/runtime.js, and how, in the memory tool's description in lib/agent-tool/runtime.js. Upstream's
-// versions stay there in block comments; compare them on an upgrade.
-//
-// An agent proposes and the user decides, so the store does not pile up what no one chose to keep. Without the
-// guidance, an agent proposes nothing; the tool's description repeats the rule for an agent about to save.
-
+// In place of upstream's memory texts, which stay in block comments in lib/session-knowledge/runtime.ts and
+// lib/agent-tool/runtime.ts; compare them on an upgrade. The agent proposes and the user decides what is kept.
 export const MEMORY_SAVE_GUIDANCE = 'The geocode_memory tool keeps memory across sessions, and it holds only what the user chose to keep.'
   + ' When you come across something a later session would want to know and could not easily find out again'
   + " (the user's preferences and corrections, a decision and why it was made, something that took real effort to learn),"

@@ -76,7 +76,7 @@ export const install = (server: Mcp.LocalConfig) => (editor: MCPEditor) => {
 /**
  * Whether a permission's action is one of the browser's tools. A server of the user's under the browser's name is taken
  * for it too. The interface and the shell server's notifications know them by the same prefix, in
- * desktop/packages/ui/src/geocode/browser.ts and desktop/packages/web/server/geocode/geo-permissions.js.
+ * desktop/packages/ui/src/geocode/browser.ts and desktop/packages/web/server/geocode/geo-permissions.ts.
  */
 export const isBrowserTool = (action: string) => action.startsWith(`${McpTool.namespace(SERVER)}_`)
 

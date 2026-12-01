@@ -20,7 +20,7 @@ import {
 } from './geoStatus';
 import { PythonPreparing } from './PythonPreparing';
 
-// The shell server's routes for GeoEngine, see web/server/geocode/geoengine.js.
+// The shell server's routes for GeoEngine, see web/server/geocode/geoengine.ts.
 const SNAPSHOT_PATH = '/api/geocode/geo-status';
 const QGIS_PATH = '/api/geocode/qgis';
 

@@ -1,7 +1,7 @@
 import { useI18nStore } from '@/lib/i18n';
 
 /**
- * The skill names the shell's closed catalog routes take (CLOSED_ROUTES in web/server/geocode/closed-surface.js): a
+ * The skill names the shell's closed catalog routes take (CLOSED_ROUTES in web/server/geocode/closed-surface.ts): a
  * skill of one of them is read or created at that route's path, which answers as closed. Upstream's own catalog route
  * already takes `catalog` before a skill of the name.
  */

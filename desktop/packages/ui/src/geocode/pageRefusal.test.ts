@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import type { ToolState } from '@/lib/opencode/model';
 import { renderedPage } from '@/lib/opencode/tools';
 
-// The shell refuses a page whose scripts do not compile (web/server/geocode/page-scripts.js), and the refusal keeps
+// The shell refuses a page whose scripts do not compile (web/server/geocode/page-scripts.ts), and the refusal keeps
 // it out of the chat only as long as the chat draws a page once its call has ended well.
 const input = { action: 'render.page', html: '<script>await x</script>', title: 'Map' };
 const refused = { openchamber: { ok: false } };

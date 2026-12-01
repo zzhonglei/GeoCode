@@ -5,7 +5,7 @@ import { GEE_FAILURES, GEE_REFUSALS, GEO_STATUS_EVENT, NO_GEO_STATUSES, pythonGa
 
 // Guards against the server and the interface naming the change differently, which leaves the indicator on a stale status.
 test('GeoCode: the interface listens for the change the server sends', () => {
-  const source = fs.readFileSync(new URL('../../../web/server/geocode/geoengine.js', import.meta.url), 'utf8');
+  const source = fs.readFileSync(new URL('../../../web/server/geocode/geoengine.ts', import.meta.url), 'utf8');
   expect(source).toContain(`export const GEO_STATUS_EVENT = '${GEO_STATUS_EVENT}';`);
 });
 

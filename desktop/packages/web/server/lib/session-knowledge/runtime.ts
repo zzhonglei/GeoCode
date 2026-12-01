@@ -54,7 +54,7 @@ const memoryTitleLines = (entries: MemoryTitle[]) => entries
   .sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
   .map((entry) => `- ${entry.title}`);
 
-/* --- GeoCode: memory holds what the user chose to keep: GeoCode's version is geocode/memory.js ---
+/* --- GeoCode: memory holds what the user chose to keep: GeoCode's version is geocode/memory.ts ---
 const MEMORY_SAVE_GUIDANCE = 'The openchamber_memory tool keeps memory across sessions. Save to it in the'
   + ' moment, without asking, when the user corrects how you work or states a'
   + ' preference, or confirms a non-obvious approach worked. Project knowledge (a'

@@ -536,7 +536,7 @@ export const capability = (places: Places): Engine.Capability =>
 
     yield* Effect.forkScoped(prepare)
     // null until the environment is ready, and when it could not be prepared: the shell then runs as the user's. The
-    // kernel calls it through the shell server, whose desktop/packages/web/server/geocode/geo-tools.js lets it through.
+    // kernel calls it through the shell server, whose desktop/packages/web/server/geocode/geo-tools.ts lets it through.
     return { domain: DOMAIN, methods: { activation: () => Effect.succeed(activation) } }
   })
 

@@ -4,7 +4,10 @@ import path from 'node:path';
 import express from 'express';
 import { z } from 'zod';
 
-/** What a window hears when a folder it shows changed on disk; ui/src/geocode/files/folderChanged.test.ts holds the window's copy to it. */
+import type { Application } from '../lib/shared/http-contracts.js';
+import type { JsonObject } from '../lib/shared/json-values.js';
+
+// ui/src/geocode/files/folderChanged.test.ts holds the window's copy to it.
 export const FOLDER_CHANGED_EVENT = 'geocode:folder-changed';
 
 // A folder is checked this long after its last event, and at least once a second while events keep coming (an unzip).
@@ -13,8 +16,8 @@ const MAX_WAIT_MS = 1000;
 // Every shown folder is checked again this often, and a watch that failed reopens: FSEvents drops events without a
 // signal, and its shared stream loses them while another watch in the process opens or closes.
 const SAFETY_MS = 30_000;
-// A window renews its folders every minute (RENEW_MS in ui/src/geocode/files/useGeoFolderWatch.ts); one that stopped
-// renewing (closed, crashed) is forgotten after this.
+// Well past the window's renewal (RENEW_MS in ui/src/geocode/files/useGeoFolderWatch.ts), after which a closed or
+// crashed window is forgotten.
 const LEASE_MS = 3 * 60_000;
 
 const registrationSchema = z.object({
@@ -23,49 +26,82 @@ const registrationSchema = z.object({
   directories: z.array(z.string()),
 });
 
+type Timer = ReturnType<typeof setTimeout>;
+interface Listing {
+  name: string;
+  isDirectory(): boolean;
+}
+interface Watcher {
+  close(): void;
+  on(event: 'error', listener: () => void): void;
+}
+interface FolderWatchOptions {
+  broadcast: (event: { type: string; properties: JsonObject }) => void;
+  platform?: NodeJS.Platform;
+  fsWatch?: (root: string, options: { recursive: boolean; persistent: boolean }, listener: (type: string, filename: string | null) => void) => Watcher;
+  readdir?: (folder: string, options: { withFileTypes: true }) => Promise<Listing[]>;
+  now?: () => number;
+}
+interface Folder {
+  path: string;
+  names: string | undefined;
+  version: number;
+  settle: Timer | undefined;
+  deadline: number;
+}
+interface Root {
+  path: string;
+  watcher: Watcher | null;
+  folders: Map<string, Folder>;
+}
+interface Client {
+  root: Root;
+  directories: Map<string, string>;
+  expires: number;
+}
+
+const errorCode = (cause: unknown) => (cause instanceof Error && 'code' in cause ? String(cause.code) : 'unknown');
+
 /**
- * Watches the project folders windows show, one recursive watch per root: on Windows a watch holds its folder open,
- * which keeps every folder above it from being renamed or moved, and a watch of a single folder goes quiet once the
- * folder is renamed. An event only says a folder may have changed: on macOS a change of contents can arrive as a
- * rename, and on Windows reading a file is an event. So a folder is reported only when its names differ from the last
- * check.
+ * One recursive watch per root: on Windows a watch holds its folder open, keeping every folder above it from being
+ * renamed, and a watch of a single folder goes quiet once it is renamed. An event only says a folder may have changed
+ * (on macOS a change of contents can arrive as a rename, on Windows reading a file is one), so a folder is reported
+ * only when its names differ from the last check.
  */
 export const createFolderWatch = ({
   broadcast,
   platform = process.platform,
-  fsWatch = fs.watch,
-  readdir = fs.promises.readdir,
-  timers = globalThis,
+  fsWatch = (root, options, listener) => fs.watch(root, options, listener),
+  readdir = (folder, options) => fs.promises.readdir(folder, options),
   now = Date.now,
-}) => {
+}: FolderWatchOptions) => {
   const paths = platform === 'win32' ? path.win32 : path.posix;
   // Windows paths ignore case. Names inside a folder are compared as they are, so a rename of case alone shows.
-  const keyOf = (location) => (platform === 'win32' ? location.toLowerCase() : location);
+  const keyOf = (location: string) => (platform === 'win32' ? location.toLowerCase() : location);
   // A drive's root as a tree spells it without its slash, `C:`, is that drive's current folder to Windows.
-  const rooted = (location) => (platform === 'win32' && /^[A-Za-z]:$/.test(location) ? `${location}\\` : location);
-  /** client -> { root, directories: folder key -> the path as that window spells it, expires } */
-  const clients = new Map();
-  /** root key -> { path, watcher, folders: folder key -> { path, names, version, settle, deadline } } */
-  const roots = new Map();
-  let safety = null;
+  const rooted = (location: string) => (platform === 'win32' && /^[A-Za-z]:$/.test(location) ? `${location}\\` : location);
+  // A client's directories map each folder's key to the path as that window spells it.
+  const clients = new Map<string, Client>();
+  const roots = new Map<string, Root>();
+  let safety: Timer | undefined;
   let lastSweep = 0;
 
-  const notify = (root, key) => {
+  const notify = (root: Root, key: string) => {
     for (const [client, entry] of clients) {
       const spelling = entry.root === root ? entry.directories.get(key) : undefined;
       if (spelling !== undefined) broadcast({ type: FOLDER_CHANGED_EVENT, properties: { client, directories: [spelling] } });
     }
   };
 
-  const check = async (root, key, folder) => {
-    timers.clearTimeout(folder.settle);
-    folder.settle = null;
+  const check = async (root: Root, key: string, folder: Folder) => {
+    clearTimeout(folder.settle);
+    folder.settle = undefined;
     folder.deadline = 0;
     folder.version += 1;
     const version = folder.version;
     const names = await readdir(folder.path, { withFileTypes: true }).then(
       (entries) => entries.map((entry) => `${entry.name}${entry.isDirectory() ? '/' : ''}`).sort().join('\0'),
-      (error) => `!${error.code}`,
+      (cause: unknown) => `!${errorCode(cause)}`,
     );
     // A later check, or the folder no longer shown, has the last word.
     if (version !== folder.version || root.folders.get(key) !== folder) return;
@@ -74,23 +110,23 @@ export const createFolderWatch = ({
     if (previous !== undefined && previous !== names) notify(root, key);
   };
 
-  const mark = (root, key, folder) => {
+  const mark = (root: Root, key: string, folder: Folder) => {
     const at = now();
     if (!folder.deadline) folder.deadline = at + MAX_WAIT_MS;
-    timers.clearTimeout(folder.settle);
-    folder.settle = timers.setTimeout(() => void check(root, key, folder), Math.min(SETTLE_MS, folder.deadline - at));
+    clearTimeout(folder.settle);
+    folder.settle = setTimeout(() => void check(root, key, folder), Math.min(SETTLE_MS, folder.deadline - at));
   };
 
-  const markAll = (root) => {
+  const markAll = (root: Root) => {
     for (const [key, folder] of root.folders) mark(root, key, folder);
   };
 
-  const unwatch = (root) => {
+  const unwatch = (root: Root) => {
     root.watcher?.close();
     root.watcher = null;
   };
 
-  const onEvent = (root, filename) => {
+  const onEvent = (root: Root, filename: string | null) => {
     // No name: Windows dropped events from a full buffer. A full path: the root itself is being deleted, which Windows
     // reports over and over, so the watch closes until the safety check finds the folder back.
     if (!filename || paths.isAbsolute(filename)) {
@@ -103,7 +139,7 @@ export const createFolderWatch = ({
     if (folder) mark(root, key, folder);
   };
 
-  const watch = (root) => {
+  const watch = (root: Root) => {
     try {
       const watcher = fsWatch(root.path, { recursive: true, persistent: false }, (_type, filename) => onEvent(root, filename));
       watcher.on('error', () => {
@@ -137,13 +173,13 @@ export const createFolderWatch = ({
   // Drops the folders no window shows and the roots no window has, and runs the safety check while any is left.
   const prune = () => {
     for (const [rootKey, root] of roots) {
-      const shown = new Set();
+      const shown = new Set<string>();
       for (const entry of clients.values()) {
         if (entry.root === root) for (const key of entry.directories.keys()) shown.add(key);
       }
       for (const [key, folder] of root.folders) {
         if (shown.has(key)) continue;
-        timers.clearTimeout(folder.settle);
+        clearTimeout(folder.settle);
         root.folders.delete(key);
       }
       if (root.folders.size > 0) continue;
@@ -151,30 +187,30 @@ export const createFolderWatch = ({
       roots.delete(rootKey);
     }
     if (roots.size === 0 && safety) {
-      timers.clearInterval(safety);
-      safety = null;
+      clearInterval(safety);
+      safety = undefined;
     }
     if (roots.size > 0 && !safety) {
       lastSweep = now();
-      safety = timers.setInterval(sweep, SAFETY_MS);
-      safety.unref?.();
+      safety = setInterval(sweep, SAFETY_MS);
+      safety.unref();
     }
   };
 
   /** Replaces what `client` shows: folders under `rootPath`, none to stop. */
-  const register = (client, rootPath, directories) => {
+  const register = (client: string, rootPath: string, directories: readonly string[]) => {
     clients.delete(client);
     if (directories.length > 0 && paths.isAbsolute(rooted(rootPath))) {
       const resolvedRoot = paths.resolve(rooted(rootPath));
       const rootKey = keyOf(resolvedRoot);
-      const root = roots.get(rootKey) ?? { path: resolvedRoot, watcher: null, folders: new Map() };
-      const shown = new Map();
+      const root: Root = roots.get(rootKey) ?? { path: resolvedRoot, watcher: null, folders: new Map() };
+      const shown = new Map<string, string>();
       for (const directory of directories) {
         const resolved = paths.resolve(rooted(directory));
         const key = keyOf(resolved);
         shown.set(key, directory);
         if (root.folders.has(key)) continue;
-        const folder = { path: resolved, names: undefined, version: 0, settle: null, deadline: 0 };
+        const folder: Folder = { path: resolved, names: undefined, version: 0, settle: undefined, deadline: 0 };
         root.folders.set(key, folder);
         void check(root, key, folder);
       }
@@ -190,7 +226,7 @@ export const createFolderWatch = ({
   return { register };
 };
 
-export const registerFolderWatch = (app, { broadcast }) => {
+export const registerFolderWatch = (app: Application, { broadcast }: Pick<FolderWatchOptions, 'broadcast'>) => {
   const folderWatch = createFolderWatch({ broadcast });
   app.post('/api/geocode/folder-watch', express.json({ limit: '1mb' }), (req, res) => {
     const parsed = registrationSchema.safeParse(req.body);

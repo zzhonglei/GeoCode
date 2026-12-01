@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * As the kernel lists Earth Engine runs in the background (`kernel/packages/core/src/geocode/geerun-rpc.ts`); the shell
- * server reads the list too (`desktop/packages/web/server/geocode/background-gee.js`).
+ * server reads the list too (`desktop/packages/web/server/geocode/background-gee.ts`).
  */
 export const geeRunsSnapshot = z.object({
   revision: z.number(),

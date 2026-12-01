@@ -2655,7 +2655,7 @@ async function main(options: WebUiServerOptions = {}) {
     archive: spaceArchive,
     userAgent: `OpenChamber/${OPENCHAMBER_VERSION}`,
   });
-  /* --- GeoCode: the app never builds the spaces host; the switch route is closed, see geocode/closed-surface.js ---
+  /* --- GeoCode: the app never builds the spaces host; the switch route is closed, see geocode/closed-surface.ts ---
   const startupSettings = await readSettingsFromDiskMigrated().catch(() => null);
   if (startupSettings?.isolatedSpacesEnabled === true) {
     try {
@@ -2668,7 +2668,7 @@ async function main(options: WebUiServerOptions = {}) {
   --- /GeoCode --- */
 
   const app = express();
-  app.use(loopbackHostOnly); // GeoCode: refuses DNS rebinding, see geocode/loopback-host.js
+  app.use(loopbackHostOnly); // GeoCode: refuses DNS rebinding, see geocode/loopback-host.ts
   const serverStartedAt = new Date().toISOString();
   const packagedClientOrigins = new Set([
     'openchamber-ui://app',
@@ -2712,7 +2712,7 @@ async function main(options: WebUiServerOptions = {}) {
     }
     next();
   });
-  app.use(closedSurface); // GeoCode: after CORS so the UI reads the 404; see geocode/closed-surface.js
+  app.use(closedSurface); // GeoCode: after CORS so the UI reads the 404; see geocode/closed-surface.ts
   registerGeoTools(app, { geoEngine: options.geoEngine, authorize: (req) => agentToolRuntime?.authorizeRequest(req) === true }); // GeoCode: the kernel's geo tools, before the API auth gate and before compression, which would hold back their streamed progress
   app.use(compression({
     filter: (req: Request, res: Response) => {

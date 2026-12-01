@@ -11,7 +11,7 @@ from geocodekit.preview import _mercator, _source
 # past that, GeoEngine ends the reader rather than take the answer.
 LIMIT = 32 * 1024 * 1024
 # As many features as are worth turning into GeoJSON at all: a layer with more outweighs the limit long before. The
-# agent is told it (desktop/packages/web/server/geocode/map-pages.js).
+# agent is told it (desktop/packages/web/server/geocode/map-pages.ts).
 FEATURES = 500000
 # The longer side, in pixels, of a raster's grid: as much as a reply shows. A raster with fewer is not enlarged.
 SIDE = 2048

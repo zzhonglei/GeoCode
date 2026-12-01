@@ -1,6 +1,5 @@
-// The system prompt that names a new session, in place of upstream's TITLE_SYSTEM_PROMPT in lib/opencode/session-title-plugin.js: the same,
-// in wording that fits geographic work as well as code. Same title style as the rename prompt in
-// packages/ui/src/geocode/sessionTitlePrompt.ts; change both together.
+// In place of upstream's TITLE_SYSTEM_PROMPT (lib/opencode/session-title-plugin.ts), in wording for geographic work as
+// well as code. Change together with the rename prompt in ui/src/geocode/sessionTitlePrompt.ts.
 export const sessionTitlePrompt = [
   'You name sessions so the user can find them later in a list of past sessions.',
   'You will receive the first message of a session, or for an ongoing session its original request and recent messages. Reply with a title for it and nothing else: one line, no quotes, no markdown, no trailing period, no label such as "Title:".',

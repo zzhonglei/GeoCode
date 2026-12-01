@@ -8,7 +8,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CLI="$ROOT/kernel/packages/cli"
 STAGE="$ROOT/desktop/packages/electron/resources/opencode-cli"
-# The process name the system shows, which desktop/packages/web/server/geocode/kernel-paths.js looks for too.
+# The process name the system shows, which desktop/packages/web/server/geocode/kernel-paths.ts looks for too.
 NAME=geocode-kernel
 EXT=$(node -p 'process.platform === "win32" ? ".exe" : ""')
 NAME="$NAME$EXT"

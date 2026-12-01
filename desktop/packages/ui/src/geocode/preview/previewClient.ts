@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
-// The shell server's routes for a preview, see web/server/geocode/geo-preview.js.
+// The shell server's routes for a preview, see web/server/geocode/geo-preview.ts.
 const PREVIEW_PATH = '/api/geocode/preview';
 
 /** The address scheme the map asks for its tiles by; GeoMap answers it with the window's own requests. */
@@ -256,7 +256,7 @@ export type GeoGrid = z.infer<typeof gridSchema>;
 
 /**
  * A raster's values on a grid of the map's plane, for a page in the chat: the grid's size, corners and class colours,
- * and the bands' 32-bit floats, read from the body the grid route in web/server/geocode/geo-preview.js writes.
+ * and the bands' 32-bit floats, read from the body the grid route in web/server/geocode/geo-preview.ts writes.
  */
 export const readGeoGrid = async (target: Target, bands: readonly number[]): Promise<{ ok: true; grid: GeoGrid; bytes: ArrayBuffer } | PageRefusal> => {
   const read = await forPage(`${PREVIEW_PATH}/grid?${targetQuery(target)}&bands=${encodeURIComponent(JSON.stringify(bands))}`);

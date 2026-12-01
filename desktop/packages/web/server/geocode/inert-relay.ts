@@ -1,9 +1,10 @@
-// The relay service's interface without a relay: no identity, no connection, no routes.
+import type { Application } from '../lib/shared/http-contracts.js';
+
 export const createInertRelayService = () => ({
-  registerRoutes: () => {},
+  registerRoutes: (_app: Application) => {},
   startIfEnabled: async () => {},
   reconcile: async () => {},
-  stop: async () => {},
+  stop: () => {},
   getStatus: async () => ({ enabled: false, state: 'disabled', serverId: null, connectedClients: 0, relayUrl: null, relayUrlLocked: false }),
   getServerId: async () => null,
   getPairingCandidate: async () => null,

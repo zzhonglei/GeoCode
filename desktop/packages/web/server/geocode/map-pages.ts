@@ -1,9 +1,5 @@
-// What the agent reads about drawing maps of geographic data in a geocode_render page, beside upstream's rules for a
-// page: how, at the end of the html parameter's description in lib/agent-tool/runtime.js, and when, in the render
-// guidance of lib/session-knowledge/runtime.js. The page gets maplibregl and the geocode functions from
-// packages/ui/src/geocode/pageMaps/pageMapKit.ts, and the limit on features is FEATURES in
-// geoengine/python/geocodekit/preview/_page.py; change them together.
-
+// Change together with the kit the page gets (ui/src/geocode/pageMaps/pageMapKit.ts) and its feature limit (FEATURES in
+// geoengine/python/geocodekit/preview/_page.py); lib/agent-tool/runtime.ts and lib/session-knowledge/runtime.ts read these.
 export const MAP_PAGE_DESCRIPTION = [
   'GeoCode has a built-in kit for maps of geographic data in a page: MapLibre GL JS, already on the page as `maplibregl` and the only map library that loads offline, and functions that load the user\'s local geographic data and the basemap for it.',
   'A map is one element of the page, in a container of its own; the rest of the page can hold anything else.',

@@ -1487,7 +1487,7 @@ const spawnLocalServer = async () => {
       ? path.join(app.getAppPath().endsWith('.asar') ? `${app.getAppPath()}.unpacked` : app.getAppPath(), 'node_modules/@openchamber/web/build/server/built-in-extensions')
       : undefined,
     onDesktopNotification: (payload) => maybeShowNativeNotification({ ...payload, runtimeKey: 'local' }),
-    geoEngine: { statuses: geoEngineStatuses, onStatus: onGeoEngineStatus, request: geoEngineRequest }, // GeoCode: GeoEngine for the interface, see web/server/geocode/geoengine.js
+    geoEngine: { statuses: geoEngineStatuses, onStatus: onGeoEngineStatus, request: geoEngineRequest }, // GeoCode: GeoEngine for the interface, see web/server/geocode/geoengine.ts
     getIsWindowFocused: isAnyWindowFocused,
     getDesktopRuntimeConfig: () => ({
       apiBaseUrl: state.apiBaseUrl || '',

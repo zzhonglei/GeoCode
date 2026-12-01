@@ -1,5 +1,7 @@
-// The enterprise policy with enterprise mode off: nothing pinned, nothing allowed beyond the defaults.
-export const noEnterprisePolicy = () => ({
+import type { EnterprisePolicy } from '../lib/enterprise-mode.js';
+
+// With nothing pinned, env-runtime.ts runs the bundled kernel.
+export const noEnterprisePolicy = (): EnterprisePolicy => ({
   enterpriseMode: false,
   source: null,
   organization: null,
@@ -9,7 +11,6 @@ export const noEnterprisePolicy = () => ({
   allowNetworkAccess: false,
   allowedExtensions: [],
   allowLocalExtensions: false,
-  // Nothing pinned, so env-runtime.js runs the bundled kernel.
   opencodeBinary: null,
   hideBuiltinSkillCatalogs: false,
 });

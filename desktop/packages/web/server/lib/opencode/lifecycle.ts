@@ -145,6 +145,7 @@ export interface OpenCodeLifecycleDependencies {
   topUpV1SessionMigration?: typeof topUpV1Migration;
   checkOpenCodeBinary?: (launch: ManagedOpenCodeLaunchSpec) => Promise<string>;
   diagnosticJournal?: DiagnosticJournal;
+  ptySocketEnvironment?: () => NodeJS.ProcessEnv; // GeoCode: see startOpenCodeOnce
 }
 
 interface ManagedOpenCodeServerOptions {

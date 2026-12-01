@@ -14,7 +14,7 @@ import drawKitSource from './drawKit.js?raw';
  * (pageMaps.ts), and `geocode.basemap`, the app's basemap read the same way; `geocode.draw` and `geocode.select`, which have the user
  * draw or select on the map and send it as the page's answer (drawKit.js); and a line at the top of the page that shows what went
  * wrong, titled in the interface's language (self.geocodeKitText and self.geocodeKitConfig, set before the kit by pageMaps.ts). Loaded only for such a page, as it weighs what MapLibre
- * does. The agent reads how to use them in packages/web/server/geocode/map-pages.js, and draw and select in
+ * does. The agent reads how to use them in packages/web/server/geocode/map-pages.ts, and draw and select in
  * packages/web/server/lib/agent-tool/runtime.js (RENDER_PAGE_AWAIT_DESCRIPTION); change them together.
  */
 
