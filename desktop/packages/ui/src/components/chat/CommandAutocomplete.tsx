@@ -16,6 +16,7 @@ import { reservedComposerCommandNames } from './composer/submit/guestCommands';
 import { AutocompleteRowDetail } from './composer/ui/AutocompleteRowParts';
 import { useAutocompleteSelectionScroll } from './composer/ui/useAutocompleteSelectionScroll';
 import { useHeightMorph } from '@/lib/motion/useSizeMorph';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see /handoff-review
 
 type CommandSource = 'openchamber' | 'opencode' | 'extension';
 
@@ -152,12 +153,10 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
         : []
       ),
       --- /GeoCode --- */
-      /* --- GeoCode: no /handoff-review (see slashCommands) ---
-      ...(canUseReviewHandoffFlow
+      ...(!closedInGeoCode() && canUseReviewHandoffFlow // GeoCode: no /handoff-review (see slashCommands)
         ? [{ id: 'openchamber:handoff-review', name: 'handoff-review', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.handoffReviewDescription'), isOpenChamber: true }]
         : []
       ),
-      --- /GeoCode --- */
       ...(canStartSessionCommand
         ? [{ id: 'openchamber:plan-feature', name: 'plan-feature', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.featurePlanDescription'), isOpenChamber: true }]
         : []

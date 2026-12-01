@@ -7,6 +7,7 @@ import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import type { ShortcutActionId } from '@/lib/shortcuts';
 import { useEnterpriseMode } from '@/stores/useEnterprisePolicyStore';
 import { useUIStore } from '@/stores/useUIStore';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see the integrations catalog
 
 type BuiltinPageId = 'overview' | 'source-board' | 'scheduled' | 'archive' | 'stats' | 'integrations';
 
@@ -60,10 +61,8 @@ export const useSidebarPages = (enabled: boolean): readonly SidebarPage[] => {
       builtin('archive', t('sessions.sidebar.nav.archive'), isArchiveOpen, (open) => ui().setArchivePageOpen(open), 'open_archive'),
       builtin('stats', t('usageStats.openAction'), isUsageOpen, (open) => ui().setUsageStatsPageOpen(open)),
     );
-    if (!enterpriseMode) {
-      /* --- GeoCode: users do not install integrations from a catalog ---
+    if (!closedInGeoCode() && !enterpriseMode) { // GeoCode: users do not install integrations from a catalog
       pages.push(builtin('integrations', t('integrationsCatalog.sidebar.open'), isIntegrationsCatalogOpen, (open) => ui().setIntegrationsCatalogOpen(open)));
-      --- /GeoCode --- */
     }
     for (const guest of guestPages) {
       const open = openGuestPageId === guest.id;
