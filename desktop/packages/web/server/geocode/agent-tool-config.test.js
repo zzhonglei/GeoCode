@@ -54,3 +54,13 @@ describe('GeoCode: closed agent tools', () => {
       .toEqual([expect.objectContaining({ includeSecret: false, includeWorkflow: false })]);
   });
 });
+
+// Guards against the kernel being given /new-extension and its skill, which write an extension the app cannot run.
+describe('GeoCode: extension authoring', () => {
+  it('gives the kernel no command or skill for writing an extension, and writes none', async () => {
+    await toolsGiven({});
+    const config = fs.readFileSync(path.join(instanceDir, 'geocode.managed.json'), 'utf8');
+    expect(config).not.toMatch(/new-extension|openchamber-extensions/);
+    expect(fs.existsSync(path.join(instanceDir, 'skills', 'openchamber-extensions'))).toBe(false);
+  });
+});

@@ -7,6 +7,9 @@
 
 type ExtensionInstallLink = { kind: 'url' | 'path'; source: string };
 
+// --- GeoCode: the app installs no extensions, so no link is an install link and the chat draws no Install button ---
+export const parseExtensionInstallLink = (_href: string): ExtensionInstallLink | null => null;
+/*
 const LINK_PREFIX = 'openchamber://extensions/install?';
 
 export const parseExtensionInstallLink = (href: string): ExtensionInstallLink | null => {
@@ -22,3 +25,5 @@ export const parseExtensionInstallLink = (href: string): ExtensionInstallLink | 
     return null;
   }
 };
+*/
+// --- /GeoCode ---

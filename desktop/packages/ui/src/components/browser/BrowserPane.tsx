@@ -124,7 +124,7 @@ const addressMarkOf = (directory: string, address: string, label: string): { ico
  * logins, unless the user lets agent tabs share theirs (Settings, OpenChamber
  * Web). The shell hardens and keeps both profiles the same way (`main.mjs`).
  */
-const AGENT_BROWSER_PARTITION = 'persist:openchamber-browser-agent';
+const AGENT_BROWSER_PARTITION = 'persist:geocode-browser-agent'; // GeoCode: must match BROWSER_AGENT_PARTITION in electron/main.mjs
 
 const browserPartitionOf = (directory: string, agentProfile = false): string => {
   const spaceId = spaceIdOfDirectory(directory);

@@ -8269,7 +8269,7 @@ async function readRebaseParent(git, repoRoot, onto) {
 // A rebase stopped on a conflict keeps its pending parent in git's own rebase
 // folder: git deletes the folder when the rebase finishes or is aborted, so a
 // rebase finished or dropped in a terminal leaves nothing stale behind.
-const REBASE_PARENT_FILE = 'openchamber-parent.json';
+const REBASE_PARENT_FILE = 'geocode-parent.json'; // GeoCode: its own name inside a user's repository
 
 async function rebaseStateDirectory(git, repoRoot) {
   for (const name of ['rebase-merge', 'rebase-apply']) {

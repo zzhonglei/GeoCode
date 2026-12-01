@@ -28,12 +28,17 @@ const codexHome = () => {
  *
  * @returns {{ accessToken: string, accountId: string|null }|null}
  */
+// --- GeoCode: no other AI app's login is read, the Codex CLI's included; Codex usage comes through GeoCode's own sign-in ---
+export const readCodexCliLogin = () => null;
+/*
 export const readCodexCliLogin = () => {
   const tokens = asObject(readJsonFile(path.join(codexHome(), 'auth.json'))?.tokens);
   const accessToken = asNonEmptyString(tokens?.access_token);
   if (!accessToken) return null;
   return { accessToken, accountId: asNonEmptyString(tokens.account_id) };
 };
+*/
+// --- /GeoCode ---
 
 /**
  * The email OpenAI puts in an access token's profile claim, or null when the

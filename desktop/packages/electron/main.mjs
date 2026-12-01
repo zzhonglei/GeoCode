@@ -1080,7 +1080,7 @@ const BROWSER_PANEL_PARTITION = 'persist:geocode-browser'; // GeoCode: its own n
  * logins: a profile of the agent's, kept between runs, with none of the
  * user's sessions (`BrowserPane.tsx` picks the partition).
  */
-const BROWSER_AGENT_PARTITION = 'persist:openchamber-browser-agent';
+const BROWSER_AGENT_PARTITION = 'persist:geocode-browser-agent'; // GeoCode: see BROWSER_PANEL_PARTITION; also in the UI's BrowserPane
 const BROWSING_PARTITIONS = [BROWSER_PANEL_PARTITION, BROWSER_AGENT_PARTITION];
 /** The user's panel profile or the agent's: the sessions that browse the open web. */
 const isBrowsingSession = (candidate) => BROWSING_PARTITIONS.some((partition) => candidate === session.fromPartition(partition));
@@ -1136,7 +1136,7 @@ const browserPanelDriver = createBrowserPanelDriver();
  * removed with the first upload of a run. A second app instance starting
  * meanwhile must not take a running one's files, hence age and not a wipe.
  */
-const BROWSER_UPLOAD_ROOT = path.join(app.getPath('temp'), 'openchamber-browser-uploads');
+const BROWSER_UPLOAD_ROOT = path.join(app.getPath('temp'), 'geocode-browser-uploads'); // GeoCode: its own name in the temporary directory
 const BROWSER_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 const BROWSER_UPLOAD_KEEP_MS = 24 * 60 * 60 * 1000;
 let browserUploadsPruned = false;

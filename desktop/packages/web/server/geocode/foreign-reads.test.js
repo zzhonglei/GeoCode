@@ -10,6 +10,7 @@ import { getClaudeCliAuthStatus } from '../lib/opencode/claude-cli-auth.js';
 import { createProjectConfigRuntime } from '../lib/projects/project-config.js';
 import { getProfiles } from '../lib/git/identity-storage.js';
 import { collectLocalFileDiagnostics } from '../lib/diagnostics/local-files.js';
+import { readCodexCliLogin } from '../lib/quota/providers/codex-cli.js';
 
 // Guards against the shell taking data, tasks, logins or commands from OpenChamber, other agent tools
 // or a file checked into a project.
@@ -63,6 +64,20 @@ describe('GeoCode: foreign reads', () => {
 
   it('finds no loops in .agents', () => {
     expect(discoverLoopFiles(repo)).toEqual([]);
+  });
+
+  it('reads no Codex CLI login', () => {
+    const codexHome = path.join(home, '.codex');
+    fs.mkdirSync(codexHome, { recursive: true });
+    fs.writeFileSync(path.join(codexHome, 'auth.json'), JSON.stringify({ tokens: { access_token: 'codex-token', account_id: 'account' } }));
+    const saved = process.env.CODEX_HOME;
+    process.env.CODEX_HOME = codexHome;
+    try {
+      expect(readCodexCliLogin()).toBe(null);
+    } finally {
+      if (saved === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = saved;
+    }
   });
 
   it('never runs the claude command', () => {

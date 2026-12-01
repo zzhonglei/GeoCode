@@ -136,10 +136,17 @@ export const createManagedConfigRuntime = ({
     }
     directories.push(await materializeSessionTitlePlugin({ fsPromises, path, instanceDir }));
     const disabled = includeImage ? [...DISABLED_BUILTIN_PLUGINS, BUILTIN_IMAGE_PLUGIN] : DISABLED_BUILTIN_PLUGINS;
+    // --- GeoCode: the app runs no extensions, so neither the /new-extension command nor its skill is written ---
+    const skills = [...await listExtensionSkillDirectories()];
+    const extensionPlugins = await listExtensionPluginDirectories();
+    return { disabled, directories, extensionPlugins, permissions, policies: readPluginDenials(), skills, commands: {} };
+    /*
     const authoring = await materializeAuthoringSkill({ fsPromises, instanceDir, openchamberVersion });
     const skills = [authoring.skillsRoot, ...await listExtensionSkillDirectories()];
     const extensionPlugins = await listExtensionPluginDirectories();
     return { disabled, directories, extensionPlugins, permissions, policies: readPluginDenials(), skills, commands: { [EXTENSION_AUTHORING_COMMAND]: authoring.command } };
+    */
+    // --- /GeoCode ---
   };
 
   let writing = null;
