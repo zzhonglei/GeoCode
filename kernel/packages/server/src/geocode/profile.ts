@@ -2,14 +2,17 @@ export * as GeoCodeProfile from "./profile"
 
 import path from "path"
 import { Effect, Layer } from "effect"
+import { App } from "@opencode/core/app"
 import { Config } from "@opencode/core/config"
 import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
 import { Watcher } from "@opencode/core/filesystem/watcher"
+import { Flag } from "@opencode/core/flag"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { Location } from "@opencode/core/location"
 import { WellKnown } from "@opencode/core/wellknown"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
 import type { LayerNode } from "@opencode/util/effect/layer-node"
 import type { ServerOptions } from "../options"
 
@@ -42,6 +45,36 @@ const managedPlugins = (file: string | undefined) => {
       ),
     ),
     deps: [Config.node, FSUtil.node, Watcher.node, Location.node],
+  })
+}
+
+// Upstream's flags, read from the global config and the app's managed config alone: a project's `experimental` turns
+// no flag on or off, so a downloaded folder cannot switch on a feature the app keeps off.
+const globalFlags = (file: string | undefined) => {
+  const managed = file ? path.resolve(file) : undefined
+  return makeLocationNode({
+    service: Flag.Service,
+    layer: Flag.layer.pipe(
+      Layer.provide(
+        Layer.effect(
+          Config.Service,
+          Effect.gen(function* () {
+            const config = yield* Config.Service
+            const global = yield* Global.Service
+            const own = (entry: { readonly type: string; readonly path?: string }) =>
+              entry.type !== "document" ||
+              entry.path === undefined ||
+              entry.path === managed ||
+              FSUtil.contains(global.config, entry.path)
+            return Config.Service.of({
+              ...config,
+              entries: () => config.entries().pipe(Effect.map((entries) => entries.filter(own))),
+            })
+          }),
+        ),
+      ),
+    ),
+    deps: [App.node, Config.node, Global.node],
   })
 }
 
@@ -82,6 +115,7 @@ export function replacements(options: ServerOptions): LayerNode.Replacements {
     Config.node.replace(noMachineConfig(options)),
     InstructionDiscovery.node.replace(noClaudeInstructions(options)),
     ConfigPluginSource.node.replace(managedPlugins(options.config?.file)),
+    Flag.node.replace(globalFlags(options.config?.file)),
     WellKnown.node.replace(noRemoteConfig),
   ]
 }

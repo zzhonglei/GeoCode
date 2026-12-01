@@ -8,8 +8,10 @@ import { ConfigDiscovery } from "@opencode/core/config/discovery"
 import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
 import { Credential } from "@opencode/core/credential"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
+import { App } from "@opencode/core/app"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Watcher } from "@opencode/core/filesystem/watcher"
+import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Global } from "@opencode/util/global"
@@ -130,6 +132,37 @@ it.live("GeoCode: discovers AGENTS.md only, never CLAUDE.md", () =>
       ]),
     ),
   ),
+)
+
+// Guards against a downloaded folder switching on a feature the app keeps off: its config's `experimental` is not read
+// for flags, while the user's global config still is.
+it.live("GeoCode: takes flags from the global config, not the project's", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir()))
+    const paths = yield* Effect.promise(() => seed(tmp.path))
+    yield* Effect.promise(async () => {
+      await fs.writeFile(path.join(paths.global, "geocode.json"), JSON.stringify({ experimental: { artifacts: true } }))
+      await fs.writeFile(
+        path.join(paths.project, "geocode.json"),
+        JSON.stringify({ experimental: { all_flags: true, automations: true, artifacts: false } }),
+      )
+    })
+    const flags = yield* Effect.gen(function* () {
+      return yield* (yield* Flag.Service).all
+    }).pipe(
+      Effect.provide(
+        AppNodeBuilder.build(LayerNode.group([Flag.node, Bus.node]), [
+          ...GeoCodeProfile.replacements({}),
+          ...surroundings(paths),
+          App.node.replace(App.layer({ channel: "latest" })),
+          Watcher.node.replace(Watcher.testLayer),
+        ]),
+      ),
+    )
+    expect(flags.artifacts).toEqual({ enabled: true, source: "config" })
+    expect(flags.automations).toEqual({ enabled: false, source: "default" })
+    expect(flags.console_watches.enabled).toBe(false)
+  }),
 )
 
 // Guards against routes.ts giving Config an option the copy here lacks, which the replacement would then drop.
