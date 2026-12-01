@@ -41,9 +41,10 @@ describe('GeoCode: environment variables', () => {
     const saved = { data: process.env.OPENCHAMBER_DATA_DIR, registry: process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY };
     process.env.OPENCHAMBER_DATA_DIR = path.join(root, 'desktop');
     process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY = path.join(root, 'desktop', 'managed-kernel');
-    // A kernel that writes down the variables it was started with.
+    // A kernel that writes down the variables and arguments it was started with.
     await fs.writeFile(path.join(root, 'serve'), `
       require('node:fs').writeFileSync(${JSON.stringify(path.join(root, 'env.json'))}, JSON.stringify(process.env));
+      require('node:fs').writeFileSync(${JSON.stringify(path.join(root, 'argv.json'))}, JSON.stringify(process.argv.slice(2)));
       const server = require('node:net').createServer((socket) => socket.end());
       server.listen(0, '127.0.0.1', () => {
         process.stdout.write(JSON.stringify({ url: 'http://127.0.0.1:' + server.address().port }) + '\\n');
@@ -79,6 +80,8 @@ describe('GeoCode: environment variables', () => {
       // As the shell gives it: what the kernel's own lines read.
       expect(started).toHaveProperty('OPENCODE_SERVER_PASSWORD', 'test-only');
       expect(started).toHaveProperty('OPENCODE_PTY_SOCKET_DIR', '/pty-socket-check');
+      // On every platform the kernel is the shell's alone: it exits once the shell closes its stdin.
+      expect(JSON.parse(await fs.readFile(path.join(root, 'argv.json'), 'utf8'))).toContain('--stdio');
     } finally {
       await state.openCodeProcess?.close();
       for (const [name, value] of [['OPENCHAMBER_DATA_DIR', saved.data], ['OPENCHAMBER_MANAGED_PROCESS_REGISTRY', saved.registry]]) {

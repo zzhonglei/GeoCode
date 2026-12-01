@@ -123,8 +123,8 @@
         "to": "icons/tray"
       },
       {
-        "from": "resources/opencode-server",
-        "to": "opencode-server"
+        "from": "resources/opencode-cli",
+        "to": "opencode-cli"
       },
       {
         "from": "resources/ripgrep",

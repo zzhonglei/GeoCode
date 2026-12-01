@@ -5,6 +5,7 @@ node_modules/
 dist/
 out/
 *.tsbuildinfo
+desktop/packages/electron/resources/opencode-cli/
 desktop/packages/electron/resources/geoengine/
 desktop/packages/electron/resources/python/
 desktop/packages/electron/resources/basemap/

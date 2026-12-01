@@ -10,7 +10,7 @@ import { configureDevDataDir } from '../dev-data-dir.mjs';
 import { createShellEnvironmentLoader } from '../shell-environment.mjs';
 import { injectedEnvKeys } from '@openchamber/web/server/lib/injected-env.js';
 import { waitForHmrApi } from './hmr-readiness.mjs';
-import { KERNEL_BINARY } from '@openchamber/web/server/geocode/kernel-paths.js'; // GeoCode: see resolveBundledOpenCodeCliEnv
+import { KERNEL_BINARY } from '@openchamber/web/server/geocode/kernel-paths.js'; // GeoCode: see resolveBundledOpenCodeServerEnv
 import { useGeoCodeDataDir } from '../geocode/data-dir.mjs'; // GeoCode: see the hot-reload server
 
 const __filename = fileURLToPath(import.meta.url);
@@ -18,6 +18,7 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '../../..');
 const electronDir = path.join(repoRoot, 'packages/electron');
 const bundledOpenCodeServerDir = path.join(electronDir, 'resources', 'opencode-server');
+const bundledOpenCodeCliDir = path.join(electronDir, 'resources', 'opencode-cli'); // GeoCode: where scripts/stage-kernel.sh stages the kernel
 const preferredHmrUiPort = Number(process.env.OPENCHAMBER_HMR_UI_PORT || '5173');
 const preferredHmrApiPort = Number(process.env.OPENCHAMBER_HMR_API_PORT || '3901');
 
@@ -56,6 +57,14 @@ function spawnProcess(command, args, options = {}) {
 }
 
 function resolveBundledOpenCodeServerEnv() {
+  // --- GeoCode: its own kernel; without it the app shows its error page rather than run another OpenCode ---
+  const kernel = path.join(bundledOpenCodeCliDir, KERNEL_BINARY);
+  if (!fs.existsSync(kernel)) {
+    console.warn(`[electron:dev] GeoCode's kernel is missing at ${kernel}. Run \`bun run --cwd packages/electron prepare:opencode-cli\` to build and stage it.`);
+    return {};
+  }
+  return { OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR: bundledOpenCodeCliDir };
+  // --- /GeoCode ---
   const entry = path.join(bundledOpenCodeServerDir, 'serve.mjs');
   if (!fs.existsSync(entry)) {
     console.warn(

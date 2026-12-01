@@ -5,7 +5,7 @@ import path from 'node:path';
 import { readEnterprisePolicy } from '../enterprise-mode.js';
 import { clearAppImageArgv0FromProcessEnv } from '../inherited-env.js';
 import { mergePathValues } from './path-utils.js';
-import { KERNEL_BINARY } from '../../geocode/kernel-paths.js'; // GeoCode: the file name of its bundled kernel
+import { bundledKernelCandidates } from '../../geocode/kernel-paths.js'; // GeoCode: see geocodeKernel
 import { bundledOpenCodeServerLaunch, isBundledOpenCodeServer, isRetiredBundledCliSetting, resolveBundledOpenCodeServer } from './bundled-opencode-server.js';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import type { ManagedOpenCodeLaunchSpec } from './lifecycle.js';
@@ -357,7 +357,7 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
     return normalized.endsWith(`${path.sep}programs${path.sep}opencode${path.sep}opencode.exe`);
   };
 
-  const bundledOpenCodeServerDirectories = () => [
+  const bundledOpenCodeServerDirectories = () => closedInGeoCode() ? [] : [ // GeoCode: upstream's bundled server is never looked for
     process.env.OPENCHAMBER_BUNDLED_OPENCODE_SERVER_DIR,
     desktopProcess.resourcesPath ? path.join(desktopProcess.resourcesPath, 'opencode-server') : null,
   ];
@@ -389,8 +389,19 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
     return trimmed;
   };
 
+  // --- GeoCode: GeoCode's own kernel, and nothing else. As bundled, ensureOpencodeCliEnv neither exports OPENCODE_BINARY
+  // nor puts its folder on PATH, which terminals and the kernel's shells would inherit ---
+  const geocodeKernel = () => {
+    const kernel = bundledKernelCandidates().find((candidate) => isExecutable(candidate));
+    if (!kernel) return null;
+    clearWslOpencodeResolution();
+    state.resolvedOpencodeBinarySource = 'bundled';
+    return kernel;
+  };
+  // --- /GeoCode ---
+
   const resolveOpencodeCliPath = () => {
-    if (closedInGeoCode()) return bundledOpenCodeCliFallback(); // GeoCode: only the bundled kernel; ensureOpencodeCliEnv takes OPENCODE_BINARY first, which only development keeps
+    if (closedInGeoCode()) return geocodeKernel(); // GeoCode: see geocodeKernel
     const explicit = [
       process.env.OPENCODE_BINARY,
       process.env.OPENCODE_PATH,
