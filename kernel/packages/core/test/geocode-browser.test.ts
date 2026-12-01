@@ -292,8 +292,8 @@ describe("GeoCode: the browser MCP server", () => {
     ),
   )
 
-  // Guards against a schedule's check driving a browser with nobody there, as its rules would let it.
-  it.live("keeps the browser from a schedule's check and from setting one up", () =>
+  // Guards against an automation's code driving a browser with nobody there, as its rules would let it.
+  it.live("keeps the browser from an automation's code and from setting one up with it", () =>
     inKernel(
       {},
       Effect.gen(function* () {
@@ -305,7 +305,7 @@ describe("GeoCode: the browser MCP server", () => {
           .pipe(Effect.provideService(Permission.Unattended, unattended), Effect.timeout("2 seconds"), Effect.flip)
         expect(check).toBeInstanceOf(Permission.BlockedError)
         const setup = yield* permission
-          .assert({ ...call(session.id), metadata: { schedule: "check", unattended: true } })
+          .assert({ ...call(session.id), metadata: { automation: "daily-imagery", unattended: true } })
           .pipe(Effect.timeout("2 seconds"), Effect.flip)
         expect(setup).toBeInstanceOf(Permission.BlockedError)
       }),

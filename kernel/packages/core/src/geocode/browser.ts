@@ -99,7 +99,7 @@ const allowed = new Set<string>()
 const consent = (project: string, profile: Answer["profile"]) => `${project}\0${profile}`
 
 const UNATTENDED =
-  "The browser is not available to a schedule's check, which runs with nobody present to allow it. The check can use other tools; the task the schedule starts can use the browser."
+  "The browser is not available to an automation's code, which runs with nobody present to allow it. The code can use other tools; a prompt the automation sends can use the browser."
 
 /**
  * GeoCode's browser: Playwright MCP, staged with the app and started by its own executable, driving the user's Chrome
@@ -124,9 +124,9 @@ export const Plugin = define({
     // The profile this place's server drives, as GeoEngine last answered; GeoCode's own until it has.
     let profile: Answer["profile"] = "geocode"
 
-    // Where the rules allow the browser, its first call in a project asks; a schedule's check may not use it, nor may
-    // the schedule be set up with one: nobody is there to allow it. Upstream settles a check's asks by its own rules,
-    // read here as Permission.Unattended.
+    // Where the rules allow the browser, its first call in a project asks; an automation's code may not use it, nor may
+    // the automation be set up with code that does: nobody is there to allow it. Upstream settles that code's asks by
+    // its own rules, read here as Permission.Unattended.
     yield* ctx.permission.hook("evaluate", (event) =>
       Effect.gen(function* () {
         if (!isBrowserTool(event.action) || event.effect === "deny") return
