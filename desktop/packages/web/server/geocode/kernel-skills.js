@@ -1,5 +1,7 @@
 import path from 'path';
-import { OPENCODE_CONFIG_DIR, SKILL_SCOPE, walkSkillMdFiles, addSkillFromMdFile, parseMdFileAsync } from '../lib/opencode/shared.js';
+import { OPENCODE_CONFIG_DIR, SKILL_SCOPE } from '../lib/opencode/config-files.js';
+import { walkSkillMdFiles, addSkillFromMdFile } from '../lib/opencode/skill-files.js';
+import { parseMdFileAsync } from '../lib/opencode/markdown-files.js';
 import { KERNEL_PROJECT_DIR } from './kernel-paths.js';
 
 // The skill directories the kernel reads, in its order: a later root wins a duplicate name.

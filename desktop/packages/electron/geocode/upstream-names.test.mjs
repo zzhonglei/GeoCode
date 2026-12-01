@@ -13,7 +13,7 @@ test('GeoCode: the places the app writes and the prompts it shows carry its own 
   assert.equal(constant(main, 'BROWSER_AGENT_PARTITION'), "'persist:geocode-browser-agent'");
   assert.equal(constant(pane, 'AGENT_BROWSER_PARTITION'), "'persist:geocode-browser-agent'");
   assert.match(constant(main, 'BROWSER_UPLOAD_ROOT') ?? '', /'geocode-browser-uploads'/);
-  assert.equal(constant(read('../../web/server/lib/git/service.js'), 'REBASE_PARENT_FILE'), "'geocode-parent.json'");
+  assert.equal(constant(read('../../web/server/lib/git/service.ts'), 'REBASE_PARENT_FILE'), "'geocode-parent.json'");
   const info = JSON.parse(read('../package.json')).build.mac.extendInfo;
   assert.deepEqual(Object.entries(info).filter(([, text]) => /openchamber/i.test(String(text))), []);
 });

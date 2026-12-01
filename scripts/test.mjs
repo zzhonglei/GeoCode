@@ -80,10 +80,11 @@ const webSteps = () => {
   return files.length ? [step(WEB, 'vitest', 'bun', ['run', 'test'], files)] : []
 }
 
-// The time limit turns a wait a test forgot into a failure, not a hang.
+// The time limit turns a wait a test forgot into a failure, not a hang. The web server is imported from its TypeScript
+// sources, as upstream's own runner does (packages/web's export conditions and source loader).
 const electronSteps = () => {
   const files = walk(`${ELECTRON}/geocode`, /\.test\.mjs$/)
-  return files.length ? [step(ELECTRON, 'node', 'node', ['--test', '--test-timeout=10000'], files)] : []
+  return files.length ? [step(ELECTRON, 'node', 'node', ['--test', '--test-timeout=10000', '--conditions=openchamber-source', '--import', '../web/scripts/register-server-sources.mjs'], files)] : []
 }
 
 // GeoEngine's unit tests by the domain whose folder holds them; the engine's own sit in no folder.

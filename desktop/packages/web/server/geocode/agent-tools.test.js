@@ -67,7 +67,7 @@ describe('GeoCode: agent tools', () => {
 
   // The server lets the chat read a file only when a call of these tools in the message made it.
   it('lets the chat show what the render and image tools made', () => {
-    const source = fs.readFileSync(path.join(packages, 'web/server/lib/markdown-image-grants/routes.js'), 'utf8');
+    const source = fs.readFileSync(path.join(packages, 'web/server/lib/markdown-image-grants/routes.ts'), 'utf8');
     expect(source).toContain("part.name !== 'geocode_render'");
     expect(source).toContain("['geocode_image', generatedImagePaths]");
     expect(source).not.toMatch(/['"]openchamber_(?:render|image)['"]/);

@@ -10,11 +10,24 @@ import { useGeoCodeDataDir } from './data-dir.mjs';
 
 const ELECTRON = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const IMPORT = /^\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|^\s*import\s+['"]([^'"]+)['"]/gm;
-const imported = (file) => [...fs.readFileSync(file, 'utf8').matchAll(IMPORT)].map((found) => found[1] ?? found[2]);
-const resolved = (from, specifier) =>
-  specifier.startsWith('node:') || specifier === 'electron' || builtinModules.includes(specifier)
-    ? null
-    : createRequire(from).resolve(specifier);
+const imported = (file) => [...fs.readFileSync(file, 'utf8').matchAll(IMPORT)]
+  .filter((found) => !/^\s*(?:import|export)\s+type\s/.test(found[0]))
+  .map((found) => found[1] ?? found[2]);
+// The web server's modules are TypeScript, found for a .js specifier as its source loader finds them
+// (packages/web/scripts/register-server-sources.mjs).
+const resolved = (from, specifier) => {
+  if (specifier.startsWith('node:') || specifier === 'electron' || builtinModules.includes(specifier)) return null;
+  try {
+    return createRequire(from).resolve(specifier);
+  } catch (error) {
+    const missing = specifier.startsWith('.') ? path.resolve(path.dirname(from), specifier) : /Cannot find module '([^']+)'/.exec(error.message)?.[1];
+    const source = missing?.replace(/\.js$/, '.ts');
+    if (source && source !== missing && fs.existsSync(source)) return source;
+    throw error;
+  }
+};
+// Modules that name the data directory only inside a function the entry calls after early-startup.mjs has set it.
+const SET_ALREADY = ['dev-data-dir.mjs'];
 
 /** The modules evaluated before early-startup.mjs's own lines run: entry.mjs's imports, and early-startup's. */
 const loadedFirst = () => {
@@ -43,7 +56,7 @@ test('the shell keeps its data under GeoCode’s data directory, set before any 
 
   const upstream = loadedFirst().filter((file) => !file.split(path.sep).includes('geocode'));
   assert.ok(upstream.some((file) => file.endsWith('shell-environment.mjs')), 'the walk follows the imports');
-  const reading = upstream.filter((file) =>
+  const reading = upstream.filter((file) => !SET_ALREADY.includes(path.basename(file))).filter((file) =>
     /OPENCHAMBER_DATA_DIR|OPENCHAMBER_MANAGED_PROCESS_REGISTRY|['"]openchamber['"]\s*\)/.test(fs.readFileSync(file, 'utf8')),
   );
   assert.deepEqual(reading, []);

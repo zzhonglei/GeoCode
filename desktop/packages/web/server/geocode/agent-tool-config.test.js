@@ -40,9 +40,9 @@ describe('GeoCode: agent memory', () => {
 
   // Both read the setting where no test can reach them: the server's composition and the interface's store.
   it('defaults the setting to on where sessions are told about memory and in the interface', () => {
-    const server = fs.readFileSync(path.join(packages, 'web/server/index.js'), 'utf8');
+    const server = fs.readFileSync(path.join(packages, 'web/server/runtime.ts'), 'utf8');
     expect(server).toContain('return settings?.agentMemoryToolEnabled !== false;');
-    const store = fs.readFileSync(path.join(packages, 'ui/src/stores/useUIStore.ts'), 'utf8');
+    const store = fs.readFileSync(path.join(packages, 'ui/src/stores/ui/initialState.ts'), 'utf8');
     expect(store).toMatch(/^\s*agentMemoryToolEnabled: true,/m);
   });
 });

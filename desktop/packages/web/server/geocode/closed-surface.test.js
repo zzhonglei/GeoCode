@@ -96,7 +96,7 @@ describe('GeoCode: the closed endpoints', () => {
   ];
   const server = new URL('..', import.meta.url);
   const shell = fs.readdirSync(server, { recursive: true })
-    .filter((file) => file.endsWith('.js') && !file.endsWith('.test.js') && !file.startsWith('geocode'))
+    .filter((file) => /\.[jt]s$/.test(file) && !/\.(test|d)\.[jt]s$/.test(file) && !file.startsWith('geocode'))
     .flatMap((file) => served(fs.readFileSync(new URL(file, server), 'utf8')));
   const kernel = Object.keys(JSON.parse(fs.readFileSync(new URL('../../../../../kernel/packages/protocol/openapi.json', import.meta.url), 'utf8')).paths);
   const routes = [...shell, ...kernel].map((route) => route.toLowerCase());

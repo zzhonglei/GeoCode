@@ -54,9 +54,7 @@ export const getToolDisplayName = (toolName: string): string => {
   return toolName;
 };
 
-/** Icon and short name of the capability a request asks for, for headers. */
 export const getPermissionToolPresentation = (permission: PermissionRequest, locale: Locale) => { // GeoCode: a geo tool's name is in the interface language, which the compiler must see change
-  // v2 names the requested capability `action` (`shell`, `edit`, `webfetch`, ...).
   const toolName = permission.action || 'unknown';
   const geoIcon = geoToolIcon(toolName, 'h-3 w-3'); // GeoCode: the geo tools' own icons
   if (geoIcon) return { icon: geoIcon, name: geoPermissionName(permission, locale) }; // GeoCode: see above

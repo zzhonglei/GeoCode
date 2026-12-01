@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { expandSnippets, listSnippets } from '../lib/opencode/snippets.js';
+import { expandSnippets, listSnippets } from '../lib/snippets/snippets.js';
 
 // Guards against a snippet file, including one a downloaded project brings along, rewriting prompts.
 describe('GeoCode: loadSnippetRegistry', () => {

@@ -2,38 +2,22 @@ import { z } from 'zod';
 import type { I18nKey } from '@/lib/i18n';
 import { geoSavePatterns } from '@/geocode/geoTools'; // GeoCode: see describeSavePatterns
 
-/**
- * What a permission request asks for, in the user's terms. OpenCode names the
- * capability (`action`) and the things it applies to (`resources`); for
- * directory access the resources are globs such as `/abs/dir/*`, so the card
- * shows the directory itself instead of the glob.
- */
 export type PermissionTarget = {
-  /** Path, pattern, query, or id the request applies to. */
   value: string;
-  /** Whether `value` is a filesystem path that can be shortened to `~`. */
   isPath: boolean;
-  /** A file inside `value` that triggered a directory request. */
   file?: string;
 };
 
 type PermissionSummary = {
   titleKey: I18nKey;
-  /** Only set for `chat.permissionCard.summary.tool`. */
   tool?: string;
   targets: PermissionTarget[];
-  /** Search scope for glob/grep requests. */
   scope?: string;
-  /** Metadata fully explained by the summary; the raw fallback stays hidden. */
   metadataExplained: boolean;
 };
 
 const optionalText = z.string().min(1).optional().catch(undefined);
 
-/**
- * Metadata fields the summary explains. `filepath`/`parentDir` come with an
- * external-directory request raised by a patch; `path` is a glob/grep scope.
- */
 export const permissionSummaryMetadataSchema = z.object({
   filepath: optionalText,
   parentDir: optionalText,
@@ -44,7 +28,6 @@ type PermissionSummaryMetadata = z.infer<typeof permissionSummaryMetadataSchema>
 
 const DIRECTORY_GLOB = /\/\*$/;
 
-/** `/abs/dir/*` → `/abs/dir`; anything else is returned unchanged. */
 const stripDirectoryGlob = (pattern: string): string => (DIRECTORY_GLOB.test(pattern) && pattern !== '/*' ? pattern.replace(DIRECTORY_GLOB, '') : pattern);
 
 const fileName = (filePath: string): string => filePath.split(/[\\/]/).filter(Boolean).pop() ?? filePath;
@@ -56,7 +39,6 @@ export const summarizePermission = (
   action: string,
   resources: readonly string[],
   metadata: PermissionSummaryMetadata,
-  /** The request carries metadata beyond what this summary can explain. */
   hasMetadata: boolean,
 ): PermissionSummary => {
   const tool = action.toLowerCase();
@@ -109,17 +91,8 @@ export const summarizePermission = (
   }
 };
 
-/**
- * Whether an "always" reply would save anything. OpenCode saves a rule only
- * from `save`; without one, "always" acts like "once" and the next request
- * asks again.
- */
 export const canSavePermission = (save: readonly string[] | undefined): boolean => (save?.length ?? 0) > 0;
 
-/**
- * Patterns an "always" reply saves, as the user reads them. A lone `*` means
- * the whole capability, which the plain "Always allow" label already says.
- */
 export const describeSavePatterns = (action: string, save: readonly string[]): string[] => {
   if (save.length === 0 || save.every((pattern) => pattern === '*')) return [];
   const geo = geoSavePatterns(action, save); // GeoCode: a geo tool's own saves, as its card names them

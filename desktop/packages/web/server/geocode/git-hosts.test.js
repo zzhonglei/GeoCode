@@ -13,7 +13,7 @@ import { registerTrackerRoutes } from '../lib/trackers/routes.js';
 
 // Guards against a git host other than GitHub reaching the interface or loading its code.
 describe('GeoCode: git hosts', () => {
-  const providers = createSourceControlProviders();
+  const providers = createSourceControlProviders({ authStore: { section: () => ({}) } });
 
   it('are GitHub alone, on github.com by default', () => {
     expect(providers.list().map((descriptor) => descriptor.id)).toEqual(['github']);
