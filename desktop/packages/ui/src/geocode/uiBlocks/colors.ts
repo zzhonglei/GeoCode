@@ -1,4 +1,7 @@
-import { useThemeSystem } from '@/contexts/useThemeSystem';
+import React from 'react';
+
+import { MarkdownPresentationContext } from '@/components/chat/markdown/MarkdownPresentationContext';
+import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';
 
 /**
  * The colours of a figure's series, from the theme's accent alone, so every theme, and every one added later, gets a
@@ -28,9 +31,12 @@ function hueOf(hex: string): number | null {
   return ((Math.atan2(bAxis, a) * 180) / Math.PI + 360) % 360;
 }
 
-/** Series `index`'s colour, for the current theme. */
+/** Series `index`'s colour, for the current theme, or the reply's when it is drawn into an image without a theme system. */
 export function useSeriesColors(): (index: number) => string {
-  const { currentTheme } = useThemeSystem();
+  const themeSystem = useOptionalThemeSystem();
+  const presentation = React.useContext(MarkdownPresentationContext);
+  const currentTheme = themeSystem?.currentTheme ?? presentation?.theme;
+  if (!currentTheme) throw new Error('useSeriesColors needs a ThemeSystemProvider or a markdown presentation');
   const accent = currentTheme.colors.primary.base;
   const hue = hueOf(accent) ?? 0;
   const tone = TONE[currentTheme.metadata.variant];

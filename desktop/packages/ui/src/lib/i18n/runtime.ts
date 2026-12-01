@@ -1,4 +1,4 @@
-import { toGeoCodeLocale } from '@/geocode/languages'; // GeoCode: see readStoredLocale
+import { isGeoCodeLocale, toGeoCodeLocale } from '@/geocode/languages'; // GeoCode: see readStoredLocale and detectInitialLocale
 
 export type Locale = 'en' | 'de' | 'fr' | 'nl' | 'zh-CN' | 'zh-TW' | 'uk' | 'es' | 'pt-BR' | 'ko' | 'pl' | 'ja' | 'tr' | 'ar' | 'he';
 
@@ -151,12 +151,12 @@ export function detectInitialLocale(): Locale {
 
   const hostLanguage = globalThis.window?.__OPENCHAMBER_HOST_LANGUAGE__;
   if (hostLanguage) {
-    return normalizeLocale(hostLanguage);
+    return toGeoCodeLocale(normalizeLocale(hostLanguage)); // GeoCode: only the languages it offers, English otherwise
   }
 
   for (const language of globalThis.window?.navigator.languages ?? []) {
     const locale = supportedLocale(language);
-    if (locale) return locale;
+    if (locale && isGeoCodeLocale(locale)) return locale; // GeoCode: a language it does not offer gives way to the next
   }
 
   return DEFAULT_LOCALE;

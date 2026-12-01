@@ -4888,7 +4888,7 @@ export async function isWorktreeDirectoryPinned(directory: string) {
   if (!result.success) return false;
   const [gitDir, commonDir, branch] = String(result.stdout || '').split(/\r?\n/);
   if (!gitDir || !commonDir || gitDir === commonDir || !branch || branch === 'HEAD') return false;
-  return parseBranchPin(await readGitConfigValue(directoryPath, `branch.${branch}.openchamberPinned`)) !== null;
+  return parseBranchPin(await readGitConfigValue(directoryPath, `branch.${branch}.geocodePinned`)) !== null; // GeoCode: see BRANCH_PIN_KEY_PATTERN
 }
 
 const readGitConfigValue = async (directory: string, key: string) => {

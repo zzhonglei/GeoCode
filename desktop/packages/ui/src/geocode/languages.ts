@@ -2,6 +2,8 @@ import type { Locale } from '@/lib/i18n/runtime';
 
 const GEOCODE_LOCALES: readonly Locale[] = ['en', 'zh-CN', 'zh-TW'];
 
+export const isGeoCodeLocale = (locale: Locale | null | undefined) => Boolean(locale && GEOCODE_LOCALES.includes(locale));
+
 export const onlyGeoCodeLocales = (locales: readonly Locale[]): readonly Locale[] =>
   locales.filter((locale) => GEOCODE_LOCALES.includes(locale));
 

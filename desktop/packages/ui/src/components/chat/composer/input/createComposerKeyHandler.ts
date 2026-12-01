@@ -19,6 +19,7 @@ import { getDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { eventMatchesShortcut, getEffectiveShortcutCombo, normalizeCombo } from '@/lib/shortcuts';
 import { getMarkdownAutoPairEdit, getOrderedListContinuationEdit } from '../../composer/text';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see the shell mode
 
 type Dependencies = {
     largePasteState: Pick<ReturnType<typeof useComposerLargePasteState>, 'largeTextPasteGesture'>;
@@ -83,8 +84,7 @@ export function createComposerKeyHandler({
             return;
         }
 
-        /* --- GeoCode: the app has no shell mode ---
-        if (!isBtwActive && inputMode === 'normal' && e.key === '!') {
+        if (!closedInGeoCode() && !isBtwActive && inputMode === 'normal' && e.key === '!') { // GeoCode: the app has no shell mode
             const selection = composerRef.current?.getSelection();
             if (selection?.start === 0 && selection.end === 0) {
                 e.preventDefault();
@@ -93,7 +93,6 @@ export function createComposerKeyHandler({
                 return;
             }
         }
-        --- /GeoCode --- */
 
         if (inputMode === 'shell' && e.key === 'Escape') {
             e.preventDefault();

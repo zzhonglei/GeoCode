@@ -318,6 +318,9 @@ export const qgisManualDevelopmentUrl = (url: string): string | undefined => {
 };
 
 /** The title of a row of a geo tool's calls. */
+/** A geo tool's name where a call is listed by its tool alone, as in a subagent's activity. */
+export const geoToolName = (tool: GeoTool): string => (tool === 'readgeodata' ? text().running.readgeodata : text().titles[tool]);
+
 export const geoRunTitle = (toolName: MergedTool, running: boolean) => (running ? text().running : text().done)[toolName];
 
 const translated = z.object({ name: z.string(), description: z.string() });

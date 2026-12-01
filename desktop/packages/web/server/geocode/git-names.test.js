@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { archiveWorktree, getWorktrees, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } from '../lib/git/service.js';
+import { archiveWorktree, getWorktrees, isWorktreeDirectoryPinned, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } from '../lib/git/service.js';
 
 // Guards against a merge bringing OpenChamber's name back to what the app leaves in a user's repository.
 const roots = [];
@@ -67,5 +67,6 @@ describe('GeoCode: git names', () => {
     expect(git(repo, ['config', '--local', '--get-regexp', '^branch\\.']).trim()).toBe('branch.agile-otter.geocodepinned 1700000000000');
     const listed = await getWorktrees(repo);
     expect(listed.find((entry) => entry.branch === 'agile-otter')?.pinnedAt).toBe(1_700_000_000_000);
+    expect(await isWorktreeDirectoryPinned(worktree)).toBe(true);
   });
 });

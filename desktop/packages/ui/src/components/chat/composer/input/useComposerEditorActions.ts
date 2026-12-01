@@ -30,6 +30,7 @@ import { takeShareLink } from '../../sharePages/received/takeShareLink';
 import { usePlaceholderFitsOneLine } from '../../composer/ui/usePlaceholderFitsOneLine';
 import { MAX_MOBILE_COMPOSER_LINES, MAX_VISIBLE_COMPOSER_LINES, MOBILE_COMPOSER_BOUND_GAP_PX } from './composerInputLimits';
 import { continuesSessionMention } from './composerMentionTokens';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see the shell mode
 
 type Dependencies = {
     preferences: Pick<ReturnType<typeof useComposerPreferences>, 'isMobile' | 'largeTextPasteBehavior'>;
@@ -255,8 +256,7 @@ export function useComposerEditorActions({
         }
         const inputSource: FileMentionAutocompleteInputSource = isPasteInput ? 'paste' : 'manual';
 
-        /* --- GeoCode: the app has no shell mode ---
-        if (!isBtwActive && inputMode === 'normal' && value.startsWith('!')) {
+        if (!closedInGeoCode() && !isBtwActive && inputMode === 'normal' && value.startsWith('!')) { // GeoCode: the app has no shell mode
             const shellCommand = value.slice(1);
             const nextCursor = Math.max(0, selection.start - 1);
             setInputMode('shell');
@@ -270,7 +270,6 @@ export function useComposerEditorActions({
             }
             return;
         }
-        --- /GeoCode --- */
 
         const shareLink = !fromValueProp && !isBtwActive && inputMode === 'normal' ? findShareLink(value, receivedPageBases) : null;
         if (shareLink && composerRef.current) {

@@ -2,6 +2,7 @@ import { getLastConversationMessage, type Message, type Part, type SessionStatus
 import { structuredErrorText } from '@/lib/opencode/projection';
 import { isShellTool, toolDescription, type ToolDescription } from '@/lib/opencode/tools';
 import { getToolMetadata } from '@/lib/toolHelpers';
+import { geoToolDescription, geoToolName, isGeoTool } from '@/geocode/geoTools'; // GeoCode: see describeTool
 
 export const SUBAGENT_SILENCE_MS = 90_000;
 
@@ -41,6 +42,13 @@ const callsByPart = new WeakMap<ToolPart, ToolCall>();
 const describeTool = (part: ToolPart): ToolCall => {
   const cached = callsByPart.get(part);
   if (cached) return cached;
+  // --- GeoCode: a geo tool by its name in GeoCode, and what it reads where it says ---
+  if (isGeoTool(part.tool)) {
+    const geoCall = { tool: geoToolName(part.tool), detail: geoToolDescription(part.tool, part.state.input) ?? null };
+    callsByPart.set(part, geoCall);
+    return geoCall;
+  }
+  // --- /GeoCode ---
   const metadata = 'metadata' in part.state ? part.state.metadata : undefined;
   const detail = describeDetail(toolDescription(part.tool, part.state.input, metadata));
   const call = isShellTool(part.tool) && detail ? { tool: null, detail } : { tool: getToolMetadata(part.tool).displayName, detail };
