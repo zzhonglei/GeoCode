@@ -290,10 +290,10 @@ const toPublicWatch = (watch: Watch): PublicPrWatch => ({
 const PR_WAIT_SOURCE = 'pr';
 const PR_WAIT = {
   source: PR_WAIT_SOURCE,
-  extension: 'OpenChamber',
+  extension: 'GeoCode', // GeoCode: product name
   title: 'Pull request',
   description: 'Wakes the session when a check fails or every check passes, someone comments or reviews, the branch conflicts or falls behind, or it is merged or closed. Each pull request is its own wait; starting one again starts it over',
-  params: { url: { type: 'string', description: 'Address of a GitHub pull request or GitLab merge request', required: true } },
+  params: { url: { type: 'string', description: 'Address of a GitHub pull request', required: true } }, // GeoCode: GitHub alone, as GitLab is closed
 };
 
 const toPublicWait = (watch: Watch): PublicPrWait => ({
@@ -645,7 +645,7 @@ export function createPrWatchRuntime({
     if (!sessionID) throw httpError('sessionID is invalid', 400);
     const every = url === undefined;
     const item = every ? null : parsePullRequestUrl(url);
-    if (!every && !item) throw httpError('url must be the address of a GitHub pull request or a GitLab merge request', 400);
+    if (!every && !item) throw httpError('url must be the address of a GitHub pull request', 400); // GeoCode: see the watch's
     await load();
     const ending = watchesOf(sessionID).filter((watch) => every || (item !== null && trackedItemKey(watch.item) === trackedItemKey(item)));
     await drop(...ending);

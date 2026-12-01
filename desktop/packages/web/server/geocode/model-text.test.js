@@ -181,6 +181,15 @@ describe('GeoCode: what the server tells a model', () => {
     const { runtime } = await prWatch({ status: 'disconnected' });
     const refused = await runtime.watch({ sessionID: 'ses_agent', directory: '/repo', url: 'https://gitlab.com/group/app/-/merge_requests/12' }).then(() => null, (error) => error.message);
     expect(refused).toBe('url must be the address of a GitHub pull request');
+    const notStopped = await runtime.unwatch('ses_agent', 'https://gitlab.com/group/app/-/merge_requests/12').then(() => null, (error) => error.message);
+    expect(notStopped).toBe('url must be the address of a GitHub pull request');
+    // The wait the agent starts and lists since v2.7.3, which pr.watch now stands for.
+    const start = actions.OPENCHAMBER_AGENT_TOOL_ACTION_DEFINITIONS.find((definition) => definition.action === 'wait.start');
+    expect(start.description).toContain('"pr" with { "url": "<GitHub pull request address>" }');
+    expect(start.description).not.toMatch(/gitlab|merge request/i);
+    const source = runtime.waitSource();
+    expect(source.extension).toBe('GeoCode');
+    expect(JSON.stringify(source)).not.toMatch(/gitlab|merge request/i);
     await stop(runtime);
   });
 
