@@ -13,6 +13,8 @@ import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useAutoReviewStore } from '@/stores/useAutoReviewStore';
 import { resetPrWatchesForRuntimeSwitch } from '@/sync/pr-watch';
+import { resetExtensionWaitsForRuntimeSwitch } from '@/sync/extension-waits';
+import { resetLaterPagesForRuntimeSwitch } from '@/sync/later-pages';
 import { usePermissionStore } from '@/stores/permissionStore';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
 import { useFileSearchStore } from '@/stores/useFileSearchStore';
@@ -45,6 +47,8 @@ import { resetGlobalBlockingRequests } from '@/sync/global-blocking-requests';
 import { resetPendingSessionAssists } from '@/sync/pending-session-assists';
 import { resetRecoverableQuestions } from '@/sync/recoverable-questions';
 import { resetBackgroundShells } from '@/sync/background-shells';
+import { resetBackgroundImages } from '@/sync/background-images';
+import { resetSessionLiveWork } from '@/sync/session-live-work';
 import { resetGeeRuns } from '@/geocode/backgroundGeeRuns'; // GeoCode: see resetAppForRuntimeEndpointChange
 import { useMultiRunStore } from '@/stores/useMultiRunStore';
 import { resetSessionOrdering } from '@/sync/session-ordering';
@@ -71,6 +75,8 @@ export const resetAppForRuntimeEndpointChange = (detail: RuntimeEndpointChangedD
   // The previous server keeps its runs going; this window shows the new one's.
   useAutoReviewStore.getState().resetForRuntimeSwitch();
   resetPrWatchesForRuntimeSwitch();
+  resetExtensionWaitsForRuntimeSwitch();
+  resetLaterPagesForRuntimeSwitch();
   disposeTerminalInputTransport();
   useTerminalStore.getState().clearAll();
   opencodeClient.reconnectToRuntimeBaseUrl();
@@ -102,6 +108,8 @@ export const resetAppForRuntimeEndpointChange = (detail: RuntimeEndpointChangedD
   resetPendingSessionAssists();
   resetRecoverableQuestions();
   resetBackgroundShells();
+  resetBackgroundImages();
+  resetSessionLiveWork();
   resetGeeRuns(); // GeoCode: the previous runtime's Earth Engine runs in the background, as its commands
   resetSessionOrdering();
   // Turn timings belong to the previous instance's sessions, and the reset also
@@ -147,6 +155,9 @@ export const resetAppForRuntimeEndpointChange = (detail: RuntimeEndpointChangedD
   useSessionUIStore.getState().restoreForRuntimeSwitch(detail.runtimeKey, detail.previousRuntimeKey);
   useSessionUIStore.setState({ worktreeDiscoveryByProject: new Map() });
   useUIStore.getState().setOpenGuestPage(null);
+  // Uploaded provider logos live on the instance; a server that never stored any
+  // omits the key, and the sync below keeps an omitted key as it was.
+  useUIStore.setState({ customProviderLogos: {} });
   resetStreamingState();
   queueMicrotask(() => void syncDesktopSettings());
 };

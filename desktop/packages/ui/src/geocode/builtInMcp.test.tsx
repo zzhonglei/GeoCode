@@ -8,7 +8,8 @@ globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'con
 const browser = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator,
   localStorage: browser.localStorage, HTMLElement: browser.HTMLElement, Element: browser.Element, Node: browser.Node,
-  MutationObserver: browser.MutationObserver, ResizeObserver: browser.ResizeObserver,
+  MutationObserver: browser.MutationObserver, ResizeObserver: browser.ResizeObserver, CustomEvent: browser.CustomEvent,
+  requestAnimationFrame: browser.requestAnimationFrame, cancelAnimationFrame: browser.cancelAnimationFrame,
   getComputedStyle: browser.getComputedStyle.bind(browser) });
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 

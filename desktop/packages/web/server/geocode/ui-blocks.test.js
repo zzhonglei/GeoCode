@@ -23,8 +23,9 @@ const renderTool = async () => {
 describe('GeoCode: the render tool', () => {
   // Guards against an upstream merge bringing back the ui form, which the guidance no longer teaches: an agent would
   // write forms that do not draw.
+  // answerLater asks on an html page as awaitAnswer does (maintainer, 2026-12-01); share stays off.
   it('takes no ui', async () => {
-    expect(Object.keys((await renderTool()).parameters).sort()).toEqual(['awaitAnswer', 'html', 'title']);
+    expect(Object.keys((await renderTool()).parameters).sort()).toEqual(['answerLater', 'awaitAnswer', 'html', 'title']);
   });
 
   // Guards against an upstream merge pointing the render tool's text at UI blocks again: told together, models

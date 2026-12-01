@@ -10,7 +10,7 @@ import { resolveAgentToolAction } from '../lib/openchamber-control/actions.js';
 
 // Guards against the tool names drifting apart: the plugin registers them, the control service resolves
 // actions by them, and the interface matches them by name to render calls and list permission rules.
-const TOOLS = ['geocode', 'geocode_schedule', 'geocode_web', 'geocode_memory', 'geocode_knowledge', 'geocode_notify', 'geocode_render', 'geocode_image'];
+const TOOLS = ['geocode', 'geocode_schedule', 'geocode_web', 'geocode_memory', 'geocode_knowledge', 'geocode_notify', 'geocode_render', 'geocode_image', 'geocode_usage'];
 const packages = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const instanceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-agent-tools-'));
 
@@ -18,7 +18,7 @@ afterAll(() => fs.rmSync(instanceDir, { recursive: true, force: true }));
 
 const pluginSource = async () => {
   const runtime = createAgentToolRuntime({ crypto, fsPromises: fs.promises, path, instanceDir, getActivePort: () => 1 });
-  const directory = await runtime.materializePlugin({ includeControl: true, includeSchedule: true, includeWeb: true, includeMemory: true, includeKnowledge: true, includeNotify: true, includeRender: true, includeImage: true });
+  const directory = await runtime.materializePlugin({ includeControl: true, includeSchedule: true, includeWeb: true, includeMemory: true, includeKnowledge: true, includeNotify: true, includeUsage: true, includeRender: true, includeImage: true });
   return fs.readFileSync(path.join(directory, 'index.js'), 'utf8');
 };
 
@@ -56,9 +56,12 @@ describe('GeoCode: agent tools', () => {
       'ui/src/hooks/useAssistantStatus.ts',
     ]) {
       const source = fs.readFileSync(path.join(packages, file), 'utf8');
-      for (const tool of TOOLS) expect(source, `${file} names ${tool}`).toMatch(new RegExp(`(?:['"]${tool}['"]|\\b${tool}:)`));
+      // ToolPart tells the tools apart through tools.ts's isOpenChamberTool, so it names none of them itself.
+      if (!file.endsWith('ToolPart.tsx')) {
+        for (const tool of TOOLS) expect(source, `${file} names ${tool}`).toMatch(new RegExp(`(?:['"]${tool}['"]|\\b${tool}:)`));
+      }
       // Upstream's comments still name the tools as upstream does; a name in the code is what would break.
-      expect(source, file).not.toMatch(/['"]openchamber_(?:schedule|web|memory|knowledge|notify|render|image)['"]|\bopenchamber_(?:schedule|web|memory|knowledge|notify|render|image):/);
+      expect(source, file).not.toMatch(/['"]openchamber_(?:schedule|web|memory|knowledge|notify|usage|render|image)['"]|\bopenchamber_(?:schedule|web|memory|knowledge|notify|usage|render|image):/);
     }
   });
 
@@ -66,7 +69,7 @@ describe('GeoCode: agent tools', () => {
   it('lets the chat show what the render and image tools made', () => {
     const source = fs.readFileSync(path.join(packages, 'web/server/lib/markdown-image-grants/routes.js'), 'utf8');
     expect(source).toContain("part.name !== 'geocode_render'");
-    expect(source).toContain("part.name !== 'geocode_image'");
+    expect(source).toContain("['geocode_image', generatedImagePaths]");
     expect(source).not.toMatch(/['"]openchamber_(?:render|image)['"]/);
   });
 });

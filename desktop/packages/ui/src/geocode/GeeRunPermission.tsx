@@ -1,7 +1,7 @@
 import React from 'react';
 import { z } from 'zod';
 
-import { WorkerHighlightedCode } from '@/components/code/WorkerHighlightedCode';
+import { HighlightedCode } from '@/components/code/HighlightedCode';
 import { useI18nStore } from '@/lib/i18n';
 import { formatPathForDisplay } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -39,7 +39,7 @@ export const GeeRunPermission: React.FC<{ permission: PermissionRequest }> = ({ 
       {run.description ? <Labelled label={`${text.reason}${text.colon}`}>{run.description}</Labelled> : null}
       {excerpt.shown ? (
         <div className="min-w-0">
-          <WorkerHighlightedCode
+          <HighlightedCode
             code={excerpt.shown}
             language="python"
             // A long line is cut short rather than scrolled.

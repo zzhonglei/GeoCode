@@ -1,11 +1,17 @@
 import type { QuotaProviderId } from '@/types';
 import { withoutClosedQuotaProviders } from '@/geocode/quota'; // GeoCode: see QUOTA_PROVIDERS
 
-interface QuotaProviderMeta {
+export interface QuotaProviderMeta {
   id: QuotaProviderId;
   name: string;
 }
 
+/**
+ * The built-in usage providers, in the order the Usage page lists them. The
+ * providers installed extensions serve come after them, from the server
+ * (`lib/quota/extensionProviders.ts`); `useQuotaProviders` in the quota store
+ * merges the two.
+ */
 export const QUOTA_PROVIDERS: QuotaProviderMeta[] = withoutClosedQuotaProviders([ // GeoCode: the app neither lists nor queries Claude and Cursor
   { id: 'claude', name: 'Claude' },
   { id: 'cline-pass', name: 'ClinePass' },
@@ -33,4 +39,5 @@ export const QUOTA_PROVIDERS: QuotaProviderMeta[] = withoutClosedQuotaProviders(
   { id: 'kilo', name: 'Kilo Code' },
   { id: 'zenmux', name: 'ZenMux' },
   { id: 'xai', name: 'xAI' },
+  { id: 'mistral', name: 'Mistral' },
 ]);

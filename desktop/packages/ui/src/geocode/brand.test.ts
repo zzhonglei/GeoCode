@@ -26,6 +26,7 @@ const CLOSED = [
   'settings.projects.actions.confirmDelete.',
   'settings.skills.catalog.',
   'settings.extensions.browse.',
+  'settings.extensions.opencodePlugin.', // an installed extension's details, and the app installs none
   'settings.skills.sidebar.badge.opencode',
   'onboarding.localSetup.',
   'updateDialog.',

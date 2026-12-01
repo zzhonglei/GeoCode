@@ -240,7 +240,6 @@ const MESSAGES = {
     'filesView.artifact.media.unplayable': '此檔案無法在此播放。請在它的右鍵選單中選「以預設應用程式開啟」。',
     'filesView.artifact.pdf.loadFailed': '此 PDF 無法在這裡顯示。請在它的右鍵選單中選「以預設應用程式開啟」。',
     // Left in English upstream.
-    'diffView.actions.review': '審查',
     'diffView.actions.reviewAria': '審查變更',
     'diffView.reviewDialog.title': '審查變更',
     'diffView.reviewDialog.description': '為目前的變更開啟獨立的審查工作階段。',

@@ -3,6 +3,7 @@ import { Icon } from "@/components/icon/Icon";
 import { GeoCodeLogo } from '@/geocode/GeoCodeLogo'; // GeoCode: the mark of its own tool
 import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { resolveGuestToolIcon } from '@/lib/guests/icon';
+import { opencodeNamespaceTool } from '@/lib/opencode/tools';
 import type { GuestToolRule } from '@/lib/guests/tool-presentation';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 
@@ -21,6 +22,10 @@ export const getToolIcon = (toolName: string, presentation?: GuestToolRule | nul
         return <GuestIcon icon={guestIcon.icon} iconSrc={guestIcon.iconSrc} className={iconClass} />;
     }
     const tool = toolName.toLowerCase();
+    // OpenCode managing itself: sessions, worktrees, models, schedules, artifacts.
+    if (tool === 'opencode' || opencodeNamespaceTool(tool)) {
+        return <Icon name="opencode" className={iconClass} />;
+    }
 
     if (tool === 'reasoning') {
         return <Icon name="brain-ai-3" className={iconClass} />;
@@ -70,7 +75,7 @@ export const getToolIcon = (toolName: string, presentation?: GuestToolRule | nul
     ) {
         return <Icon name="global" className={iconClass} />;
     }
-    if (tool === 'structuredoutput' || tool === 'structured_output') {
+    if (tool === 'structuredoutput' || tool === 'structured_output' || tool === 'todowrite') {
         return <Icon name="list-check-2" className={iconClass} />;
     }
     if (tool === 'skill') {
@@ -96,6 +101,9 @@ export const getToolIcon = (toolName: string, presentation?: GuestToolRule | nul
     }
     if (tool === 'geocode_notify') {
         return <Icon name="notification-3" className={iconClass} />;
+    }
+    if (tool === 'geocode_usage') { // GeoCode: see geocode_web
+        return <Icon name="bar-chart-2" className={iconClass} />;
     }
     if (tool === 'geocode_render') { // GeoCode: see geocode_web
         return <Icon name="bar-chart-box" className={iconClass} />;

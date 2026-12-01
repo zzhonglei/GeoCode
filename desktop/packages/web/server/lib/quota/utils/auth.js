@@ -1,15 +1,11 @@
 import fs from 'fs';
 import path from 'path';
-import os from 'os';
-import { OPENCODE_CONFIG_DIR } from '../../opencode/shared.js';
+import { getOpenCodeDataDir, OPENCODE_CONFIG_DIR } from '../../opencode/shared.js';
 import { asNonEmptyString } from './transformers.js';
-import { kernelDataDir } from '../../../geocode/kernel-paths.js'; // GeoCode: see OPENCODE_DATA_DIR
-
-const OPENCODE_DATA_DIR = kernelDataDir(); // GeoCode: the bundled kernel's data directory
 
 export const ANTIGRAVITY_ACCOUNTS_PATHS = [
   path.join(OPENCODE_CONFIG_DIR, 'antigravity-accounts.json'),
-  path.join(OPENCODE_DATA_DIR, 'antigravity-accounts.json')
+  path.join(getOpenCodeDataDir(), 'antigravity-accounts.json')
 ];
 
 export const readJsonFile = (filePath) => {

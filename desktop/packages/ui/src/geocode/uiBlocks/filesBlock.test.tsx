@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 
 // The chat's session gives the block its directory; these tests have no chat around it.
-mock.module('@/hooks/useEffectiveDirectory', () => ({ useEffectiveDirectory: () => '/p' }));
+mock.module('@/hooks/useEffectiveDirectory', () => ({ useEffectiveDirectory: () => '/p', resolveEffectiveDirectory: () => '/p' }));
 const { draw, host, invalid } = await import('./testDom');
 const { fileIsMissing, folderLabel, groupFiles } = await import('./fileGroups');
 const { uiBlockText } = await import('./text');

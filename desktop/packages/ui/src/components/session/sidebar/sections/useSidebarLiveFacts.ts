@@ -1,9 +1,11 @@
 import React from 'react';
 import { useBackgroundShellsStore } from '@/sync/background-shells';
 import { useBackgroundGeeRuns } from '@/geocode/backgroundGeeRuns'; // GeoCode: an Earth Engine run in the background keeps its session's turn open, as a command does
+import { useBackgroundImagesStore } from '@/sync/background-images';
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
 import { collectOpenTurnSessionIds, useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { usePrWatchStore } from '@/sync/pr-watch';
+import { useExtensionWaitsStore } from '@/sync/extension-waits';
 import { isSessionUnread } from '@/sync/session-unread';
 import { useWorkflowActivityStore } from '@/sync/workflow-activity';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -18,6 +20,8 @@ type BlockingMap = ReturnType<typeof useGlobalBlockingRequestsStore.getState>['b
 const EMPTY_BLOCKING: BlockingMap = new Map();
 type PrWatchMap = ReturnType<typeof usePrWatchStore.getState>['bySession'];
 const EMPTY_PR_WATCHES: PrWatchMap = new Map();
+type ExtensionWaitMap = ReturnType<typeof useExtensionWaitsStore.getState>['bySession'];
+const EMPTY_EXTENSION_WAITS: ExtensionWaitMap = new Map();
 
 /** The ids of top-level sessions whose last turn is unread and of those whose last turn failed, as one comparable key. */
 const selectTurnOutcomeKey = (state: ReturnType<typeof useGlobalSessionsStore.getState>): string => {
@@ -46,13 +50,15 @@ export const useSidebarLiveFacts = (enabled: boolean): SidebarLiveFacts => {
   const workflowIds = useWorkflowActivityStore((state) => (enabled ? state.runningSessionIds : EMPTY_IDS));
   const shellIds = useBackgroundShellsStore((state) => (enabled ? state.sessionIds : EMPTY_IDS));
   const geeIds = useBackgroundGeeRuns((state) => (enabled ? state.sessionIds : EMPTY_IDS)); // GeoCode: see the import
+  const imageIds = useBackgroundImagesStore((state) => (enabled ? state.sessionIds : EMPTY_IDS));
   const prWatches = usePrWatchStore((state) => (enabled ? state.bySession : EMPTY_PR_WATCHES));
+  const extensionWaits = useExtensionWaitsStore((state) => (enabled ? state.bySession : EMPTY_EXTENSION_WAITS));
   const blocking = useGlobalBlockingRequestsStore((state) => (enabled ? state.bySession : EMPTY_BLOCKING));
   const outcomeKey = useGlobalSessionsStore(React.useCallback((state) => (enabled ? selectTurnOutcomeKey(state) : ''), [enabled]));
   return React.useMemo(() => {
     if (!enabled) return EMPTY_SIDEBAR_LIVE_FACTS;
     const [unread = '', failed = ''] = outcomeKey.split('|');
-    const openTurnIds = collectOpenTurnSessionIds(activeIds, [workflowIds, shellIds, geeIds, prWatches.keys()]); // GeoCode: see the import
+    const openTurnIds = collectOpenTurnSessionIds(activeIds, [workflowIds, shellIds, imageIds, geeIds, prWatches.keys(), extensionWaits.keys()]); // GeoCode: see the import
     return {
       activeIds: openTurnIds,
       blockingIds: new Set([...blocking].flatMap(([sessionId, pending]) => (
@@ -61,7 +67,7 @@ export const useSidebarLiveFacts = (enabled: boolean): SidebarLiveFacts => {
       unreadIds: new Set(unread ? unread.split(',').filter((sessionId) => !openTurnIds.has(sessionId)) : []),
       failedIds: new Set(failed ? failed.split(',') : []),
     };
-  }, [activeIds, blocking, enabled, outcomeKey, prWatches, shellIds, workflowIds, geeIds]); // GeoCode: see the import
+  }, [activeIds, blocking, enabled, extensionWaits, imageIds, outcomeKey, prWatches, shellIds, workflowIds, geeIds]); // GeoCode: see the import
 };
 
 /** The start of the local hour: a local midnight is always one, whatever the time zone's offset. */
