@@ -34,7 +34,13 @@ const UPLOAD_TIMEOUT_MS = 5 * 60_000;
  * Sharing reaches a relay, so in enterprise mode it exists only on a relay
  * the policy pins (decision 0005). Outside enterprise mode it is always there.
  */
+// --- GeoCode: pages are neither shared nor received: they would go through OpenChamber's relay, and data goes only where
+// the user chooses. Off as in enterprise mode, so the render tool offers no share and a pasted link stays text. ---
+export const isSharingAvailable = () => false;
+/*
 export const isSharingAvailable = () => !isEnterpriseMode() || pinnedRelayUrl() !== null;
+*/
+// --- /GeoCode ---
 
 /**
  * The relay a new share goes to: the pinned one (policy, else

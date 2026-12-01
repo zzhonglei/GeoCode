@@ -330,7 +330,9 @@ const buildGuidance = ({ linking, naming, rendering, secrets, workflows }) => {
     linking ? DISPATCH_GUIDANCE : '',
     rendering ? UI_BLOCKS_GUIDANCE : '',
     rendering ? RENDER_PAGE_GUIDANCE : '',
+    /* --- GeoCode: no Run button on a reply's commands (ui/src/lib/opencode/reply-command.ts), so nothing to tell ---
     rendering ? REPLY_COMMAND_GUIDANCE : '',
+    --- /GeoCode --- */
     secrets ? SECRET_REQUEST_GUIDANCE : '',
     workflows ? WORKFLOW_GUIDANCE : '',
     directTools.length > 0 ? directToolsGuidance(directTools) : '',

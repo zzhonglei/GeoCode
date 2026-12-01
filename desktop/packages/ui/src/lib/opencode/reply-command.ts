@@ -17,7 +17,13 @@ import type { Message, Metadata } from "./model"
 const NOTE_METADATA_KEY = "openchamberReplyCommand"
 const CONTINUATION_METADATA_KEY = "openchamberReplyCommandContinuation"
 
+// --- GeoCode: a reply's commands get no Run button, as the composer's shell mode is closed: geographic work is not
+// driven from a terminal, and a click should not run a command the agent wrote ---
+const RUNNABLE_LANGUAGES = new Set<string>()
+/*
 const RUNNABLE_LANGUAGES = new Set(["bash", "sh", "shell", "zsh"])
+*/
+// --- /GeoCode ---
 
 export const isRunnableLanguage = (language: string): boolean => RUNNABLE_LANGUAGES.has(language.toLowerCase())
 

@@ -36,6 +36,11 @@ export const CLOSED_PATHS = Object.freeze([
   '/api/openchamber/space-task-title',
   '/api/experimental/persistent-pty/handoff',
   '/api/dev-servers',
+  // OpenChamber's release notes, from its own servers, for the closed About page and update toast.
+  '/api/openchamber/release-notes',
+  // The MCP sign-in callback through the shell, for a browser on another machine; unauthenticated, and the app has
+  // none. A sign-in here returns to the kernel's own loopback listener.
+  '/api/mcp/oauth',
 ]);
 
 // One method on the exact path only: other methods, and the paths below, address a skill of that name.
@@ -50,8 +55,7 @@ export const CLOSED_PATTERNS = Object.freeze([
   ['PUT', /^\/api\/projects\/[^/]+\/config\/shared$/],
   ['POST', /^\/api\/pty\/[^/]+\/connect-token$/],
   ['POST', /^\/api\/experimental\/persistent-pty\/[^/]+\/connect-token$/],
-  // The kernel's persistent terminals, which the app does not use. Creating one is what starts the kernel's terminal
-  // daemon, whose sockets go under /tmp/opencode-pty-<uid>; the kernel's plugins can only read a terminal.
+  // The kernel's persistent terminals, which the app does not use; the kernel's plugins can only read a terminal.
   ['POST', /^\/api\/experimental\/session\/[^/]+\/terminal$/],
 ]);
 

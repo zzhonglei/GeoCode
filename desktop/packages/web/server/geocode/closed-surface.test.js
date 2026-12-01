@@ -66,6 +66,15 @@ describe('GeoCode: closedSurface', () => {
     expect(await statusOf('/api/projects/path_L3JlcG8/config/shared', 'GET')).toBe(200);
   });
 
+  // Guards against a browser on another machine finishing an MCP sign-in through the shell, by a route that skips the
+  // token check, or against closing the kernel's own sign-in start with it, which every MCP sign-in goes through.
+  it('refuses the MCP sign-in callback and the release notes, not the start of a sign-in', async () => {
+    for (const path of ['/api/mcp/oauth/github/callback', '/API/MCP/OAuth/github/callback/', '/api/openchamber/release-notes']) {
+      expect(await statusOf(path)).toBe(404);
+    }
+    expect(await statusOf('/api/integration/mcp-github/connect/oauth', 'POST')).toBe(200);
+  });
+
   // The route is the kernel's: taken from its API description, so a move upstream fails here rather than reopening it.
   it('refuses creating a persistent terminal, not listing them', async () => {
     const api = JSON.parse(fs.readFileSync(new URL('../../../../../kernel/packages/protocol/openapi.json', import.meta.url), 'utf8'));
