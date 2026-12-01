@@ -2,19 +2,19 @@ import { describe, expect, test } from "bun:test"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
+import { Config } from "@opencode/core/config"
+import { Flag } from "@opencode/core/flag"
 import { QgisManual } from "@opencode/core/geocode/qgis-manual"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { LayerNodePlatform } from "@opencode/util/effect/app-node-platform"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { Image } from "@opencode/core/image"
 import { Permission } from "@opencode/core/permission"
 import { Session } from "@opencode/core/session"
 import { Tool } from "@opencode/core/tool"
 import { WebFetchTool } from "@opencode/core/tool/plugin/webfetch"
 import { testEffect } from "./lib/effect"
-import { imagePassthrough } from "./lib/image"
 import { permissionLayer } from "./lib/permission"
-import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
+import { executeTool, registerToolPlugin, toolIdentity, toolNodeReplacements } from "./lib/tool"
 
 // Shaped like a page of the QGIS manual, which Sphinx builds.
 const ARTICLE = `<div role="main" class="document">
@@ -64,7 +64,7 @@ describe("GeoCode: a page of the QGIS manual", () => {
 const webFetchToolNode = makeLocationNode({
   name: "test/geocode-webfetch-plugin",
   layer: Layer.effectDiscard(registerToolPlugin(WebFetchTool.Plugin)),
-  deps: [Tool.node, Permission.node, LayerNodePlatform.httpClient],
+  deps: [Tool.node, Config.node, Flag.node, Permission.node, LayerNodePlatform.httpClient],
 })
 // As docs.qgis.org answers a release with no manual yet: sent on to the next one, which is not out either.
 const UNPUBLISHED = MANUAL.replace("/4.2/", "/5.0/")
@@ -79,8 +79,7 @@ const http = Layer.succeed(
 )
 const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Tool.node, webFetchToolNode]), [
-    Permission.node.replace(permissionLayer({ assert: () => Effect.void, assertNotDenied: () => Effect.void })),
-    Image.node.replace(imagePassthrough),
+    ...toolNodeReplacements(permissionLayer({ assert: () => Effect.void, assertNotDenied: () => Effect.void })),
     LayerNodePlatform.httpClient.replace(http),
   ]),
 )

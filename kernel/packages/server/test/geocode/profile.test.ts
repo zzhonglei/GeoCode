@@ -7,6 +7,7 @@ import { Config } from "@opencode/core/config"
 import { ConfigDiscovery } from "@opencode/core/config/discovery"
 import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
 import { Credential } from "@opencode/core/credential"
+import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Watcher } from "@opencode/core/filesystem/watcher"
 import { Location } from "@opencode/core/location"
@@ -113,6 +114,22 @@ it.live("GeoCode: does not watch the machine-wide config directory", () =>
     expect(watched).toContain(paths.global)
     expect(watched.filter((target) => target === system || target === path.dirname(system))).toEqual([])
   }),
+)
+
+// Guards against a project's or the user's CLAUDE.md, another product's file, entering GeoAgent's instructions: upstream
+// reads it by default, and its only off switch is an environment variable the app does not pass.
+it.live("GeoCode: discovers AGENTS.md only, never CLAUDE.md", () =>
+  Effect.gen(function* () {
+    const discovery = yield* InstructionDiscovery.Service
+    expect(discovery.claude).toBe(false)
+    expect(InstructionDiscovery.filenames(discovery)).toEqual(["AGENTS.md"])
+  }).pipe(
+    Effect.provide(
+      AppNodeBuilder.build(LayerNode.group([InstructionDiscovery.node]), [
+        ...GeoCodeProfile.replacements({ instructions: { claude: true } }),
+      ]),
+    ),
+  ),
 )
 
 // Guards against routes.ts giving Config an option the copy here lacks, which the replacement would then drop.

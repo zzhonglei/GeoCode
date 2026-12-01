@@ -28,7 +28,7 @@ const namespace = "geocode"
 /**
  * Moves OpenCode's tools that manage the app itself into the `geocode` namespace, so the model and the user see them
  * under GeoCode's name. Runs after every plugin that adds them (OpenCodeTools, McpResourceTools, ArtifactTools,
- * ScheduleTools). The tool editor cannot change a namespace in place, so each is removed and added again as it was;
+ * AutomationTools). The tool editor cannot change a namespace in place, so each is removed and added again as it was;
  * OpenCodeTools registers its description under `geocode` (patched), since an `opencode` namespace without tools would
  * still be in Code Mode's `tools`. An MCP server named `opencode` would have its tools moved too, as a server named
  * `geocode` shares the namespace.

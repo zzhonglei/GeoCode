@@ -50,6 +50,17 @@ export const Plugin = define({
       */
       // --- /GeoCode ---
       const globalFile = yield* fs.resolve(join(global.config, "AGENTS.md"))
+      /* --- GeoCode: ~/.claude is another product's folder: not resolved, and its CLAUDE.md never stands in for the global AGENTS.md ---
+      // ~/.claude/CLAUDE.md stands in for the global AGENTS.md when it is missing.
+      const claudeGlobalFile = yield* fs.resolve(join(home, ".claude", "CLAUDE.md"))
+      --- /GeoCode --- */
+      const names = InstructionDiscovery.filenames(discovery)
+      // --- GeoCode: see claudeGlobalFile ---
+      const globalFiles = [globalFile]
+      /*
+      const globalFiles = discovery.claude ? [globalFile, claudeGlobalFile] : [globalFile]
+      */
+      // --- /GeoCode ---
       const loaded: { current: Loaded } = { current: { type: "available", files: [] } }
       const configured: { sources: string[]; remote: Map<string, InstructionDiscovery.File> } = {
         sources: [],
@@ -60,11 +71,11 @@ export const Plugin = define({
       // The ancestor walk can reach the global file when the location sits
       // beneath the global config dir; global: false excludes it there too.
       const candidates = [
-        ...(discovery.global ? [globalFile] : []),
+        ...(discovery.global ? globalFiles : []),
         ...(project
           ? ancestorDirectories(start, stop)
-              .map((directory) => join(directory, "AGENTS.md"))
-              .filter((file) => discovery.global || file !== globalFile)
+              .flatMap((directory) => names.map((name) => join(directory, name)))
+              .filter((file) => discovery.global || !globalFiles.includes(file))
           : []),
       ]
       for (const file of new Set(candidates)) {
@@ -87,18 +98,20 @@ export const Plugin = define({
       })
 
       const globalSource = Effect.fn("ConfigInstructionPlugin.globalSource")(function* () {
-        if (!discovery.global || !(yield* fs.isFile(globalFile))) return []
-        const file = yield* read(globalFile)
-        return file instanceof InstructionDiscovery.File ? [file] : []
+        if (!discovery.global) return []
+        for (const candidate of globalFiles) {
+          if (!(yield* fs.isFile(candidate))) continue
+          const file = yield* read(candidate)
+          return file instanceof InstructionDiscovery.File ? [file] : []
+        }
+        return []
       })
 
       const projectSource = Effect.fn("ConfigInstructionPlugin.projectSource")(function* () {
         if (!project) return []
-        const walked = yield* Effect.forEach(
-          yield* fs.up({ targets: ["AGENTS.md"], start, stop, type: "file" }),
-          fs.resolve,
-        )
-        const discovered = new Set(walked.filter((file) => discovery.global || file !== globalFile))
+        const found = yield* fs.up({ targets: names, start, stop, type: "file" })
+        const walked = yield* Effect.forEach(InstructionDiscovery.preferAgents(found), fs.resolve)
+        const discovered = new Set(walked.filter((file) => discovery.global || !globalFiles.includes(file)))
         const files = yield* Effect.forEach(discovered, read, { concurrency: "unbounded" })
         if (files.some((file) => file === undefined)) return Instructions.unavailable
         return files.filter((file) => file instanceof InstructionDiscovery.File)

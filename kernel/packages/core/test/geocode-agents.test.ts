@@ -296,8 +296,8 @@ describe("GeoCode: the tools that manage the app", () => {
   // OpenCode adds a tool to its namespace or a plugin that adds them lands after the one that moves them.
   it.live("are in GeoCode's namespace, none in OpenCode's", () =>
     inKernel(
-      // Every plugin that adds them on, schedules and artifacts among them.
-      { experimental: { schedules: true, artifacts: true } },
+      // Every plugin that adds them on, automations and artifacts among them.
+      { experimental: { automations: true, artifacts: true } },
       Effect.gen(function* () {
         const tools = yield* Tool.Service
         const geoagent = yield* (yield* Agent.Service).get(GeoAgents.id)
@@ -309,7 +309,7 @@ describe("GeoCode: the tools that manage the app", () => {
         expect(ids.filter((id) => id.startsWith("opencode_"))).toEqual([])
         expect(ids).toContain("geocode_session_rename")
         expect(ids).toContain("geocode_list_mcp_resources")
-        expect(ids).toContain("geocode_schedule_create")
+        expect(ids).toContain("geocode_automation_create")
         expect(ids).toContain("geocode_artifact_create")
         const namespaces = CodeModeCatalog.summarize(catalog).namespaces.map((namespace) => namespace.name)
         expect(namespaces).toContain("geocode")

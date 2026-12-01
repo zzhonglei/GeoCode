@@ -5,6 +5,7 @@ import { Effect, Layer } from "effect"
 import { Config } from "@opencode/core/config"
 import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
 import { Watcher } from "@opencode/core/filesystem/watcher"
+import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { Location } from "@opencode/core/location"
 import { WellKnown } from "@opencode/core/wellknown"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
@@ -54,6 +55,7 @@ const noRemoteConfig = Layer.succeed(
     remove: () => Effect.void,
     resolve: () => Effect.succeed([]),
     cached: () => Effect.succeed([]),
+    clearCached: () => Effect.void,
   }),
 )
 
@@ -67,9 +69,18 @@ const noMachineConfig = (options: ServerOptions) =>
     system: false,
   })
 
+// routes.ts's InstructionDiscovery options with CLAUDE.md off: neither a directory's CLAUDE.md nor ~/.claude's is read,
+// whatever the environment says.
+const noClaudeInstructions = (options: ServerOptions) =>
+  InstructionDiscovery.configured({
+    project: options.config?.project,
+    claude: false,
+  })
+
 export function replacements(options: ServerOptions): LayerNode.Replacements {
   return [
     Config.node.replace(noMachineConfig(options)),
+    InstructionDiscovery.node.replace(noClaudeInstructions(options)),
     ConfigPluginSource.node.replace(managedPlugins(options.config?.file)),
     WellKnown.node.replace(noRemoteConfig),
   ]
