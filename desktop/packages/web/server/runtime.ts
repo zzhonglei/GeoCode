@@ -1487,7 +1487,7 @@ void sessionTodosRuntime.start().catch((error) => {
 });
 
 const chatDirectoryCleanupRuntime = createChatDirectoryCleanupRuntime({
-  roots: [OPENCHAMBER_CHATS_DIR, path.join(OPENCHAMBER_DEFAULT_CONFIG_ROOT, 'chats')],
+  roots: [OPENCHAMBER_CHATS_DIR], // GeoCode: its own chats alone, never those in OpenChamber's ~/.config/openchamber
   createClient: () => openCodeSessionClient(''),
   getOwner: () => ENV_SKIP_OPENCODE_START || isExternalOpenCode || isShuttingDown ? null : openCodeProcess,
 });

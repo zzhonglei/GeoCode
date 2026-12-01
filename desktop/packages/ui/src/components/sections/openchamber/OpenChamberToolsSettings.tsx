@@ -357,6 +357,8 @@ export const OpenChamberToolsSettings: React.FC = () => {
             </div>
           ) : null}
         </ToolRow>
+        {/* --- GeoCode: no terminal tool --- */}
+        <Closed>
         <ToolRow
           icon="terminal-box"
           settingsItem="sessions.agent-terminal-tool"
@@ -366,6 +368,8 @@ export const OpenChamberToolsSettings: React.FC = () => {
           summary={t('settings.openchamber.tools.field.agentTerminalToolSummary')}
           ariaLabel={t('settings.openchamber.tools.field.agentTerminalTool')}
         />
+        </Closed>
+        {/* --- /GeoCode --- */}
       </SettingsControlGroup>
 
       <SettingsControlGroup title={t('settings.openchamber.tools.group.chat')} contentClassName={TOOL_LIST_CLASS}>

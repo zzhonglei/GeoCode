@@ -1,4 +1,5 @@
 import { isRecord } from '../shared/guards.js';
+import { KERNEL_PROJECT_DIR } from '../../geocode/kernel-paths.js'; // GeoCode: see NOTES_TODOS_RELATIVE_PATH
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { JsonObject, JsonValue } from '../magic-prompts/runtime.js';
@@ -194,7 +195,7 @@ export const projectSetupPatchToStored = z.unknown().transform((patch): StoredPr
 
 export const SHARED_CONFIG_RELATIVE_PATH = '.openchamber/project.json';
 export const DEFAULT_PLANS_DIR = '.openchamber/plans';
-export const NOTES_TODOS_RELATIVE_PATH = '.openchamber/notes-todos.json';
+export const NOTES_TODOS_RELATIVE_PATH = `${KERNEL_PROJECT_DIR}/notes-todos.json`; // GeoCode: the project folder GeoCode keeps, not OpenChamber's
 const SHARED_CONFIG_VERSION = 1;
 export const SHARED_SETUP_KEYS = Object.freeze(['version', 'setupWorktree', 'setupWorktreeWait', 'teardownWorktree', 'projectActions', 'draftStarters', 'plansDir']);
 const SHARED_SETUP_KEY_SET = new Set(SHARED_SETUP_KEYS);

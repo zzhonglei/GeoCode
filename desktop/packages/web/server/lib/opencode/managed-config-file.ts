@@ -99,7 +99,7 @@ export const createManagedConfigRuntime = ({
     const includeImage = settings?.agentImageToolEnabled === true;
     const includeSecret = false; // GeoCode: the secret and workflow tools are closed, whatever settings.json says
     const includeUsage = settings?.agentUsageToolEnabled === true;
-    const includeTerminal = settings?.agentTerminalToolEnabled === true;
+    const includeTerminal = false; // GeoCode: see includeSecret
     const includeWorkflow = false; // GeoCode: see includeSecret
 
     const directories = [];

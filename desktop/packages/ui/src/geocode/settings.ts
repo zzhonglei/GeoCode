@@ -28,6 +28,8 @@ export const CLOSED_SEARCH_ITEMS = new Set([
   'integrations.extensions.resource-monitor',
   'sessions.agent-secret-tool',
   'sessions.agent-workflow-tool',
+  'sessions.agent-workflow-auto-approve',
+  'sessions.agent-terminal-tool',
   'general.isolated-spaces',
   'general.isolated-spaces-idle-stop',
   'general.isolated-spaces-machine',

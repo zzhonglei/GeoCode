@@ -1,6 +1,7 @@
 
 import { asNonEmptyString } from '../shared/guards.js';
 import { OpenChamberControlError } from './error.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see createTerminalReadAction
 import type { createTerminalRuntime } from '../terminal/runtime.js';
 import type { ControlInput } from './contracts.js';
 
@@ -12,6 +13,7 @@ export interface TerminalReadDependencies {
 const isFiniteBytes = (value: unknown): value is number => Number.isFinite(value);
 
 export const createTerminalReadAction = ({ readSettings, getTerminalRuntime }: TerminalReadDependencies) => async (action: string, input: ControlInput = {}, contextDirectory?: ControlInput['directory']) => {
+  if (closedInGeoCode()) throw new OpenChamberControlError('GeoCode has no terminal tool', 403); // GeoCode: closed, whatever settings.json says
   const settings = await readSettings().catch(() => null);
   if (settings?.agentTerminalToolEnabled !== true) {
     throw new OpenChamberControlError('The terminal tool is turned off in OpenChamber settings', 403);
