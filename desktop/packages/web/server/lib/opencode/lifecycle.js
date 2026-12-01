@@ -12,6 +12,7 @@ import { recordStartupPerformance } from './startup-performance.js';
 import { topUpV1Migration } from './v1-migration-topup.js';
 import { serverDiagnosticJournal } from '../diagnostics/server-journal.js';
 import { dropShellDirectories } from '../../geocode/app-variables.js'; // GeoCode: see startOpenCodeOnce
+import { ptySocketEnvironment as geocodePtySocketEnvironment } from '../../geocode/pty-socket.js'; // GeoCode: see startOpenCodeOnce
 
 const parsePositiveInt = (value, fallback) => {
   const parsed = Number.parseInt(String(value ?? ''), 10);
@@ -158,6 +159,7 @@ export const createOpenCodeLifecycleRuntime = (deps) => {
     topUpV1SessionMigration = topUpV1Migration,
     checkOpenCodeBinary = requireOpenCodeV2,
     diagnosticJournal = serverDiagnosticJournal,
+    ptySocketEnvironment = geocodePtySocketEnvironment, // GeoCode: see the import
   } = deps;
 
   let managedPreflight = null;
@@ -784,6 +786,7 @@ export const createOpenCodeLifecycleRuntime = (deps) => {
       { ...inheritedEnv },
       {
         ...managedOpenCodeEnv,
+        ...ptySocketEnvironment(), // GeoCode: the socket of the daemon running the agent's commands in GeoCode's own folder
         PATH: inheritedEnv.PATH,
         // OpenCode 2 reads OPENCODE_PASSWORD before the legacy name, so a
         // user's own OPENCODE_PASSWORD would otherwise win and every request

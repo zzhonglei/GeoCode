@@ -68,6 +68,8 @@ describe('GeoCode: environment variables', () => {
       setDetectedOpenCodeApiPrefix: noop,
       waitForReady: async () => true,
       topUpV1SessionMigration: () => ({ status: 'skipped' }),
+      // The real one makes /tmp/geocode-<uid>, which pty-socket.test.js covers; here only that the kernel is given it.
+      ptySocketEnvironment: () => ({ OPENCODE_PTY_SOCKET_DIR: '/pty-socket-check' }),
     });
     try {
       state.openCodeProcess = await runtime.startOpenCode();
@@ -76,6 +78,7 @@ describe('GeoCode: environment variables', () => {
       expect(started).not.toHaveProperty('OPENCHAMBER_MANAGED_PROCESS_REGISTRY');
       // As the shell gives it: what the kernel's own lines read.
       expect(started).toHaveProperty('OPENCODE_SERVER_PASSWORD', 'test-only');
+      expect(started).toHaveProperty('OPENCODE_PTY_SOCKET_DIR', '/pty-socket-check');
     } finally {
       await state.openCodeProcess?.close();
       for (const [name, value] of [['OPENCHAMBER_DATA_DIR', saved.data], ['OPENCHAMBER_MANAGED_PROCESS_REGISTRY', saved.registry]]) {
