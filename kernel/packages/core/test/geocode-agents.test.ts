@@ -233,7 +233,7 @@ describe("GeoCode: skills", () => {
     inKernel(
       {},
       Effect.gen(function* () {
-        const ids = (yield* (yield* Skill.Service).list()).map((skill) => skill.id)
+        const ids: string[] = (yield* (yield* Skill.Service).list()).map((skill) => skill.id)
         expect(ids).toContain("opencode")
         expect(ids).not.toContain("report")
       }),
