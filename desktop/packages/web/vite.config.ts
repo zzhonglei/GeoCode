@@ -96,12 +96,14 @@ export default defineConfig({
       // The packaged desktop app's scheme (`UI_PROTOCOL` in packages/electron).
       protocols: ['openchamber-ui:'],
     }),
+    /* --- GeoCode: pages are not shared (lib/share-pages/relay-client.js), so no renderer for a shared page is built ---
     // The renderer a shared ui page carries, as one script the chat inlines into the page.
     shareDocumentPlugin({
       uiSource: path.resolve(__dirname, '../ui/src'),
       aliases,
       react: () => react({ babel: reactBabel }),
     }),
+    --- /GeoCode --- */
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
