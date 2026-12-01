@@ -96,6 +96,9 @@ packages/util
 # Official plugins, each installed on its own; the CLI neither bundles nor
 # loads them.
 !packages/plugins
+# A Rust rewrite of the CLI and terminal UI, a client of the server; it does not
+# ship yet and nothing in the closure uses it.
+!packages/cli-rs
 
 # --- Read by our own kernel as instructions and project config whenever its
 # working directory is inside kernel/. ---
