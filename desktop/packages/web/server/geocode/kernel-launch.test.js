@@ -72,6 +72,22 @@ describe('GeoCode: the shell starts its own kernel and no other OpenCode', () =>
     expect(launch.env?.ELECTRON_RUN_AS_NODE).toBe(undefined);
   });
 
+  // Guards against the packaged app missing its kernel: there no launcher names a folder, and the kernel lies in the app's
+  // resources, where extraResources puts it (geocode/kernel-packaging.test.mjs holds that end).
+  it("finds its kernel in the packaged app's resources", () => {
+    const { runtime } = runtimeWithOpenCodeEverywhere();
+    delete process.env.OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR;
+    const resources = folder();
+    fs.mkdirSync(path.join(resources, 'opencode-cli'));
+    const kernel = executable(path.join(resources, 'opencode-cli'), KERNEL_BINARY);
+    process.resourcesPath = resources;
+    try {
+      expect(runtime.ensureOpencodeCliEnv()).toBe(kernel);
+    } finally {
+      delete process.resourcesPath;
+    }
+  });
+
   // Guards against an OpenCode path stored in settings.json replacing the kernel.
   it('ignores an OpenCode path in the settings', async () => {
     const { runtime, userOpenCode } = runtimeWithOpenCodeEverywhere({ opencodeBinary: '' });

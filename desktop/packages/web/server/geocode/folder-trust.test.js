@@ -67,3 +67,22 @@ describe('GeoCode: folder trust', () => {
     expect(read.filter((file) => file === home || file.startsWith(`${home}${path.sep}`))).toEqual([]);
   });
 });
+
+// Guards against the refusal of a folder not yet trusted sending the user to OpenChamber, as v2.7.3's small-model client
+// words it: the Git view shows it as it is when it writes a commit message.
+describe('GeoCode: the refusal of a folder not yet trusted', () => {
+  it('names GeoCode and the kernel', async () => {
+    const { configureOpenCodeRuntimeProviders, getSmallModelClient, getTrustRefusal } = await import('../lib/small-model/client.js');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({ code: 'opencode_trust_required', directory: '/maps' }), { status: 403, headers: { 'content-type': 'application/json' } });
+    configureOpenCodeRuntimeProviders({ buildOpenCodeUrl: () => 'http://kernel.test', getOpenCodeAuthHeaders: () => ({}) });
+    try {
+      const refused = await getSmallModelClient('/maps').model.default().then(() => null, (error) => error);
+      // What the route answers with, as routes.ts reads the refusal.
+      expect(getTrustRefusal(refused)?.message).toBe("The kernel is paused for /maps until you let it run the code in the folder's configuration. Allow it in GeoCode, then try again.");
+    } finally {
+      globalThis.fetch = realFetch;
+      configureOpenCodeRuntimeProviders(null);
+    }
+  });
+});

@@ -75,7 +75,7 @@ export function getSmallModelClient(directory?: string | null): SmallModelClient
         const directory = asNonEmptyString(isTrustResponse(body) ? body.directory : undefined);
         if (isTrustResponse(body) && body.code === 'opencode_trust_required' && directory) {
           throw Object.assign(
-            new Error(`OpenCode is paused for ${directory}. Open the folder in OpenChamber and trust its configuration before trying again.`),
+            new Error(`The kernel is paused for ${directory} until you let it run the code in the folder's configuration. Allow it in GeoCode, then try again.`), // GeoCode: one product, and where the user allows it
             { statusCode: 403, code: body.code, directory },
           );
         }

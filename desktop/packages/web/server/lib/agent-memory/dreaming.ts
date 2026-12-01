@@ -121,7 +121,7 @@ const DREAM_PERMISSIONS = [
   { action: 'grep', resource: '*', effect: 'allow' },
   { action: 'skill', resource: '*', effect: 'allow' },
   { action: 'execute', resource: '*', effect: 'allow' },
-  { action: 'openchamber_*', resource: '*', effect: 'allow' },
+  { action: 'geocode_*', resource: '*', effect: 'allow' }, // GeoCode: the app's tools, the memory tool among them, are geocode_*
   { action: 'shell', resource: 'git log*', effect: 'allow' },
   { action: 'shell', resource: 'git show*', effect: 'allow' },
 ]
@@ -155,7 +155,7 @@ export const buildDreamPrompt = ({ directory, global, project, index }: {
     ? `Sessions get every title in ${index.budget} characters, and ${index.omitted} titles do not fit now. Merge related entries into topical ones until every title fits: the one that stays gets a title naming the topic and a body keeping every detail that is still true. Never delete what is still true just to fit.`
     : `Sessions get every title in ${index.budget} characters, and all of them fit now. Keep entries that only touch the same topic apart: each title naming one thing is what tells a session which entry to read.`;
   return [
-    'Tidy the agent memory below. This runs in the background: nobody reads this session, so never ask anything, and act only through the openchamber_memory tool. Do not save new entries: memory.save with a memoryId rewrites an entry, memory.delete removes one.',
+    'Tidy the agent memory below. This runs in the background: nobody reads this session, so never ask anything, and act only through the geocode_memory tool. Do not save new entries: memory.save with a memoryId rewrites an entry, memory.delete removes one.', // GeoCode: the memory tool's name in GeoCode
     '',
     'Decide by evidence, whoever wrote an entry:',
     '- Project entries: check the files, commands, flags and decisions they name against the project (code, AGENTS.md, skills, module docs, git log). Delete an entry the project\'s code or agent docs already state, one about work that is finished, a one-off task state, or one a newer entry or the project contradicts. A thing gone from the code is a hint, not proof: a decision can outlive renamed code.',
@@ -494,7 +494,7 @@ export const createMemoryDreaming = (deps: DreamDependencies) => {
       try {
         await removeLeftovers().catch(() => {});
         const settings = await readSettings();
-        if (settings?.agentMemoryToolEnabled !== true || settings?.agentMemoryDreamingEnabled !== true) return;
+        if (settings?.agentMemoryToolEnabled === false || settings?.agentMemoryDreamingEnabled !== true) return; // GeoCode: the memory tool is on by default
         if ((await activeSessionIds()).length > 0) return;
         const pass = await findDuePass(settings);
         if (!pass) return;
