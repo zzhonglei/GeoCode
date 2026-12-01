@@ -46,6 +46,8 @@
 # --- Root infrastructure: install, build and tooling config. ---
 package.json
 bun.lock
+# Points bun test, run from the root, at the UI test preload.
+bunfig.toml
 tsconfig.json
 postcss.config.js
 oxlint.config.ts
