@@ -95,6 +95,8 @@
 ├── sessions-unread.json       从哪一刻起标出未读的会话,此前结束的回合算已读;第一次启动时写一次
 ├── session-drafts.json, session-drafts/  没发出的消息草稿;草稿附带的文件放在 session-drafts/ 下每份草稿一个的目录里(按路径附加的只记路径),每台连上的设备都看得到
 ├── geocode-trust.json         信任过的项目配置,按仓库记下指纹(DESKTOP.md 第 2.2 节);检查初次运行时记下项目列表里已有的项目
+├── plugin-switches.json.last-good  插件开关清单最近一次读得出的副本,随每次写托管配置更新;应用不提供插件开关,清单是空的
+├── push-open-tags.json        已发出、还没被处理的通知的标记,重启后仍能撤回;应用不向手机推送,只是上游的记录
 ├── session-warming.json       保持服务商提示缓存的会话与时长,在设置里打开后才有
 ├── message-queue.json         排队等待发送的消息
 ├── dispatch-results.json      等待交回发起会话的子会话结果

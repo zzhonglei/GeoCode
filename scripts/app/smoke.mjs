@@ -62,7 +62,18 @@ const SCRIPTS = [
         },
       },
     ],
-    answer: (results) => find(results, /LINES-\d+/) ?? 'not found',
+    // Subagents run in the background: the call returns at once and the subagent's report wakes the session later.
+    answer: () => 'handed off',
+  },
+  {
+    // The subagent's report, which wakes the session that started it.
+    // `<subagent>` in OpenCode 2.3, `<background-result kind="subagent">` from 2.4.
+    when: /<subagent[\s>]|<background-result kind="subagent"/,
+    calls: [],
+    answer: (_results, request) => {
+      const messages = request.messages ?? []
+      return find([textOf(messages[messages.findLastIndex((message) => message.role === 'user')]?.content)], /LINES-\d+/) ?? 'not found'
+    },
   },
   {
     // The subagent's own session.
@@ -207,11 +218,24 @@ await check({ app, box, model, keep, reaches: ['example.com'] }, async ({ api, r
   await turn('tool: webfetch', 'Fetch https://example.com and reply with the page title only.', (done) =>
     /Example Domain/i.test(textsOf(done)),
   )
-  await turn(
-    'tool: subagent',
-    'Delegate this to a subagent with your task tool: count the lines in README.md. Then reply with the number only.',
-    (done) => tools(done).includes('subagent:completed') && /\bLINES-1\b/.test(textsOf(done)),
-  )
+  await item('tool: subagent', async () => {
+    const done = await runTurn(api, session, 'Delegate this to a subagent with your task tool: count the lines in README.md. Then reply with the number only.')
+    if (done.messages) userIds['tool: subagent'] = done.messages.find((message) => message.type === 'user')?.id
+    // The subagent's report arrives after the turn that started it, in a turn of its own.
+    const asked = userIds['tool: subagent']
+    let after = []
+    for (let waited = 0; waited < 120; waited += 2) {
+      const all = (await api(`/api/session/${session}/message`)).body?.data ?? []
+      // Newest first; what came after the prompt by time.
+      const from = all.find((message) => message.id === asked)?.time?.created ?? Infinity
+      after = all.filter((message) => message.id !== asked && (message.time?.created ?? 0) >= from)
+      if (/\bLINES-1\b/.test(textsOf({ messages: after }))) break
+      await sleep(2000)
+    }
+    const reported = textsOf({ messages: after })
+    const kinds = after.map((message) => message.type).join(',')
+    record('tool: subagent', !done.error && tools(done).includes('subagent:completed') && /\bLINES-1\b/.test(reported), `${summary(done)} after=${kinds} report="${reported.slice(0, 80)}"`)
+  })
 
   await item('vcs: status', async () => {
     const status = await api(`/api/vcs/status?${q}`)
