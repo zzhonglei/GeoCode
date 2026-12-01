@@ -92,6 +92,7 @@ import os from 'os';
 import { createUiPasskeys } from './ui-passkeys.js';
 import { sessionCookieNameForRequest } from './session-cookie.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 const SESSION_COOKIE_NAME = 'oc_ui_session';
 const HOUR_MS = 60 * 60 * 1000;
@@ -473,7 +474,7 @@ const OPENCHAMBER_DATA_DIR = process.env.OPENCHAMBER_DATA_DIR
 const JWT_SECRET_FILE = path.join(OPENCHAMBER_DATA_DIR, 'jwt-secret');
 
 function getOrCreateJwtSecret() {
-  return new TextEncoder().encode(crypto.randomBytes(32).toString('hex')); // GeoCode: no session outlives this launch or comes from OpenChamber's shared secret
+  if (closedInGeoCode()) return new TextEncoder().encode(crypto.randomBytes(32).toString('hex')); // GeoCode: no session outlives this launch or comes from OpenChamber's shared secret
   const envSecret = process.env.OPENCODE_JWT_SECRET;
   if (envSecret) {
     return new TextEncoder().encode(envSecret);

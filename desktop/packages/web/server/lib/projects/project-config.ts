@@ -28,6 +28,7 @@ import {
   serializeSharedProjectConfig,
   sharedTrustHashOf,
 } from './project-setup.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 const PROJECT_CONFIG_VERSION = 1;
 export const MAX_TASK_NAME_LENGTH = 80;
@@ -1015,7 +1016,7 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
   };
 
   const readSharedProjectConfig = async (projectID: string | undefined, personalRaw: SharedProjectDocument): Promise<SharedProjectRead<JsonObject>> => {
-    return { status: 'missing' }; // GeoCode: no team-shared setup, so a checked-in file adds no commands
+    if (closedInGeoCode()) return { status: 'missing' }; // GeoCode: no team-shared setup, so a checked-in file adds no commands
     const projectPath = projectPathOf(projectID, personalRaw);
     if (!projectPath) return { status: 'missing' };
     return readSharedProjectFile(projectPath);
@@ -1221,7 +1222,7 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
   };
 
   const resolveSharedPlansDir = async (projectID: string) => {
-    return null; // GeoCode: plans stay in the data directory, never in the checkout
+    if (closedInGeoCode()) return null; // GeoCode: plans stay in the data directory, never in the checkout
     const personalRaw = await readRawProjectConfigFromDisk(projectID);
     const projectPath = projectPathOf(projectID, personalRaw);
     if (!projectPath) return null;

@@ -25,6 +25,7 @@ import {
   deleteSkillSupportingFile,
   pathExists,
 } from './skill-files.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 import { discoverKernelSkills, isKernelSkillPath, isSkillFolderName } from '../../geocode/kernel-skills.js'; // GeoCode: see discoverSkills, updateSkill and deleteSkill
 
 const BUILT_IN_SKILL_LOCATION = '<built-in>';
@@ -113,7 +114,7 @@ async function getUserSkillPath(skillName: string) {
 }
 
 function getClaudeSkillDir(workingDirectory: string, skillName: string) {
-  return getProjectSkillDir(workingDirectory, skillName); // GeoCode: OpenCode's location instead, so nothing reaches .claude or .agents
+  if (closedInGeoCode()) return getProjectSkillDir(workingDirectory, skillName); // GeoCode: OpenCode's location instead, so nothing reaches .claude or .agents
   return path.join(workingDirectory, '.claude', 'skills', skillName);
 }
 
@@ -122,7 +123,7 @@ function getClaudeSkillPath(workingDirectory: string, skillName: string) {
 }
 
 function getUserClaudeSkillDir(skillName: string) {
-  return getUserSkillDir(skillName); // GeoCode: see getClaudeSkillDir
+  if (closedInGeoCode()) return getUserSkillDir(skillName); // GeoCode: see getClaudeSkillDir
   return path.join(os.homedir(), '.claude', 'skills', skillName);
 }
 
@@ -131,7 +132,7 @@ function getUserClaudeSkillPath(skillName: string) {
 }
 
 function getUserAgentsSkillDir(skillName: string) {
-  return getUserSkillDir(skillName); // GeoCode: see getClaudeSkillDir
+  if (closedInGeoCode()) return getUserSkillDir(skillName); // GeoCode: see getClaudeSkillDir
   return path.join(os.homedir(), '.agents', 'skills', skillName);
 }
 
@@ -140,7 +141,7 @@ function getUserAgentsSkillPath(skillName: string) {
 }
 
 function getProjectAgentsSkillDir(workingDirectory: string, skillName: string) {
-  return getProjectSkillDir(workingDirectory, skillName); // GeoCode: see getClaudeSkillDir
+  if (closedInGeoCode()) return getProjectSkillDir(workingDirectory, skillName); // GeoCode: see getClaudeSkillDir
   return path.join(workingDirectory, '.agents', 'skills', skillName);
 }
 
@@ -185,7 +186,7 @@ async function getSkillScope(skillName: string, workingDirectory: Directory): Pr
 }
 
 async function discoverSkills(workingDirectory: Directory, { parsedFiles = new Map() }: Pick<SkillSourceOptions, 'parsedFiles'> = {}) {
-  return discoverKernelSkills(workingDirectory); // GeoCode: only the skill directories the kernel reads
+  if (closedInGeoCode()) return discoverKernelSkills(workingDirectory); // GeoCode: only the skill directories the kernel reads
   const skills = new Map<string, ListedSkill>();
 
   const walkedRoots = new Map<string, ReturnType<typeof walkSkillMdFiles>>();

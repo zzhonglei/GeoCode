@@ -1,3 +1,4 @@
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see materializeEnabledPlugins
 import { appendManagedCommand, appendManagedPermissions, appendManagedPolicies, appendManagedPlugin, appendManagedSkills } from './managed-plugin-config.js';
 import { managedPermissionRules } from '../agent-tool/runtime.js';
 import { isLimitFailoverConfigured } from '../limit-failover/policy.js';
@@ -117,16 +118,15 @@ export const createManagedConfigRuntime = ({
       ...(agentToolRuntime && includeSchedule ? [BUILTIN_AUTOMATION_PLUGIN] : []),
     ];
     // --- GeoCode: the app runs no extensions, so neither the /new-extension command nor its skill is written ---
-    const skills = [...await listExtensionSkillDirectories()];
-    const extensionPlugins = await listExtensionPluginDirectories();
-    return { disabled, directories, extensionPlugins, permissions, policies: readPluginDenials(), skills, commands: {} };
-    /*
+    if (closedInGeoCode()) {
+      const commands: ManagedConfigFile['commands'] = {};
+      return { disabled, directories, extensionPlugins: await listExtensionPluginDirectories(), permissions, policies: readPluginDenials(), skills: [...await listExtensionSkillDirectories()], commands };
+    }
+    // --- /GeoCode ---
     const authoring = await materializeAuthoringSkill({ fsPromises, instanceDir, openchamberVersion });
     const skills = [authoring.skillsRoot, ...await listExtensionSkillDirectories()];
     const extensionPlugins = await listExtensionPluginDirectories();
     return { disabled, directories, extensionPlugins, permissions, policies: readPluginDenials(), skills, commands: { [EXTENSION_AUTHORING_COMMAND]: authoring.command } };
-    */
-    // --- /GeoCode ---
   };
 
   let writing: Promise<void> | null = null;

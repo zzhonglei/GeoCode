@@ -14,7 +14,7 @@ export type ExtensionTrackerEntry = {
   load(): Promise<RegisteredTrackerImplementation>;
 };
 
-export const BUILT_IN_TRACKERS: readonly TrackerImplementation[] = Object.freeze([]); // GeoCode: no trackers, as the app offers no Linear integration; every surface lists them from here
+export const BUILT_IN_TRACKERS: readonly TrackerEntry[] = Object.freeze([]); // GeoCode: no trackers, as the app offers no Linear integration; every surface lists them from here
 
 const isFreezable = (value: unknown): value is object => Array.isArray(value) || isPlainObject(value);
 

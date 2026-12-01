@@ -1,5 +1,6 @@
 import type * as fs from 'node:fs/promises';
 import type pathModule from 'node:path';
+import { closedInGeoCode } from '../geocode/closed.js'; // GeoCode: see its early returns
 
 interface MigrationOptions {
   fsPromises: Pick<typeof fs, 'access' | 'mkdir' | 'cp' | 'rm'>;
@@ -15,7 +16,7 @@ const USER_DIR_ENTRIES = Object.freeze(['projects', 'themes', 'speech-models']);
 const exists = async (fsPromises: Pick<typeof fs, 'access'>, target: string) => fsPromises.access(target).then(() => true, () => false);
 
 export const migrateLegacyUserDirs = async ({ fsPromises, path, dataDir, legacyRoot, warn = () => {}, entries = USER_DIR_ENTRIES }: MigrationOptions) => {
-  return []; // GeoCode: nothing is copied from OpenChamber's own directory
+  if (closedInGeoCode()) return []; // GeoCode: nothing is copied from OpenChamber's own directory
   if (path.resolve(dataDir) === path.resolve(legacyRoot)) return [];
   const moved = [];
   for (const entry of entries) {

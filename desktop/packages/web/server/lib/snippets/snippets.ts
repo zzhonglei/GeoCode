@@ -3,6 +3,7 @@ import path from 'path';
 import yaml from 'yaml';
 import { OPENCODE_CONFIG_DIR } from '../opencode/config-files.js';
 import { isString } from '../shared/object-guards.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export type SnippetScope = 'global' | 'project';
 
@@ -147,7 +148,7 @@ function registerSnippet(registry: Map<string, Snippet>, snippet: Snippet, canon
 }
 
 function loadSnippetRegistry(workingDirectory?: string | null) {
-  return new Map<string, Snippet>(); // GeoCode: the app has no snippets; scheduled tasks and sessions expand through here too
+  if (closedInGeoCode()) return new Map<string, Snippet>(); // GeoCode: the app has no snippets; scheduled tasks and sessions expand through here too
   const registry = new Map<string, Snippet>();
   const canonicalNames = new Set<string>();
   for (const { dir, source } of getLoadDirs(workingDirectory)) {

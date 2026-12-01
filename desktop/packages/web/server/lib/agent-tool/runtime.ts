@@ -1,7 +1,7 @@
 /* --- GeoCode: unused once the screenshot folder comes from the kernel paths ---
 import os from 'node:os';
---- /GeoCode --- */
 import path from 'node:path';
+--- /GeoCode --- */
 import { kernelTmpDir } from '../../geocode/kernel-paths.js'; // GeoCode: see OPENCODE_TEMP_DIRECTORY
 import { withModelChatsId } from '../../geocode/chats-id.js'; // GeoCode: see MODEL_CHATS_ID
 import { MAP_PAGE_DESCRIPTION } from '../../geocode/map-pages.js'; // GeoCode: see RENDER_PAGE_HTML_DESCRIPTION

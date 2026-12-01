@@ -9,6 +9,7 @@ import { KERNEL_BINARY } from '../../geocode/kernel-paths.js'; // GeoCode: the f
 import { bundledOpenCodeServerLaunch, isBundledOpenCodeServer, isRetiredBundledCliSetting, resolveBundledOpenCodeServer } from './bundled-opencode-server.js';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import type { ManagedOpenCodeLaunchSpec } from './lifecycle.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export interface OpenCodeEnvState {
   cachedLoginShellEnvSnapshot?: NodeJS.ProcessEnv | null | undefined;
@@ -389,7 +390,7 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
   };
 
   const resolveOpencodeCliPath = () => {
-    return bundledOpenCodeCliFallback(); // GeoCode: only the bundled kernel; ensureOpencodeCliEnv takes OPENCODE_BINARY first, which only development keeps
+    if (closedInGeoCode()) return bundledOpenCodeCliFallback(); // GeoCode: only the bundled kernel; ensureOpencodeCliEnv takes OPENCODE_BINARY first, which only development keeps
     const explicit = [
       process.env.OPENCODE_BINARY,
       process.env.OPENCODE_PATH,
@@ -1088,7 +1089,7 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
   };
 
   const applyOpencodeBinaryFromSettings = async (options: { strict?: boolean } = {}) => {
-    return null; // GeoCode: a kernel path stored in settings is ignored
+    if (closedInGeoCode()) return null; // GeoCode: a kernel path stored in settings is ignored
     const strict = options?.strict === true;
     const pin = applyPinnedOpencodeBinary();
     if (pin.pinned) {

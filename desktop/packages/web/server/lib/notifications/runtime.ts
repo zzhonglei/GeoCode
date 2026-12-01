@@ -23,6 +23,7 @@ import {
   renderNotificationText,
   withTemplateDefaults,
 } from './template-locales.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 type TemplateRuntime = ReturnType<typeof createNotificationTemplateRuntime>;
 type NotificationKind = ExtensionNotificationDelivery['notification']['kind'];
@@ -467,7 +468,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
   };
 
   const fanoutPush = ({ phoneBody, claim, ...pushPayload }: TriggerPushPayload & { phoneBody: string; claim?: PushClaim }, options: PushOptions) => {
-    return Promise.resolve(); // GeoCode: the app sends no web push and no APNs, whatever subscriptions are on disk
+    if (closedInGeoCode()) return Promise.resolve(); // GeoCode: the app sends no web push and no APNs, whatever subscriptions are on disk
     const tag = pushPayload.tag ?? '';
     if (claim && !isClaimCurrent(tag, claim)) return Promise.resolve();
     const interactiveVisible = isAnyInteractiveClientVisible?.() === true;

@@ -21,6 +21,7 @@ import { writeFileAtomic } from './atomic-write.js';
 import type { ParseError, JSONPath, FormattingOptions } from 'jsonc-parser';
 import type { JsonValue } from '../shared/json-values.js';
 import type { SectionKind } from './config-v2.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export interface OpenCodeConfigLayer {
   [key: string]: JsonValue;
@@ -713,7 +714,7 @@ function getAncestors(startDir?: string | null, stopDir?: string | null) {
 
 function findWorktreeRoot(startDir?: string | null): string | null {
   if (!startDir) return null;
-  return path.resolve(startDir); // GeoCode: upward config scans stop at the session directory, as in the kernel
+  if (closedInGeoCode()) return path.resolve(startDir); // GeoCode: upward config scans stop at the session directory, as in the kernel
   let current = path.resolve(startDir);
 
   while (true) {

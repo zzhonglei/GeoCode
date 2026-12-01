@@ -33,6 +33,7 @@ import type {
   StartCommandResult, StartCommandOptions, BranchStart, SnapshotOptions, LogOptions,
   HunkAction, PathDiffResult, CommitFile, PostCheckoutHookAction, RepositoryGitPaths, ErrorFields,
 } from './service-contracts.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 export type { RepositoryGitPaths } from './service-contracts.js';
 
 const fsp = fs.promises;
@@ -807,7 +808,7 @@ const OPENCODE_NOUNS = [
 const OPENCODE_WORKTREE_ATTEMPTS = 26;
 
 const getOpenCodeDataPath = () => {
-  return kernelDataDir(); // GeoCode: the bundled kernel's data directory
+  if (closedInGeoCode()) return kernelDataDir(); // GeoCode: the bundled kernel's data directory
   const xdgDataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
   return path.join(xdgDataHome, 'opencode');
 };

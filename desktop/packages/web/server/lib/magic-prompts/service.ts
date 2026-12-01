@@ -1,6 +1,7 @@
 import type { PlatformPath } from 'node:path';
 import { MagicPromptStorageError, MagicPromptValidationError, mergeEffectiveOverrides } from './runtime.js';
 import type { MagicPromptGlobalState, MagicPromptOverrides, MagicPromptProject, MagicPromptRuntime, MagicPromptScopeState, ProjectMagicPromptRuntime } from './runtime.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export type MagicPromptQueryValue = string | { [key: string]: MagicPromptQueryValue | undefined } | MagicPromptQueryValue[];
 
@@ -113,7 +114,7 @@ export const createMagicPromptService = ({ path, runtime, projectRuntime, listPr
   };
 
   const overridesForDirectory = async (directory: string): Promise<MagicPromptOverrides> => {
-    return {}; // GeoCode: no overrides, so the walkthrough renders the built-in prompts; neither the global file nor a repository's .openchamber/project.json reaches one, as the endpoint is closed
+    if (closedInGeoCode()) return {}; // GeoCode: no overrides, so the walkthrough renders the built-in prompts; neither the global file nor a repository's .openchamber/project.json reaches one, as the endpoint is closed
     const owner = await ownerOfDirectory(directory);
     const [globalState, projectState] = await Promise.all([
       runtime.readPromptState(),

@@ -11,6 +11,7 @@ import {
 } from './defaults.js';
 import { CLASSIFIER_SOURCES, parseCustomEndpointUrl } from './classifier.js';
 import type { JsonValue } from '../shared/json-values.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 const FILE_VERSION = 1;
 const CATEGORY_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -277,7 +278,7 @@ export const createRoutingStore = ({ dataDir }: { dataDir: string }) => {
       await fs.rm(authFile, { force: true });
     }),
     readClassifierSource: async () => {
-      return 'off'; // GeoCode: Jev is off whatever was stored, so no request goes to a classification provider
+      if (closedInGeoCode()) return 'off'; // GeoCode: Jev is off whatever was stored, so no request goes to a classification provider
       try {
         return (await readJsonFile(classifierFile, classifierSchema))?.source ?? null;
       } catch (error) {

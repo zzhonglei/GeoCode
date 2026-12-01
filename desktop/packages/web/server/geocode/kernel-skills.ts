@@ -4,6 +4,7 @@ import { OPENCODE_CONFIG_DIR, SKILL_SCOPE } from '../lib/opencode/config-files.j
 import { parseMdFileAsync } from '../lib/opencode/markdown-files.js';
 import { addSkillFromMdFile, walkSkillMdFiles } from '../lib/opencode/skill-files.js';
 import type { DiscoveredSkill } from '../lib/opencode/skill-files.js';
+import type { ListedSkill } from '../lib/opencode/skills.js';
 import { KERNEL_PROJECT_DIR } from './kernel-paths.js';
 
 // In the kernel's order: a later root wins a duplicate name.
@@ -14,7 +15,7 @@ const kernelSkillRoots = (workingDirectory: string | null | undefined) => [
     : []),
 ];
 
-export const discoverKernelSkills = async (workingDirectory: string | null | undefined) => {
+export const discoverKernelSkills = async (workingDirectory: string | null | undefined): Promise<ListedSkill[]> => {
   const skills = new Map<string, DiscoveredSkill>();
   for (const { root, scope } of kernelSkillRoots(workingDirectory)) {
     for (const skillMdPath of await walkSkillMdFiles(root)) {

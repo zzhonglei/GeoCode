@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 
 import { asObject, asNonEmptyString, readJsonFile } from '../utils/index.js';
+import { closedInGeoCode } from '../../../geocode/closed.js'; // GeoCode: see its early returns
 
 const codexHome = () => {
   const override = asNonEmptyString(process.env.CODEX_HOME);
@@ -20,7 +21,7 @@ const hasProfileClaim = (value: unknown): value is { 'https://api.openai.com/pro
 const hasProfileFields = (value: unknown): value is { email?: unknown } => asObject(value) !== null;
 
 export const readCodexCliLogin = (): CodexCliLogin | null => {
-  return null; // GeoCode: no other AI app's login is read; Codex usage comes through GeoCode's own sign-in
+  if (closedInGeoCode()) return null; // GeoCode: no other AI app's login is read; Codex usage comes through GeoCode's own sign-in
   const login: unknown = readJsonFile(path.join(codexHome(), 'auth.json'));
   const tokens = hasLoginFields(login) ? login.tokens : undefined;
   if (!hasTokenFields(tokens)) return null;

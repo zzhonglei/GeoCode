@@ -7,6 +7,7 @@ import yaml from 'yaml';
 import { z } from 'zod';
 import { KERNEL_CONFIG_JSON, KERNEL_CONFIG_JSONC, KERNEL_PROJECT_DIR } from '../../geocode/kernel-paths.js'; // GeoCode: see configItems
 import { OPENCODE_CONFIG_DIR } from '../opencode/config-files.js'; // GeoCode: see defaultGlobalConfigDirectories
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see configItems
 import type { ParseError } from 'jsonc-parser';
 import type { ConfigAssessment, FingerprintedTrustItem, TrustFileSystem } from './contracts.js';
 
@@ -190,11 +191,13 @@ const resolveLocalPluginReference = (value: string, documentDirectory: string) =
   return path.resolve(documentDirectory, value);
 };
 
+/* --- GeoCode: read only by the plugin fields, see documentSchema ---
 const pluginSpecSchema = z.union([
   z.string(),
   z.tuple([z.string()]).rest(z.unknown()).transform(([name]) => name),
   z.object({ package: z.string() }).transform((entry) => entry.package),
 ]);
+--- /GeoCode --- */
 const commandSchema = z.object({ command: z.array(z.string()) }).transform((entry) => entry.command.join(' '));
 
 const listOf = <T>(schema: z.ZodType<T>) => z.array(z.unknown()).catch([]).transform((values) => values.flatMap((value) => {
@@ -313,6 +316,7 @@ const documentItems = async (fsPromises: TrustFileSystem, file: string, source: 
   const document = parsed.data;
 
   const items: FingerprintedTrustItem[] = [];
+  /* --- GeoCode: no plugins, see documentSchema ---
   for (const spec of [...(document.plugin ?? []), ...(document.plugins ?? [])]) {
     if (!spec || spec.startsWith('-')) continue;
     if (isLocalPluginReference(spec)) {
@@ -328,6 +332,7 @@ const documentItems = async (fsPromises: TrustFileSystem, file: string, source: 
     }
     items.push({ kind: 'package', source, name: spec, detail: '', hash: null });
   }
+  --- /GeoCode --- */
 
   for (const kind of COMMAND_KEYS) {
     for (const [name, command] of document[kind] ?? []) {
@@ -494,16 +499,11 @@ const configItems = async (fsPromises: TrustFileSystem, directory: string, homeD
   if (globalDirectories.has(directory)) return [];
   const restrictions = await userRestrictions(fsPromises, homeDirectory, globalDirectories);
   const items: FingerprintedTrustItem[] = [];
-  for (const level of [directory]) { // GeoCode: the folder itself; the kernel reads no level above it
-  /* --- GeoCode: see the line above ---
-  for (const level of levelsToScan(directory, homeDirectory)) {
-  --- /GeoCode --- */
+  for (const level of closedInGeoCode() ? [directory] : levelsToScan(directory, homeDirectory)) { // GeoCode: the folder itself; the kernel reads no level above it
     if (globalDirectories.has(level)) continue;
     const opencodeDirectory = path.join(level, KERNEL_PROJECT_DIR); // GeoCode: the kernel's project directory
     if (await isDirectoryAt(fsPromises, opencodeDirectory)) {
-      /* --- GeoCode: no plugin folders, see documentSchema ---
-      items.push(...await pluginDirectoryItems(fsPromises, opencodeDirectory, directory));
-      --- /GeoCode --- */
+      if (!closedInGeoCode()) items.push(...await pluginDirectoryItems(fsPromises, opencodeDirectory, directory)); // GeoCode: no plugin folders, see documentSchema
       for (const name of CONFIG_FILES) {
         const file = path.join(opencodeDirectory, name);
         items.push(...await documentItems(fsPromises, file, toSlashes(path.relative(directory, file)), restrictions));

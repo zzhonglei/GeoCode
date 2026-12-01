@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export interface ClaudeCliAuthOptions {
   spawnSyncFn?: typeof spawnSync;
@@ -41,7 +42,7 @@ export const getClaudeCliAuthStatus = ({
   env = process.env,
   platform = process.platform,
 }: ClaudeCliAuthOptions = {}) => {
-  return { connected: false, reason: 'unavailable' }; // GeoCode: never reads another app's login
+  if (closedInGeoCode()) return { connected: false, reason: 'unavailable' }; // GeoCode: never reads another app's login
   const childEnv = { ...env };
   delete childEnv.ANTHROPIC_API_KEY;
   delete childEnv.ANTHROPIC_AUTH_TOKEN;

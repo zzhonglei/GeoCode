@@ -9,6 +9,7 @@ import type { Application } from '../shared/http-contracts.js';
 import type { RelaySigningDependencies } from './signing-key.js';
 import type { RelayLegacySettings, RelayPublicJwk } from './key-store.js';
 import type { RelayHostLock } from './host-lock.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export interface RelayServiceDependencies extends RelaySigningDependencies {
   readSettingsFromDiskMigrated: () => Promise<RelayLegacySettings>;
@@ -99,7 +100,7 @@ export const createRelayService = ({
   onShareState = () => {},
   logger = console,
 }: RelayServiceDependencies) => {
-  return createInertRelayService(); // GeoCode: the app never hosts or joins the relay
+  if (closedInGeoCode()) return createInertRelayService(); // GeoCode: the app never hosts or joins the relay
   const identityRuntime = createRelayIdentityRuntime({ crypto, relayKeyStore });
 
   let hostClient: ReturnType<typeof startRelayHost> | null = null;

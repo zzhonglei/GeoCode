@@ -251,6 +251,7 @@ import type { MemoryChangedEvent } from './lib/agent-memory/contracts.js';
 import type { BrowserProviderReset } from './lib/browser-control/provider.js';
 import type { ControlInput, SessionReadAction, SessionReadResults } from './lib/openchamber-control/contracts.js';
 import type { ControlOptions, SessionActionResult } from './lib/openchamber-control/service.js';
+import { closedInGeoCode } from './geocode/closed.js'; // GeoCode: see its early returns
 
 type BootstrapResult = ReturnType<ReturnType<typeof createBootstrapRuntime>['setupBaseRoutes']>;
 type StartupPipelineInput = Parameters<ReturnType<typeof createStartupPipelineRuntime>['run']>[0];
@@ -1222,7 +1223,7 @@ const sessionKnowledgeRuntime = createSessionKnowledgeRuntime({
     return settings?.agentRenderToolEnabled !== false;
   },
   isSecretRequestAvailable: async () => {
-    return false; // GeoCode: the secret tool is closed, so no session is told about it
+    if (closedInGeoCode()) return false; // GeoCode: the secret tool is closed, so no session is told about it
     if (isExternalOpenCode || ENV_SKIP_OPENCODE_START) return false;
     const settings = await readSettingsFromDiskMigrated().catch(() => null);
     return settings?.agentSecretToolEnabled !== false;

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { z } from 'zod';
+import { closedInGeoCode } from '../geocode/closed.js'; // GeoCode: see its early returns
 import { noEnterprisePolicy } from '../geocode/no-enterprise.js'; // GeoCode: see readEnterprisePolicy
 
 export type EnterprisePolicySource = 'policy-file' | 'environment';
@@ -151,7 +152,7 @@ export const watchEnterprisePolicy = ({ onChange, intervalMs = 15_000, read = re
 };
 
 export const readEnterprisePolicy = (options: EnterprisePolicyOptions = {}): EnterprisePolicy => {
-  return noEnterprisePolicy(); // GeoCode: no enterprise mode, so neither the machine policy file nor its variables are read
+  if (closedInGeoCode()) return noEnterprisePolicy(); // GeoCode: no enterprise mode, so neither the machine policy file nor its variables are read
   const env = options.env ?? process.env;
   const file = readPolicyFile(options);
 

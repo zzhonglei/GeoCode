@@ -9,6 +9,7 @@ import { getAncestors, findWorktreeRoot } from '../opencode/config-files.js';
 import { MAX_TASK_NAME_LENGTH } from '../projects/project-config.js';
 import { controlErrorFields } from '../openchamber-control/error.js';
 import { isBoolean } from '../shared/object-guards.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export interface LoopDefinition {
   name: string;
@@ -141,7 +142,7 @@ const walkLoopMdFiles = (rootDir: string) => {
 };
 
 export const discoverLoopFiles = (projectPath: string | null | undefined) => {
-  return []; // GeoCode: .agents belongs to other agent tools, so loops there are neither read nor changed
+  if (closedInGeoCode()) return []; // GeoCode: .agents belongs to other agent tools, so loops there are neither read nor changed
   const files: LoopFile[] = [];
   for (const filePath of walkLoopMdFiles(USER_LOOP_ROOT())) {
     files.push({ filePath, scope: 'user' });

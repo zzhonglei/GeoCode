@@ -17,6 +17,7 @@ import { toPublicLinks } from './links.js';
 import type { GuestCapability } from '@openchamber/sdk';
 import type { GuestPackage, GuestRecord } from './contracts.js';
 import { hasErrorMessage, isString } from './input-guards.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 const builtInsByStore = new Map<string, Awaited<ReturnType<typeof readBuiltInRegistry>>>();
 
@@ -652,7 +653,7 @@ const withEnterprisePolicy = (guests: InstalledGuest[]) => {
 };
 
 export const listInstalledGuests = async ({ persistPath }: { persistPath: string }) => {
-  return []; // GeoCode: the app runs no extensions, and everything that runs one looks it up here
+  if (closedInGeoCode()) return []; // GeoCode: the app runs no extensions, and everything that runs one looks it up here
   const cached = persistPath ? catalogCache.get(persistPath) : undefined;
   if (cached && cached.expiresAt > Date.now()) {
     return withEnterprisePolicy(cached.guests);

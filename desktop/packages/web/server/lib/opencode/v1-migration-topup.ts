@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { getOpenCodeDataDir } from './config-files.js';
 import type { BunSqliteModule } from './dependency-contracts.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 interface MigrationDatabase {
   all: (sql: string, params?: (string | number)[]) => unknown[];
@@ -167,7 +168,7 @@ export const topUpV1Migration = (options: V1MigrationOptions = {}) => {
     logger = console,
     now = Date.now,
   } = options;
-  return outcome('skipped', 'no-v1-sessions'); // GeoCode: no OpenCode 1.x shares its database, so it is never opened here
+  if (closedInGeoCode()) return outcome('skipped', 'no-v1-sessions'); // GeoCode: no OpenCode 1.x shares its database, so it is never opened here
 
   const open = loadSqlite();
   if (!open) return outcome('unavailable', 'no-sqlite-runtime');

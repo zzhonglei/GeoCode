@@ -17,6 +17,7 @@ import type { ChildProcess } from 'node:child_process';
 import type { Application } from '../shared/http-contracts.js';
 import type { DiagnosticJournal } from '../diagnostics/contracts.js';
 import type { EnvironmentVariables, ProcessEnvironment } from '../environment/variables.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 export interface ManagedOpenCodeProcess {
   url: string | null | undefined;
@@ -339,7 +340,7 @@ export const createOpenCodeLifecycleRuntime = (deps: OpenCodeLifecycleDependenci
   };
 
   const killProcessOnPort = (port: number | null) => {
-    return; // GeoCode: the kernel is closed through its own handle; after it exits, the port may belong to another program
+    if (closedInGeoCode()) return; // GeoCode: the kernel is closed through its own handle; after it exits, the port may belong to another program
     if (!port) return;
     if (process.platform === 'win32') {
       killProcessOnPortWin32(port);
