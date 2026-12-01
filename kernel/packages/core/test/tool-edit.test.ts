@@ -886,3 +886,32 @@ describe("EditTool", () => {
     }),
   )
 })
+
+describe("GeoCode", () => {
+  // Guards the reason GeoCode took OpenCode 2.4: an edit used to rewrite a Big5 or GBK table as UTF-8 text, replacing
+  // every Chinese character with U+FFFD, and the model saw a success.
+  it.live("GeoCode: an edit leaves a Big5 table's bytes alone and tells the model why", () =>
+    withTempDir((tmp) => {
+      const edit = makeEditFixture()
+      const target = path.join(tmp.path, "population.csv")
+      // "名稱,人口\n台北市,2500000\n" in Big5.
+      const bytes = Buffer.from("a657bad92ca448a4660aa578a55fa5ab2c323530303030300a", "hex")
+      return Effect.promise(() => fs.writeFile(target, bytes)).pipe(
+        Effect.andThen(
+          withTool(tmp.path, edit, (registry) =>
+            executeTool(registry, call({ path: "population.csv", oldString: "2500000", newString: "2600000" })),
+          ),
+        ),
+        Effect.tap((settled) =>
+          Effect.promise(async () => {
+            expect(settled).toMatchObject({
+              status: "error",
+              error: { message: expect.stringContaining("file is not valid UTF-8") },
+            })
+            expect(await fs.readFile(target)).toEqual(bytes)
+          }),
+        ),
+      )
+    }),
+  )
+})
