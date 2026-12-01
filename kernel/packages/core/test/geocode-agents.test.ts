@@ -19,6 +19,7 @@ import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
+import { Skill } from "@opencode/core/skill"
 import { SessionContext } from "@opencode/core/session/context"
 import { SessionMessage } from "@opencode/core/session/message"
 import { SessionModelRequest } from "@opencode/core/session/model-request"
@@ -220,6 +221,21 @@ describe("GeoCode: Plan mode", () => {
         expect(selected).toContain("\n/plans\n")
         expect(selected).not.toContain("system-reminder")
         expect(unselected.endsWith("Keep following anything the user asked for.")).toBe(true)
+      }),
+    ),
+  )
+})
+
+describe("GeoCode: skills", () => {
+  // Guards against OpenCode's built-in report skill, which files an issue on OpenCode's repository with OpenCode's
+  // diagnostics, coming back as upstream changes how its built-in skills are added; the opencode skill stays.
+  it.live("has no built-in report skill", () =>
+    inKernel(
+      {},
+      Effect.gen(function* () {
+        const ids = (yield* (yield* Skill.Service).list()).map((skill) => skill.id)
+        expect(ids).toContain("opencode")
+        expect(ids).not.toContain("report")
       }),
     ),
   )
