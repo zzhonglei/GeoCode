@@ -1,4 +1,5 @@
 import { agentLabel } from '@/lib/agentLabel';
+import type { Agent } from '@/lib/opencode/model';
 import { useConfigStore } from '@/stores/useConfigStore';
 
 /**
@@ -9,3 +10,7 @@ export const useSubagentLabel = (id: string): string => {
   const agent = useConfigStore((state) => state.agents.find((entry) => entry.name === id));
   return agentLabel(agent ?? { name: id, displayName: '' });
 };
+
+/** The same, from the agents already at hand. */
+export const subagentLabel = (id: string, agents: readonly Pick<Agent, 'name' | 'displayName'>[]): string =>
+  agentLabel(agents.find((entry) => entry.name === id) ?? { name: id, displayName: '' });

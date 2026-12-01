@@ -21,6 +21,7 @@ import { useAllSessionStatuses, useDirectorySync } from '@/sync/sync-context';
 import type { State } from '@/sync/types';
 import { reportFirstLine } from './subagentActivity';
 import { computeRollup, useSessionsWithListedChildren } from './useSubagentCostRollup';
+import { subagentLabel } from '@/geocode/subagentLabel'; // GeoCode: see identity
 
 export type SubagentRow = {
   child: Session;
@@ -60,6 +61,7 @@ export const subagentRowLook = (row: SubagentRow): SubagentRowLook => {
 
 export const useSubagentRows = (sessionId: string | null, directory: string | null): SubagentRow[] => {
   const providers = useConfigStore((state) => state.providers);
+  const agents = useConfigStore((state) => state.agents); // GeoCode: see identity
   const projects = useProjectsStore((state) => state.projects);
   const worktrees = useSessionUIStore((state) => state.availableWorktreesByProject);
   const statuses = useAllSessionStatuses();
@@ -145,7 +147,7 @@ export const useSubagentRows = (sessionId: string | null, directory: string | nu
         done,
         finished,
         detached: !isSessionDirectoryAdmitted(resolveGlobalSessionDirectory(child), projects, worktrees),
-        identity: [child.agent, modelName].filter(Boolean).join(' · '),
+        identity: [child.agent && subagentLabel(child.agent, agents), modelName].filter(Boolean).join(' · '), // GeoCode: the subagent's name, not its ID
         cost: perChildCost.get(child.id) ?? 0,
         tokens: sessionTokenTotal(child),
         run,
@@ -156,5 +158,5 @@ export const useSubagentRows = (sessionId: string | null, directory: string | nu
     rows.sort((left, right) => (left.rank - right.rank)
       || ((right.row.child.time?.created ?? 0) - (left.row.child.time?.created ?? 0)));
     return rows.map(({ row }) => row);
-  }, [children, directory, forms, indexedRequests, observedChildren, perChildCost, reports, permissions, projects, providers, statusInvalidated, statusReady, statuses, worktrees]);
+  }, [agents, children, directory, forms, indexedRequests, observedChildren, perChildCost, reports, permissions, projects, providers, statusInvalidated, statusReady, statuses, worktrees]); // GeoCode: agents
 };

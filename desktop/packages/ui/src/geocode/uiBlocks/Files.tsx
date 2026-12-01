@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { MarkdownPresentationContext } from '@/components/chat/markdown/MarkdownPresentationContext';
 import type { BlockValue } from '@/components/chat/uiBlocks/catalog';
 import { useOpenAttachment } from '@/components/chat/message/useOpenAttachment';
 import { Icon } from '@/components/icon/Icon';
@@ -12,7 +13,7 @@ import { useI18n } from '@/lib/i18n';
 import { cn, getRevealLabelKey } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { props } from './catalog';
-import { fileIsMissing, folderLabel, groupFiles, type ListedFile } from './fileGroups';
+import { fileIsMissing, folderLabel, groupFiles, type FileGroup, type ListedFile } from './fileGroups';
 import { entrance, useEntrance } from './motion';
 import { uiBlockText } from './text';
 import { useProps } from './useProps';
@@ -39,16 +40,20 @@ function useMissing(paths: string[], directory: string | undefined, finished: bo
 
 type RowProps = { file: ListedFile; missing: boolean; indented: boolean; delay: number; mode: 'enter' | 'still' };
 
+const fileIcon = (file: ListedFile, missing: boolean) => <FileTypeIcon filePath={file.path} className={cn('h-[1.125rem] w-[1.125rem]', missing && 'opacity-45')} />;
+// Its whole path on hover, as the name alone is cut short and a single folder has no heading to say where it is.
+const fileName = (file: ListedFile, missing: boolean) => <span title={file.path} className={cn('min-w-0 max-w-[45%] shrink-0 truncate font-semibold', missing && 'opacity-45')}>{file.name}</span>;
+const rowLead = (indented: boolean) => cn('flex min-w-0 flex-1 items-center gap-2.5 py-1.5', indented ? 'ps-7' : 'ps-2');
+
 function FileRow({ file, missing, indented, delay, mode }: RowProps) {
   const { t, locale } = useI18n();
   const text = uiBlockText(locale);
   const open = useOpenAttachment(undefined);
   const files = React.useContext(RuntimeAPIContext)?.files;
   const row = entrance(mode, 'gc-rise', delay);
-  const icon = <FileTypeIcon filePath={file.path} className={cn('h-[1.125rem] w-[1.125rem]', missing && 'opacity-45')} />;
-  // Its whole path on hover, as the name alone is cut short and a single folder has no heading to say where it is.
-  const name = <span title={file.path} className={cn('min-w-0 max-w-[45%] shrink-0 truncate font-semibold', missing && 'opacity-45')}>{file.name}</span>;
-  const lead = cn('flex min-w-0 flex-1 items-center gap-2.5 py-1.5', indented ? 'ps-7' : 'ps-2');
+  const icon = fileIcon(file, missing);
+  const name = fileName(file, missing);
+  const lead = rowLead(indented);
   if (missing) {
     return (
       <div className={cn('flex rounded-md pe-1.5', row.className)} style={row.style}>
@@ -100,14 +105,18 @@ function FileRow({ file, missing, indented, delay, mode }: RowProps) {
  * rather than the agent's sentence on a file the user cannot have.
  */
 export function Files({ props: value }: { props: BlockValue }) {
-  const listed = useProps(props.Files, value);
-  const mode = useEntrance(`Files ${JSON.stringify(value)}`);
-  const directory = useEffectiveDirectory();
-  const home = useDirectoryStore((state) => state.homeDirectory);
+  const image = React.useContext(MarkdownPresentationContext)?.purpose === 'image';
+  return image ? <FilesPicture value={value} /> : <LiveFiles value={value} />;
+}
+
+/** The files by folder, each folder under its heading but for files the project's folder holds itself. */
+function Listing({ groups, directory, home, row }: {
+  groups: FileGroup[];
+  directory: string | undefined;
+  home: string;
+  row: (file: ListedFile, indented: boolean, index: number) => React.ReactNode;
+}) {
   const { locale } = useI18n();
-  const groups = React.useMemo(() => groupFiles(listed?.files ?? [], directory, home), [directory, home, listed]);
-  const missing = useMissing(groups.flatMap((group) => group.files.map((file) => file.path)), directory, mode !== 'hidden');
-  if (groups.length === 0 || mode === 'hidden') return null;
   const text = uiBlockText(locale);
   let index = 0;
   return (
@@ -120,11 +129,47 @@ export function Files({ props: value }: { props: BlockValue }) {
               <span className="truncate">{folderLabel(group.folder, directory, home, text.projectFolder)}</span>
             </div>
           )}
-          {group.files.map((file) => (
-            <FileRow key={file.path} file={file} missing={missing.has(file.path)} indented={group.folder !== null} delay={60 * index++} mode={mode} />
-          ))}
+          {group.files.map((file) => row(file, group.folder !== null, index++))}
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * The block in a reply saved as an image, drawn offscreen with no chat around it: the files as the agent listed them,
+ * by the folder the reply was given, without asking which are there or offering to open them.
+ */
+function FilesPicture({ value }: { value: BlockValue }) {
+  const listed = useProps(props.Files, value);
+  const directory = React.useContext(MarkdownPresentationContext)?.directory || undefined;
+  const home = useDirectoryStore((state) => state.homeDirectory);
+  const groups = groupFiles(listed?.files ?? [], directory, home);
+  if (groups.length === 0) return null;
+  return (
+    <Listing groups={groups} directory={directory} home={home} row={(file, indented) => (
+      <div key={file.path} className="flex rounded-md pe-1.5">
+        <div className={rowLead(indented)}>
+          {fileIcon(file, false)}
+          {fileName(file, false)}
+          <span className="min-w-0 flex-1 truncate typography-meta text-muted-foreground">{file.note}</span>
+        </div>
+      </div>
+    )} />
+  );
+}
+
+function LiveFiles({ value }: { value: BlockValue }) {
+  const listed = useProps(props.Files, value);
+  const mode = useEntrance(`Files ${JSON.stringify(value)}`);
+  const directory = useEffectiveDirectory();
+  const home = useDirectoryStore((state) => state.homeDirectory);
+  const groups = React.useMemo(() => groupFiles(listed?.files ?? [], directory, home), [directory, home, listed]);
+  const missing = useMissing(groups.flatMap((group) => group.files.map((file) => file.path)), directory, mode !== 'hidden');
+  if (groups.length === 0 || mode === 'hidden') return null;
+  return (
+    <Listing groups={groups} directory={directory} home={home} row={(file, indented, index) => (
+      <FileRow key={file.path} file={file} missing={missing.has(file.path)} indented={indented} delay={60 * index} mode={mode} />
+    )} />
   );
 }
