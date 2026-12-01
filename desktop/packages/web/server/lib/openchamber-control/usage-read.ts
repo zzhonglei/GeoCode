@@ -34,7 +34,7 @@ const withDeadline = <Value>(promise: Promise<Value>, timeoutMs: number) => {
 
 const untilAborted = <Value>(promise: Promise<Value>, signal: AbortSignal | undefined) => {
   if (!signal) return promise;
-  const cancelled = () => new OpenChamberControlError('OpenChamber action was cancelled', 499);
+  const cancelled = () => new OpenChamberControlError('GeoCode action was cancelled', 499); // GeoCode: product name, also below
   if (signal.aborted) return Promise.reject(cancelled());
   let rejectAbort: (reason: OpenChamberControlError) => void;
   const onAbort = () => rejectAbort(cancelled());
@@ -82,7 +82,7 @@ export const createUsageReadAction = ({
     );
     if (listed === TIMED_OUT || listed.error) {
       const listError = listed === TIMED_OUT
-        ? `OpenCode did not say which providers are configured within ${seconds(listTimeoutMs)} seconds, so every provider was asked`
+        ? `The kernel did not say which providers are configured within ${seconds(listTimeoutMs)} seconds, so every provider was asked` // GeoCode: the kernel, not OpenCode
         : `Could not read which providers are configured (${listed.error instanceof Error ? listed.error.message : 'unknown error'}), so every provider was asked`;
       return { providers: await Promise.all(known.map((provider) => readProvider(quota, provider))), listError };
     }
@@ -96,7 +96,7 @@ export const createUsageReadAction = ({
   return async (input: UsageInput = {}, { signal }: ActionContext = {}) => {
     const settings = await readSettings().catch(() => null);
     if (settings?.agentUsageToolEnabled !== true) {
-      throw new OpenChamberControlError('The usage tool is turned off in OpenChamber settings', 403);
+      throw new OpenChamberControlError('The usage tool is turned off in GeoCode settings', 403);
     }
     const quota = await loadQuota();
     const known = quota.listUsagePageProviders();

@@ -360,7 +360,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
       const message = (error instanceof Error ? error.message : String(error))
         .replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
       if (message.includes('Unknown desktop command')) {
-        throw new Error('This OpenChamber desktop app is older than its server and cannot run this browser action. Update the desktop app.');
+        throw new Error('This GeoCode desktop app is older than its server and cannot run this browser action. Update the desktop app.'); // GeoCode: product name
       }
       throw new Error(message);
     }
@@ -371,7 +371,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       if (!await waitForTwoFrames()) {
-        throw new Error('The OpenChamber window is not being drawn (minimized, on a workspace or tab that is not shown, or the screen is locked or off), so the page takes no input. browser.snapshot still reads the page.');
+        throw new Error('The GeoCode window is not being drawn (minimized, on a workspace or tab that is not shown, or the screen is locked or off), so the page takes no input. browser.snapshot still reads the page.'); // GeoCode: product name
       }
       const late = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('The page did not take the input in time. Take a snapshot to see its state.')), INPUT_TIMEOUT_MS);
