@@ -3,7 +3,7 @@
  * and confirms; the answer goes to the agent through upstream's openchamber.submit, as a page that waits for an answer
  * sends one. A classic script, run in the page before the kit's bridge (pageMapKit.ts), which calls
  * `self.geocodeDrawKit(env)` once with what it shares: MapLibre, the kit's text and config (pageMaps.ts), and its
- * line for what went wrong. The agent reads how to call them in packages/web/server/lib/agent-tool/runtime.js
+ * line for what went wrong. The agent reads how to call them in packages/web/server/lib/agent-tool/runtime.ts
  * (RENDER_PAGE_AWAIT_DESCRIPTION); change both together.
  */
 self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
@@ -271,7 +271,7 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
   // geocode.draw
   const draw = (map, options) => {
     if (!once('geocode.draw')) return;
-    // The name the agent is taught for the tools it offers (agent-tool/runtime.js).
+    // The name the agent is taught for the tools it offers (agent-tool/runtime.ts).
     const wanted = options?.shapes;
     const named = (Array.isArray(wanted) ? wanted : []).filter((tool, i, all) => DRAW_TOOLS.includes(tool) && all.indexOf(tool) === i);
     const drawTools = named.length ? named : DRAW_TOOLS;

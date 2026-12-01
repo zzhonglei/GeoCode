@@ -13,7 +13,7 @@ const MACHINE_FILE = 'machine.json';
 const TASK_GRACE_MS = 3_000;
 
 // The variables of Settings' environment page, which the kernel takes too, from the file the shell server's
-// environmentStore keeps (web/server/index.js); read as the engine starts, so a change applies once the app restarts.
+// environmentStore keeps (web/server/runtime.ts); read as the engine starts, so a change applies once the app restarts.
 const settingsVariables = (log) => {
   try {
     return withoutDirectoryVariables(createEnvironmentStore({

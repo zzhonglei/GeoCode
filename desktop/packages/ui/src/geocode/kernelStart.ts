@@ -33,7 +33,7 @@ export const readStartupDiagnostics = async (signal: AbortSignal): Promise<Start
   }
 };
 
-// Set by the local service once the initial launch has failed, until the kernel comes up (web/server/index.js).
+// Set by the local service once the initial launch has failed, until the kernel comes up (web/server/runtime.ts).
 const startFailedSchema = z.object({ geocodeKernelStartFailed: z.boolean().optional() });
 
 const fetchKernelStartFailed = async (signal: AbortSignal): Promise<boolean> => {

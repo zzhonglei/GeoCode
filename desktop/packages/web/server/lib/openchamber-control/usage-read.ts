@@ -96,7 +96,7 @@ export const createUsageReadAction = ({
   return async (input: UsageInput = {}, { signal }: ActionContext = {}) => {
     const settings = await readSettings().catch(() => null);
     if (settings?.agentUsageToolEnabled !== true) {
-      throw new OpenChamberControlError('The usage tool is turned off in GeoCode settings', 403);
+      throw new OpenChamberControlError('The usage tool is turned off in GeoCode settings', 403); // GeoCode: product name
     }
     const quota = await loadQuota();
     const known = quota.listUsagePageProviders();

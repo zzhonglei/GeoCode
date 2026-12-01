@@ -139,7 +139,7 @@ const KIT_CONFIG = {
 };
 
 /**
- * `geocode.submit` and `geocode.answer`, the names the agent is taught (packages/web/server/lib/agent-tool/runtime.js),
+ * `geocode.submit` and `geocode.answer`, the names the agent is taught (packages/web/server/lib/agent-tool/runtime.ts),
  * over upstream's `openchamber.submit` and `openchamber.answer`, which every page the chat draws in a frame has and old
  * pages still use (htmlRender.ts). Looked up when used, so the order of the scripts does not matter, and a page saved
  * with the download button, which has no `openchamber`, still has `geocode`. Before the map kit, which adds its own.

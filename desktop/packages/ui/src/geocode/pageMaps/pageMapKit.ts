@@ -15,7 +15,7 @@ import drawKitSource from './drawKit.js?raw';
  * draw or select on the map and send it as the page's answer (drawKit.js); and a line at the top of the page that shows what went
  * wrong, titled in the interface's language (self.geocodeKitText and self.geocodeKitConfig, set before the kit by pageMaps.ts). Loaded only for such a page, as it weighs what MapLibre
  * does. The agent reads how to use them in packages/web/server/geocode/map-pages.ts, and draw and select in
- * packages/web/server/lib/agent-tool/runtime.js (RENDER_PAGE_AWAIT_DESCRIPTION); change them together.
+ * packages/web/server/lib/agent-tool/runtime.ts (RENDER_PAGE_AWAIT_DESCRIPTION); change them together.
  */
 
 // As a string in a script: `</` could close the script it stands in.
