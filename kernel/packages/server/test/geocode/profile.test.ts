@@ -1,5 +1,6 @@
 import fs from "node:fs/promises"
 import path from "node:path"
+import { createECDH } from "node:crypto"
 import { expect, test } from "bun:test"
 import { Effect, Layer } from "effect"
 import { Bus } from "@opencode/core/bus"
@@ -13,8 +14,14 @@ import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Watcher } from "@opencode/core/filesystem/watcher"
 import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
+import { KV } from "@opencode/core/kv"
+import { PushList } from "@opencode/core/push/list"
+import { PushSender } from "@opencode/core/push/sender"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Global } from "@opencode/util/global"
+import { Push } from "@opencode/schema/push"
+import { Session } from "@opencode/schema/session"
+import { LayerNodePlatform } from "@opencode/util/effect/app-node-platform"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { emptyCredentialNode } from "../../../core/test/fixture/config-nodes"
 import { location } from "../../../core/test/fixture/location"
@@ -174,3 +181,49 @@ test("GeoCode: gives Config every option the standard routes do", async () => {
   }
   expect(await options("../../src/geocode/profile.ts")).toEqual([...(await options("../../src/routes.ts")), "system"])
 })
+
+const relayed: string[] = []
+
+// Guards against the kernel posting notifications to OpenCode's phone relays: GeoCode sends none to phones, as its
+// shell sends none, whatever a client with the password registers.
+it.live("GeoCode: sends no notification to a phone, even one registered", () =>
+  Effect.gen(function* () {
+    const list = yield* PushList.Service
+    yield* list.register(Push.DeviceID.make("6f1c2a4e-1b2c-4d3e-8f90-a1b2c3d4e5f6"), {
+      callbackURL: `${PushList.relays[0]}/v2/notify/phone`,
+      expiresAt: Date.now() + 86_400_000,
+      publicKey: (() => {
+        const keys = createECDH("prime256v1")
+        keys.generateKeys()
+        return keys.getPublicKey("base64")
+      })(),
+      platform: "android",
+      name: "phone",
+    })
+    const sessionID = Session.ID.make("ses_geocode_push")
+    yield* (yield* PushSender.Service).send({
+      id: sessionID,
+      type: "session.idle",
+      sessionID,
+      title: "Reproject the land cover",
+      body: "Finished",
+      data: { outcome: "succeeded" },
+      attention: true,
+    })
+    // The sender posts in the background; upstream's reaches the relay well within this.
+    yield* Effect.sleep("500 millis")
+    expect(relayed).toEqual([])
+  }).pipe(
+    Effect.provide(
+      AppNodeBuilder.build(LayerNode.group([PushSender.node, PushList.node, KV.node, Bus.node]), [
+        ...GeoCodeProfile.replacements({}),
+        LayerNodePlatform.httpFetch.replace(
+          LayerNodePlatform.fetchLayer(async (input) => {
+            relayed.push(String(input instanceof Request ? input.url : input))
+            return new Response('{"status":"accepted"}', { status: 202 })
+          }),
+        ),
+      ]),
+    ),
+  ),
+)

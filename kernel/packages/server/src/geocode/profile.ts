@@ -9,6 +9,7 @@ import { Watcher } from "@opencode/core/filesystem/watcher"
 import { Flag } from "@opencode/core/flag"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { Location } from "@opencode/core/location"
+import { PushSender } from "@opencode/core/push/sender"
 import { WellKnown } from "@opencode/core/wellknown"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { FSUtil } from "@opencode/util/fs-util"
@@ -92,6 +93,13 @@ const noRemoteConfig = Layer.succeed(
   }),
 )
 
+// No notification leaves for a phone: GeoCode sends none to phones, as its shell sends none, so OpenCode's relays are
+// never reached, whatever a client with the password registers.
+const noPhoneNotifications = Layer.succeed(
+  PushSender.Service,
+  PushSender.Service.of({ send: () => Effect.void, clear: () => Effect.void, clearSession: () => Effect.void }),
+)
+
 // routes.ts's standard Config options plus `system: false`: no machine-wide directory or MDM preferences.
 const noMachineConfig = (options: ServerOptions) =>
   Config.configured({
@@ -117,5 +125,6 @@ export function replacements(options: ServerOptions): LayerNode.Replacements {
     ConfigPluginSource.node.replace(managedPlugins(options.config?.file)),
     Flag.node.replace(globalFlags(options.config?.file)),
     WellKnown.node.replace(noRemoteConfig),
+    PushSender.node.replace(noPhoneNotifications),
   ]
 }

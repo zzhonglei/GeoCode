@@ -121,7 +121,7 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
           password,
         },
         urls,
-        GeoCodeProfile.replacements(options), // GeoCode: managed plugins only, no remote or machine-wide config
+        GeoCodeProfile.replacements(options), // GeoCode: managed plugins only, no remote or machine-wide config, no phone notifications
       ).pipe(Layer.provideMerge(NodeHttpServer.layerHttpServices)),
       applicationScope,
     )
