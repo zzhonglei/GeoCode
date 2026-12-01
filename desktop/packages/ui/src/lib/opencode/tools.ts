@@ -892,7 +892,7 @@ const OPENCODE_NAMESPACE_TOOLS = new Set([
   "artifact_update",
   "artifact_delete",
 ])
-const OPENCODE_NAMESPACE_PREFIX = "geocode_" // GeoCode: the kernel moves these tools into GeoCode's namespace
+const OPENCODE_NAMESPACE_PREFIX = "geocode_app_" // GeoCode: the kernel moves these tools into GeoCode's namespace for them
 
 /** The bare name (`session_rename`) of a tool in the `opencode` namespace, else `undefined`. */
 export function opencodeNamespaceTool(toolName: ToolName): string | undefined {

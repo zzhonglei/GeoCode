@@ -880,7 +880,7 @@ const CODE_MODE_CATALOG_LINES = { // GeoCode: each namespace takes its tool's na
  * `session_move` stays: the control tool cannot move a session into a directory
  * that already exists.
  */
-const OPENCODE_TOOLS_REPLACED_BY_CONTROL = ['geocode_worktree_create', 'geocode_models']; // GeoCode: their IDs in GeoCode's namespace, where the kernel moves them
+const OPENCODE_TOOLS_REPLACED_BY_CONTROL = ['geocode_app_worktree_create', 'geocode_app_models']; // GeoCode: their IDs in GeoCode's namespace, where the kernel moves them
 
 const createPluginSource = ({ includeControl, includeSchedule, includeWeb, includeMemory, includeKnowledge, includeNotify, includeRender, includeShare, includeImage, includeSecret, includeUsage, includeWorkflow }) => {
   const entries = [];

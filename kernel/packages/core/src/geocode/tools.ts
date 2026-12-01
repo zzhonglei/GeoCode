@@ -22,16 +22,20 @@ import { GeoShell } from "./shell.js"
 
 /** The namespace OpenCode gives the tools that manage the app itself, such as `session_rename`. */
 const upstream = "opencode"
-/** Their namespace in GeoCode: the model calls them as `tools.geocode.session_rename` in Code Mode. */
-const namespace = "geocode"
+/**
+ * Their namespace in GeoCode: the model calls them as `tools.geocode_app.session_rename` in Code Mode. Not `geocode`,
+ * the name of the shell's control tool, whose namespace in Code Mode carries its name: a control tool with other tools
+ * under it goes uncalled (OpenChamber's agent-tool runtime).
+ */
+const namespace = "geocode_app"
 
 /**
- * Moves OpenCode's tools that manage the app itself into the `geocode` namespace, so the model and the user see them
+ * Moves OpenCode's tools that manage the app itself into the `geocode_app` namespace, so the model and the user see them
  * under GeoCode's name. Runs after every plugin that adds them (OpenCodeTools, McpResourceTools, ArtifactTools,
  * AutomationTools). The tool editor cannot change a namespace in place, so each is removed and added again as it was;
- * OpenCodeTools registers its description under `geocode` (patched), since an `opencode` namespace without tools would
+ * OpenCodeTools registers its description under `geocode_app` (patched), since an `opencode` namespace without tools would
  * still be in Code Mode's `tools`. An MCP server named `opencode` would have its tools moved too, as a server named
- * `geocode` shares the namespace.
+ * `geocode_app` shares the namespace.
  */
 export const Namespace = {
   id: "geocode.tools.namespace",

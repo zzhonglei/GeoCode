@@ -307,13 +307,15 @@ describe("GeoCode: the tools that manage the app", () => {
         const ids = (yield* tools.list()).map((tool) => tool.id)
 
         expect(ids.filter((id) => id.startsWith("opencode_"))).toEqual([])
-        expect(ids).toContain("geocode_session_rename")
-        expect(ids).toContain("geocode_list_mcp_resources")
-        expect(ids).toContain("geocode_automation_create")
-        expect(ids).toContain("geocode_artifact_create")
+        expect(ids).toContain("geocode_app_session_rename")
+        expect(ids).toContain("geocode_app_list_mcp_resources")
+        expect(ids).toContain("geocode_app_automation_create")
+        expect(ids).toContain("geocode_app_artifact_create")
         const namespaces = CodeModeCatalog.summarize(catalog).namespaces.map((namespace) => namespace.name)
-        expect(namespaces).toContain("geocode")
+        expect(namespaces).toContain("geocode_app")
         expect(namespaces).not.toContain("opencode")
+        // `geocode` is the namespace of the shell's control tool in Code Mode; a kernel tool under it would hide that tool.
+        expect(namespaces).not.toContain("geocode")
         // The `tools` a script sees, where an empty `opencode` would keep a wrong call from the right suggestion.
         const script = yield* tools.check({
           code: "return Object.keys(tools)",
@@ -328,7 +330,8 @@ describe("GeoCode: the tools that manage the app", () => {
             progress: () => Effect.void,
           },
         })
-        expect(script.ok && script.value).toContain("geocode")
+        expect(script.ok && script.value).toContain("geocode_app")
+        expect(script.ok && script.value).not.toContain("geocode")
         expect(script.ok && script.value).not.toContain("opencode")
       }),
     ),
