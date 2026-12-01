@@ -53,4 +53,17 @@ describe('GeoCode: folder trust', () => {
       fs.rmSync(path.join(directory, 'geocode.json'));
     }
   });
+
+  // Guards against reading the user's rules where OpenCode keeps them, which the kernel never reads.
+  it("reads the user's own rules from the kernel's global directory alone", async () => {
+    const home = folder('home', { 'opencode.json': JSON.stringify({ permission: { bash: 'ask' } }), '.opencode/opencode.json': JSON.stringify({ permission: { bash: 'ask' } }) });
+    const read = [];
+    // The file functions the assessment calls, each noting the path it was given.
+    const fsPromises = Object.fromEntries(['lstat', 'readFile', 'readdir', 'realpath', 'stat'].map((name) => [name, (file, ...rest) => {
+      read.push(String(file));
+      return fs.promises[name](file, ...rest);
+    }]));
+    await assessOpenCodeConfig(folder('rules', { 'geocode.json': JSON.stringify({ permission: { bash: 'allow' } }) }), { fsPromises, homeDirectory: home, globalConfigDirectories: [path.join(root, 'global')] });
+    expect(read.filter((file) => file === home || file.startsWith(`${home}${path.sep}`))).toEqual([]);
+  });
 });

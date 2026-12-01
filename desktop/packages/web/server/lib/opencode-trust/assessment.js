@@ -513,7 +513,13 @@ const agentFileItems = async (fsPromises, opencodeDirectory, directory, restrict
 const userRestrictions = async (fsPromises, homeDirectory, globalDirectories) => {
   // Folders holding configuration files, and those that also hold agent folders.
   const home = homeDirectory ? path.resolve(homeDirectory) : null;
+  // --- GeoCode: the kernel reads the user's configuration from its global directory alone, never the home folder or
+  // ~/.opencode, which is OpenCode's ---
+  const levels = [...globalDirectories];
+  /*
   const levels = [...globalDirectories, ...(home ? [home, path.join(home, '.opencode')] : [])];
+  */
+  // --- /GeoCode ---
   const rules = [];
   const addDocument = (read) => {
     if (read?.parsed?.success) rules.push(...documentRules(read.raw, read.parsed.data));

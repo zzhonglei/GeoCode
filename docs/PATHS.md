@@ -82,9 +82,10 @@
 ├── remote-clients.json        窗口的访问令牌的记录(只存摘要)
 ├── git-credential-endpoint.json, bin/git-credential-geocode  git 凭据助手与它调用的接口地址和密钥
 ├── environment.json           设置里填的环境变量,以及各项目的环境变量与环境命令
-├── projects/                  每个项目的设置、定时任务、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json
+├── projects/                  每个项目的设置、定时任务、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json;在设置里打开「整理记忆」后,还有记下每次整理的 memory-dream.json(用户本人的记忆的那份在本目录)
 ├── memory.json                agent 记下的关于用户本人的记忆,所有项目共用
 ├── project-icons/             项目图标
+├── provider-logos/            在设置里给服务商换的图标
 ├── themes/                    自定义主题:放进来的主题文件直接可选,在设置里导入的也存在这里
 ├── speech-models/             下载的本地语音输入模型
 ├── goals/                     会话目标
@@ -99,14 +100,18 @@
 ├── dispatch-results.json      等待交回发起会话的子会话结果
 ├── tracked-items.json         会话关联的议题与拉取请求的状态
 ├── pr-watch.json              agent 在等的拉取请求,等到有变化就交回它的会话;应用重启后接着等
+├── extension-waits.json       agent 设下的定时唤醒,到时叫醒它的会话;应用重启后接着等
+├── render-later-pages.json    agent 画出、等用户之后作答的页面,与用户的答复;应用重启后页面仍可作答
+├── session-todos.json         会话的任务清单
 ├── github-merge-follow.json   排进 GitHub 合并队列或打开了自动合并的拉取请求,合并、关闭或失败时通知;关掉窗口也接着向 GitHub 查
 ├── auto-review.json           自动审查的进度与结果,连同交给两个会话的提示词;关掉窗口也接着审,至多留 100 次,先删最早结束的
-├── message-search.sqlite(及 -wal、-shm)  消息搜索的索引,在设置里打开后才建立
+├── message-search.sqlite(及 -wal、-shm)  消息搜索的索引,默认建立并补进已有的对话,在设置里关掉后不再建
 ├── discovered-apps.json       本机可用来打开文件的应用列表
 ├── voice-keys.json            语音朗读与转写服务的密钥
 ├── quota/                     查询用量所用的密钥
 ├── github-auth.json           GitHub 登录
 ├── source-control-auth.json   GitHub 企业版服务器的令牌
+├── source-control-instance-aliases.json  GitHub 企业版服务器的别名
 ├── git-identities.json        保存的 git 身份
 ├── source-control-bindings.json   每个仓库绑定的身份
 ├── source-control-mutations.json, source-control-audit.json  对拉取请求与议题所做操作的进度与记录
@@ -142,13 +147,13 @@
 
 内核把 agent 执行的命令交给一个常驻的进程(内核随带的 `geocode-pty`)运行,它在缓存目录的 `bin/geocode-pty/` 下,在状态目录的 `pty/` 下按每次运行登记一个文件夹,记下它的进程号与连接方式;内核退出时它随之结束,并删掉自己的登记。macOS 上它经一个套接字与内核通信,套接字放在 `/tmp/geocode-<用户编号>/` 下,这个文件夹只有用户自己能读写:`$TMPDIR` 太长,放不下套接字的路径(约 104 字节的上限),而 `/tmp/opencode-pty-<用户编号>/` 是 OpenCode 的;那里已有不属于用户自己的同名文件夹或链接时,套接字退回 `/tmp/opencode-pty-<用户编号>/`。Windows 上用命名管道,不留文件。
 
-临时目录 `$TMPDIR/geocode/` 每次启动就建立,是提示 agent 存放临时文件的地方,agent 可以不经询问读写;在设置里打开「将粘贴的图像保存为文件」后,粘贴的图片存在其中的 `attachments/<随机名>/`;agent 生成图片而没有指定位置时,壳的图像工具把图片存在其中的 `generated-images/`,内核的实验性生图工具(`experimental_image_generate`)存在 `images/<会话 ID>/`。系统临时目录下另有几类以 `geocode-` 开头的短期文件,用完即删:查看与暂存 git 改动、列出未跟踪的文件、多方案运行保存快照、经应用推送 Git LFS 文件与执行检出钩子时的中间文件;macOS 上还有转换应用图标时的 `geocode-icon-*.png`。例外是 `geocode-git-trust-*`:用户的 git 配置里有 `safe.directory` 条目时,经应用拉取或推送前把这些条目抄进去,每次运行至多一个,不删。macOS 上用系统语音朗读时,另有读完即删的 `say-*.m4a`;运行期间,窗口的单实例锁在 `$TMPDIR` 下的 `scoped_dir*/` 里放一个套接字。浏览器的连接测试把它启动的服务写出的文件(如页面的控制台日志)放在其中的 `browser-test/`。
+临时目录 `$TMPDIR/geocode/` 每次启动就建立,是提示 agent 存放临时文件的地方,agent 可以不经询问读写;在设置里打开「将粘贴的图像保存为文件」后,粘贴的图片存在其中的 `attachments/<随机名>/`;agent 生成图片而没有指定位置时,壳的图像工具把图片存在其中的 `generated-images/`,内核的实验性生图工具(`experimental_image_generate`)存在 `images/<会话 ID>/`。系统临时目录下另有几类以 `geocode-` 开头的短期文件,用完即删:查看与暂存 git 改动、列出未跟踪的文件、多方案运行保存快照、经应用推送 Git LFS 文件与执行检出钩子时的中间文件;macOS 上还有转换应用图标时的 `geocode-icon-*.png`。例外是 `geocode-git-trust-*`:用户的 git 配置里有 `safe.directory` 条目时,经应用拉取或推送前把这些条目抄进去,每次运行至多一个,不删。macOS 上用系统语音朗读时,另有读完即删的 `say-*.m4a`;运行期间,窗口的单实例锁在 `$TMPDIR` 下的 `scoped_dir*/` 里放一个套接字。浏览器的连接测试把它启动的服务写出的文件(如页面的控制台日志)放在其中的 `browser-test/`。agent 往浏览器面板里网页的上传框放文件时,先暂存在系统临时目录的 `geocode-browser-uploads/`。
 
 内核的运行时(Bun)在系统临时目录解出它要加载的原生库与原生模块(`.bun-*.dylib`、`.bun-*.node`),并把插件的转译结果缓存在它自己的共享缓存目录里(macOS 是 `~/Library/Caches/bun`,设了 `XDG_CACHE_HOME` 时是它下面的 `bun/`),与本机其他使用 Bun 的程序共用,按内容命名。两者删除都不影响使用。
 
 ## 5. 窗口数据、日志与系统登记
 
-窗口数据目录是 Electron 的存储:界面记住的状态(打开的标签页、草稿、折叠状态等)、网页缓存,以及内置浏览器面板的 Cookie 与网站数据(`Partitions/geocode-browser`,对话里展开的 QGIS 手册网页也用它)。删掉它,界面回到初始的布局,浏览器面板里登录过的网站需要重新登录,会话与设置不受影响。其中:
+窗口数据目录是 Electron 的存储:界面记住的状态(打开的标签页、草稿、折叠状态等)、网页缓存,以及内置浏览器面板的 Cookie 与网站数据(`Partitions/geocode-browser`,对话里展开的 QGIS 手册网页也用它;agent 在面板里打开的标签页另用 `Partitions/geocode-browser-agent`,除非在设置里让它共用用户的登录)。删掉它,界面回到初始的布局,浏览器面板里登录过的网站需要重新登录,会话与设置不受影响。其中:
 
 - `v8-compile-cache/` 是主进程代码的编译缓存,每次启动后重写,别的 Electron 版本留下的部分自动清掉,删除只让下一次启动慢一点。
 - `electron-log-preload.js` 是日志库给窗口用的脚本,每次启动写一次。
@@ -180,6 +185,7 @@
     ├── geocode         项目标识(根提交),在新建工作树的对话框里检查名字、建立或删除工作树时写入;壳用它给工作树的目录命名,仓库没有远程地址时内核也用它认出项目
     ├── config          见下
     ├── worktrees/      git 为工作树记录的信息,建立工作树时由 git 写入;合并分支时的临时工作树也在这里登记,合并结束后删除
+    ├── rebase-merge/geocode-parent.json, rebase-apply/geocode-parent.json   在应用里变基停下(如遇冲突)时记下的原分支,变基结束时随 git 的这两个目录一起删除
     └── refs/
         ├── heads/geocode/   在应用里新建工作树而没有指定分支名时建立的分支(agent 建立的工作树不建分支)
         ├── geocode/archive/ 归档的工作树:删掉文件夹之前的全部状态(包括未提交的改动),在归档页恢复时取回;删除归档时删掉,可选一并删掉它的分支
