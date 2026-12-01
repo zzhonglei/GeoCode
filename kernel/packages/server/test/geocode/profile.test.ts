@@ -144,7 +144,7 @@ it.live("GeoCode: takes flags from the global config, not the project's", () =>
       await fs.writeFile(path.join(paths.global, "geocode.json"), JSON.stringify({ experimental: { artifacts: true } }))
       await fs.writeFile(
         path.join(paths.project, "geocode.json"),
-        JSON.stringify({ experimental: { all_flags: true, automations: true, artifacts: false } }),
+        JSON.stringify({ experimental: { all_flags: true, home_memory: true, artifacts: false } }),
       )
     })
     const flags = yield* Effect.gen(function* () {
@@ -160,7 +160,7 @@ it.live("GeoCode: takes flags from the global config, not the project's", () =>
       ),
     )
     expect(flags.artifacts).toEqual({ enabled: true, source: "config" })
-    expect(flags.automations).toEqual({ enabled: false, source: "default" })
+    expect(flags.home_memory).toEqual({ enabled: false, source: "default" })
     expect(flags.console_watches.enabled).toBe(false)
   }),
 )

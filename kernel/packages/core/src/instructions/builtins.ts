@@ -6,8 +6,17 @@ import { Global } from "@opencode/util/global"
 import { Location } from "../location.js"
 import { Instructions } from "./index.js"
 
+/** A session's working directory as the model writes it, when one is set. */
+export interface Cwd {
+  /** A path on this server, or `machine:/path` for a paired machine. */
+  readonly path: string
+  /** The machine holding the directory, when it is not this server. */
+  readonly machine?: string
+}
+
 export interface Interface {
-  readonly load: () => Effect.Effect<Instructions.List>
+  /** Loads the built-in instructions, with the session's working directory when it has one. */
+  readonly load: (input?: { readonly cwd?: Cwd }) => Effect.Effect<Instructions.List>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/InstructionBuiltIns") {}
@@ -18,7 +27,7 @@ const layer = Layer.effect(
     const global = yield* Global.Service
     const location = yield* Location.Service
     return Service.of({
-      load: () =>
+      load: (input) =>
         Effect.succeed(
           Instructions.combine([
             Instructions.make({
@@ -34,20 +43,13 @@ const layer = Layer.effect(
               key: Instructions.Key.make("core/environment"),
               codec: Schema.toCodecJson(Schema.String),
               read: Effect.sync(() =>
-                [
-                  "<env>",
-                  `  Working directory: ${location.directory}`,
-                  `  Workspace root folder: ${location.project.directory}`,
-                  `  Is directory a git repo: ${location.vcs?.type === "git" ? "yes" : "no"}`,
-                  `  Platform: ${process.platform}`,
-                  // --- GeoCode: the Python environment its shell runs (geocode/shell.ts), at the versions
-                  // geoengine/environment/pixi.lock pins (test/geocode-environment.test.ts) ---
-                  "  Python environment: GeoCode's own, Python 3.13 with common geospatial packages",
-                  "  GDAL: 3.13, bundled with GeoCode, in that environment and on the shell's PATH",
-                  // --- /GeoCode ---
-                  `  Prefer ${global.tmp} over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`,
-                  "</env>",
-                ].join("\n"),
+                environment(input?.cwd, {
+                  directory: location.directory,
+                  projectDirectory: location.project.directory,
+                  git: location.vcs?.type === "git" ? "yes" : "no",
+                  platform: process.platform,
+                  temporary: global.tmp,
+                }),
               ),
               render: {
                 initial: (environment) =>
@@ -61,5 +63,55 @@ const layer = Layer.effect(
     })
   }),
 )
+
+/**
+ * The environment block. A cwd on a paired machine is a different computer, so this server's
+ * workspace, repository and platform are left out rather than claimed for it.
+ */
+function environment(
+  cwd: Cwd | undefined,
+  local: {
+    readonly directory: string
+    readonly projectDirectory: string
+    readonly git: string
+    readonly platform: string
+    readonly temporary: string
+  },
+) {
+  if (!cwd || (cwd.machine === undefined && cwd.path === local.directory))
+    return box([
+      `  Working directory: ${local.directory}`,
+      `  Workspace root folder: ${local.projectDirectory}`,
+      `  Is directory a git repo: ${local.git}`,
+      `  Platform: ${local.platform}`,
+      ...GEOCODE_ENVIRONMENT, // GeoCode: see below
+      preferTemporary(local.temporary),
+    ])
+  if (cwd.machine)
+    return box([
+      `  Working directory: ${cwd.path}`,
+      `  Machine: ${cwd.machine}`,
+      `  Commands and relative paths run on ${cwd.machine}, not on this server.`,
+    ])
+  return box([
+    `  Working directory: ${cwd.path}`,
+    `  Platform: ${local.platform}`,
+    ...GEOCODE_ENVIRONMENT, // GeoCode: see below
+    preferTemporary(local.temporary),
+  ])
+}
+
+// --- GeoCode: the Python environment its shell runs (geocode/shell.ts), at the versions geoengine/environment/pixi.lock
+// pins (test/geocode-environment.test.ts). Only on this computer: another machine's shell has none of it. ---
+const GEOCODE_ENVIRONMENT = [
+  "  Python environment: GeoCode's own, Python 3.13 with common geospatial packages",
+  "  GDAL: 3.13, bundled with GeoCode, in that environment and on the shell's PATH",
+]
+// --- /GeoCode ---
+
+const box = (lines: ReadonlyArray<string>) => ["<env>", ...lines, "</env>"].join("\n")
+
+const preferTemporary = (path: string) =>
+  `  Prefer ${path} over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`
 
 export const node = makeLocationNode({ service: Service, layer, deps: [Global.node, Location.node] })

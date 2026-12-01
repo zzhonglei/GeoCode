@@ -23,16 +23,20 @@ import { GeoShell } from "./shell.js"
 /** The namespace OpenCode gives the tools that manage the app itself, such as `session_rename`. */
 const upstream = "opencode"
 /**
- * Their namespace in GeoCode: the model calls them as `tools.geocode_app.session_rename` in Code Mode. Not `geocode`,
+ * Their namespace in GeoCode: the model calls them as `tools.geocode_app.session.rename` in Code Mode. Not `geocode`,
  * the name of the shell's control tool, whose namespace in Code Mode carries its name: a control tool with other tools
  * under it goes uncalled (OpenChamber's agent-tool runtime).
  */
 const namespace = "geocode_app"
 
+/** `opencode` and its sub-namespaces such as `opencode.session`, mapped to the same place under `geocode_app`. */
+const moved = (name: string | undefined) =>
+  name === upstream ? namespace : name?.startsWith(`${upstream}.`) ? namespace + name.slice(upstream.length) : undefined
+
 /**
  * Moves OpenCode's tools that manage the app itself into the `geocode_app` namespace, so the model and the user see them
- * under GeoCode's name. Runs after every plugin that adds them (OpenCodeTools, McpResourceTools, ArtifactTools,
- * AutomationTools). The tool editor cannot change a namespace in place, so each is removed and added again as it was;
+ * under GeoCode's name; `opencode.session.move` becomes `geocode_app.session.move`. Runs after every plugin that adds
+ * them (OpenCodeTools, McpEventTools, McpResourceTools, ArtifactTools, SessionInterruptTool, SessionSearchTools). The tool editor cannot change a namespace in place, so each is removed and added again as it was;
  * OpenCodeTools registers its description under `geocode_app` (patched), since an `opencode` namespace without tools would
  * still be in Code Mode's `tools`. An MCP server named `opencode` would have its tools moved too, as a server named
  * `geocode_app` shares the namespace.
@@ -42,11 +46,17 @@ export const Namespace = {
   effect: Effect.fn("GeoTools.Namespace")(function* (ctx: Context) {
     yield* ctx.tool
       .transform((editor) => {
-        const tools = editor.list().filter((tool) => tool.options?.namespace === upstream)
+        const tools = editor.list().flatMap((tool) => {
+          const to = moved(tool.options?.namespace)
+          return to ? [{ tool, to }] : []
+        })
         if (tools.length === 0) return
-        for (const { id, ...tool } of tools) {
+        for (const {
+          tool: { id, ...tool },
+          to,
+        } of tools) {
           editor.remove(id)
-          editor.add({ ...tool, options: { ...tool.options, namespace } })
+          editor.add({ ...tool, options: { ...tool.options, namespace: to } })
         }
         editor.namespace({
           name: namespace,

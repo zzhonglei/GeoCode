@@ -435,6 +435,7 @@ describe("GeoCode: the browser MCP server", () => {
           agent: Agent.ID.make("geoagent"),
           messageID: "msg_browser" as never,
           id: "call_browser" as never,
+          codemode: false,
           input: {},
           status: "error" as const,
           error: new ToolFailure({ message }),

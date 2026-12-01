@@ -1,5 +1,5 @@
+import path from "path"
 import { describe, expect } from "bun:test"
-import { Message } from "@opencode/ai/effect"
 import { OpenAIChat } from "@opencode/ai/protocols"
 import { Duration, Effect, Exit, Layer, LayerMap, Schema } from "effect"
 import { Agent } from "@opencode/core/agent"
@@ -13,6 +13,7 @@ import { Instructions } from "@opencode/core/instructions/index"
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-services"
 import { Permission } from "@opencode/core/permission"
+import { PermissionPolicy } from "@opencode/core/permission/policy"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
@@ -26,7 +27,6 @@ import { SessionSystemPrompt } from "@opencode/core/session/system-prompt"
 import { Tool } from "@opencode/core/tool"
 import { Provider } from "@opencode/core/provider"
 import { Document, Info } from "@opencode/schema/config"
-import { Model } from "@opencode/schema/model"
 import { Global } from "@opencode/util/global"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Bus } from "../src/bus"
@@ -128,7 +128,7 @@ describe("GeoCode: the default prompt", () => {
       Effect.gen(function* () {
         const geoagent = yield* (yield* Agent.Service).get(GeoAgents.id)
         if (!geoagent) throw new Error("expected GeoAgent")
-        const tools = yield* (yield* Tool.Service).snapshot(geoagent.permissions)
+        const tools = yield* (yield* Tool.Service).snapshot(PermissionPolicy.fromRules(geoagent.permissions))
         const requests = (yield* SessionContext.Service).request
         // A session of the kernel's own, as the request's hooks read it.
         const session = yield* (yield* Session.Service).create({
@@ -185,6 +185,7 @@ describe("GeoCode: Plan mode", () => {
               agent,
               messageID: SessionMessage.ID.make("msg_geocode_plan"),
               id: Tool.CallID.make("call_geocode_plan"),
+              codemode: false,
               input: {},
             })
             .pipe(Effect.exit)
@@ -199,31 +200,26 @@ describe("GeoCode: Plan mode", () => {
     ),
   )
 
-  // Guards against a merge of OpenCode leaving Plan mode on its own reminder, which the patch in plugin/plan.ts replaces.
-  it.live("starts with GeoCode's reminder", () =>
+  // Guards against a merge of OpenCode leaving Plan mode on its own texts, which GeoPlan replaces: GeoCode's keep plans
+  // in Project knowledge, keep the user's constraints on leaving, and open with the line the shell knows Plan by.
+  it.live("enters and leaves Plan mode with GeoCode's texts", () =>
     inKernel(
       {},
       Effect.gen(function* () {
-        const session = yield* (yield* Session.Service).create({
-          location: Location.Ref.make({ directory: (yield* Location.Service).directory }),
-        })
-        const event = {
-          sessionID: session.id,
-          agent: Agent.ID.make("plan"),
-          model: Model.Ref.make({ providerID: Provider.ID.make("test"), id: Model.ID.make("gpt-5") }),
-          system: [],
-          messages: [Message.user("Plan the land cover analysis.")],
-          tools: {},
-          options: {},
-        }
-        yield* (yield* PluginHooks.Service).trigger("session", "context", event)
-
-        const reminder = event.messages
-          .flatMap((message) => message.content)
-          .flatMap((part) => (part.type === "text" && part.text.startsWith("<system-reminder>") ? [part.text] : []))
-        expect(reminder).toHaveLength(1)
-        // The Plan directory is the third line; the rest must be GeoCode's text around it.
-        expect(reminder[0]).toBe(GeoPlan.enter(reminder[0]?.split("\n")[2] ?? ""))
+        const plan = yield* (yield* Agent.Service).get(Agent.ID.make("plan"))
+        const instructions = plan?.instructions
+        if (typeof instructions !== "object") throw new Error("expected Plan's enter and leave texts")
+        // The Plan directory is the second line; the rest must be GeoCode's texts around it.
+        const directory = instructions.selected.split("\n")[1] ?? ""
+        expect(instructions).toEqual(GeoPlan.instructions(directory))
+        expect(path.basename(directory)).toBe("plan")
+        expect(directory).not.toContain(".opencode")
+        const { selected, unselected } = GeoPlan.instructions("/plans")
+        expect(selected.startsWith("You are in Plan mode.")).toBe(true)
+        expect(selected).toContain("save it as a plan with geocode_knowledge")
+        expect(selected).toContain("\n/plans\n")
+        expect(selected).not.toContain("system-reminder")
+        expect(unselected.endsWith("Keep following anything the user asked for.")).toBe(true)
       }),
     ),
   )
@@ -236,7 +232,9 @@ describe("GeoCode: OSM Downloader", () => {
     Effect.gen(function* () {
       const agent = yield* (yield* Agent.Service).get(id)
       if (!agent) throw new Error(`expected ${id}`)
-      return (yield* (yield* Tool.Service).snapshot(agent.permissions)).definitions.map((tool) => tool.name).toSorted()
+      return (yield* (yield* Tool.Service).snapshot(PermissionPolicy.fromRules(agent.permissions))).definitions
+        .map((tool) => tool.name)
+        .toSorted()
     })
 
   // Guards against GeoAgent or Plan reaching OpenStreetMap themselves, around the subagent, and against the two
@@ -292,24 +290,27 @@ describe("GeoCode: Claude Agent", () => {
 
 describe("GeoCode: the tools that manage the app", () => {
   // Guards against the model and the user meeting OpenCode's name on the tools that manage the app, in the Code Mode
-  // catalog (`tools.opencode.session_rename`) or as direct tools (`opencode_session_rename`), as when a merge of
+  // catalog (`tools.opencode.session.rename`) or as direct tools (`opencode_session_rename`), as when a merge of
   // OpenCode adds a tool to its namespace or a plugin that adds them lands after the one that moves them.
   it.live("are in GeoCode's namespace, none in OpenCode's", () =>
     inKernel(
-      // Every plugin that adds them on, automations and artifacts among them.
-      { experimental: { automations: true, artifacts: true } },
+      // Every plugin that adds them on, the flagged session tools and artifacts among them.
+      { experimental: { artifacts: true, full_codemode: true, sqlite_fts: true } },
       Effect.gen(function* () {
         const tools = yield* Tool.Service
         const geoagent = yield* (yield* Agent.Service).get(GeoAgents.id)
         if (!geoagent) throw new Error("expected GeoAgent")
-        const catalog = (yield* tools.snapshot(geoagent.permissions)).codeModeCatalog
+        const catalog = (yield* tools.snapshot(PermissionPolicy.fromRules(geoagent.permissions))).codeModeCatalog
         if (!catalog) throw new Error("expected Code Mode")
         const ids = (yield* tools.list()).map((tool) => tool.id)
 
         expect(ids.filter((id) => id.startsWith("opencode_"))).toEqual([])
         expect(ids).toContain("geocode_app_session_rename")
         expect(ids).toContain("geocode_app_list_mcp_resources")
-        expect(ids).toContain("geocode_app_automation_create")
+        expect(ids).toContain("geocode_app_session_move")
+        expect(ids).toContain("geocode_app_session_search")
+        expect(ids).toContain("geocode_app_session_interrupt")
+        expect(ids).toContain("geocode_app_list_mcp_events")
         expect(ids).toContain("geocode_app_artifact_create")
         const namespaces = CodeModeCatalog.summarize(catalog).namespaces.map((namespace) => namespace.name)
         expect(namespaces).toContain("geocode_app")
@@ -321,7 +322,7 @@ describe("GeoCode: the tools that manage the app", () => {
           code: "return Object.keys(tools)",
           tools: [],
           bindings: {},
-          permissions: geoagent.permissions,
+          policy: PermissionPolicy.fromRules(geoagent.permissions),
           limits: { timeoutMs: 10_000, maxToolCalls: 1, maxOutputBytes: 10_000 },
           context: {
             sessionID: Session.ID.make("ses_geocode_tools"),
