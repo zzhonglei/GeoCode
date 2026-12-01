@@ -29,11 +29,11 @@ LICENSE
 .gitattributes
 .oxlintrc.json
 .prettierignore
-# Referenced by each package's own sst-env.d.ts.
-sst-env.d.ts
-
 # The repository's own .editorconfig covers kernel/.
 !.editorconfig
+
+# End-to-end test config for OpenCode's own desktop app.
+!strobe.json
 
 # packages/script reads this at import time. The rest of .github is upstream's CI.
 .github/TEAM_MEMBERS
@@ -74,11 +74,13 @@ packages/util
 !packages/gui-extensions
 !packages/console
 !packages/containers
+!packages/data
 !packages/desktop
 !packages/effect-drizzle-sqlite
 !packages/enterprise
 !packages/function
 !packages/identity
+!packages/nav-menus
 !packages/posts
 !packages/sdk
 !packages/stats
