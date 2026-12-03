@@ -193,6 +193,7 @@
     ├── geocode         项目标识(根提交),在新建工作树的对话框里检查名字、建立或删除工作树时写入;壳用它给工作树的目录命名,仓库没有远程地址时内核也用它认出项目
     ├── config          见下
     ├── worktrees/      git 为工作树记录的信息,建立工作树时由 git 写入;合并分支时的临时工作树也在这里登记,合并结束后删除
+    ├── geocode-integrate.lock   合并分支进行中的锁,合并结束时删除;临时工作树自己的 git 目录里另有一个 `geocode-integrate`,记下合并到哪一步,合并停下(如遇冲突)时靠它续做或放弃
     ├── rebase-merge/geocode-parent.json, rebase-apply/geocode-parent.json   在应用里变基停下(如遇冲突)时记下的原分支,变基结束时随 git 的这两个目录一起删除
     └── refs/
         ├── heads/geocode/   在应用里新建工作树而没有指定分支名时建立的分支(agent 建立的工作树不建分支)
@@ -200,7 +201,7 @@
         └── geocode/runs/    多方案运行里选定一个后,其余方案的工作树删除前留下的快照
 ```
 
-识别仓库(第 3.3 节的 `repository-identities/`)与克隆时,GeoCode 会在 `.git` 或克隆的目标目录里建一个 `.geocode-birthtime-*` 目录、随即删掉,用来判断这个文件系统是否保留创建时间。
+识别仓库(第 3.3 节的 `repository-identities/`)与克隆时,GeoCode 会在 `.git` 或克隆的目标目录里建一个 `.geocode-birthtime-*` 目录、随即删掉,用来判断这个文件系统是否保留创建时间。另有工作树所在的磁盘连不上时,新建的工作树先在目标位置旁边的 `.geocode-add-*` 目录里建好,再挪到目标位置。
 
 为拉取请求建立工作树时,同名的旧本地分支若已与请求分叉,移动它之前在 `refs/heads/` 下留一个备份分支 `<分支>-backup-<提交>`。
 

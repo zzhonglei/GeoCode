@@ -7,7 +7,7 @@ import { readWorktreeRecords, type createWorktreeRegistry } from './worktree-reg
 import { assertLinkedRepositoryReachable, assertPathReachable, assertRepositoryReachable, realpathOf } from './reachable-disk.js';
 import type { GitCommandResult } from './service-contracts.js';
 
-const MARKER_FILE = 'openchamber-integrate';
+const MARKER_FILE = 'geocode-integrate'; // GeoCode: its own names in and beside the user's repository, also in integrate.ts and worktree-registry.ts
 const PICKING_LIMIT_MS = 10 * 60_000;
 
 const sha = z.string().regex(/^[0-9a-fA-F]{4,64}$/);

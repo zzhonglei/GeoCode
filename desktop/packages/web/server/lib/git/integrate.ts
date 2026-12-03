@@ -35,7 +35,7 @@ interface IntegrationDependencies {
 
 const NO_DETAILS: IntegrateConflictDetails = { statusPorcelain: '', unmergedFiles: [], diff: '', currentPatchMeta: '', currentPatch: '' };
 
-const LOCK_FILE = 'openchamber-integrate.lock';
+const LOCK_FILE = 'geocode-integrate.lock'; // GeoCode: see MARKER_FILE in integrate-checkouts.ts
 
 const stdoutText = (result: GitCommandResult) => String(result.stdout || '').trim();
 const stderrText = (result: GitCommandResult) => String(result.stderr || result.message || '').trim();
