@@ -12,6 +12,9 @@ import { useI18n } from '@/lib/i18n';
 import { restartOpenCodeWithFeedback } from '@/lib/restartOpenCode';
 import { checkServerAvailability, useServerAvailabilityStore, type ServerUnavailability } from '@/lib/serverAvailability';
 import { useConfigStore } from '@/stores/useConfigStore'; // GeoCode: see ServerUnavailableScreen
+import { toGeoCodeDiagnosticLog } from '@/geocode/brand'; // GeoCode: see copyLogs
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see remoteDesktop
+import { getDesktopAppVersion } from '@/lib/desktopNative'; // GeoCode: see copyLogs
 
 type RestartAction = 'opencode' | 'app' | null;
 
@@ -48,7 +51,7 @@ const ServerUnavailableNotice: React.FC<{ unavailable: ServerUnavailability; set
   const copyLogs = async () => {
     setBusy('logs');
     try {
-      const copied = await copyTextToClipboard(await buildDiagnosticLog());
+      const copied = await copyTextToClipboard(toGeoCodeDiagnosticLog(await buildDiagnosticLog(), await getDesktopAppVersion())); // GeoCode: its name, its version and its kernel, as showOpenCodeStatus copies them
       if (copied.ok) toast.success(t('connection.unavailable.logsCopied'));
       else toast.error(t('connection.unavailable.logsCopyFailed'));
     } finally {
@@ -87,7 +90,7 @@ const ServerUnavailableNotice: React.FC<{ unavailable: ServerUnavailability; set
               {t('connection.unavailable.copyLogs')}
             </Button>
           </div>
-          {remoteDesktop ? (
+          {remoteDesktop && !closedInGeoCode() ? ( // GeoCode: one host, the app's own; switching instances is closed
             <div className="w-full">
               <DesktopHostSwitcherInline />
             </div>

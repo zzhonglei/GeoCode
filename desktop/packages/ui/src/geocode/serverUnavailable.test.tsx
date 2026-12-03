@@ -50,4 +50,11 @@ describe("GeoCode: upstream's outage screen", () => {
   test('shows when a connection made before is lost', async () => {
     expect(await shown('opencode', true)).toContain('role="alertdialog"');
   });
+
+  // Upstream's two restarts both read "Restart GeoCode" once branded, though one restarts only the kernel.
+  test('calls the kernel the kernel', async () => {
+    const html = await shown('opencode', true);
+    expect(html).toContain('Restart kernel');
+    expect(/OpenCode|OpenChamber|Restart GeoCode/.test(html)).toBe(false);
+  });
 });

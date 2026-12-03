@@ -50,6 +50,9 @@ const MESSAGES = {
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': 'Kernel',
     'commandPalette.item.restartOpenCode': 'Restart kernel',
+    'connection.unavailable.opencode.title': "The kernel isn't answering",
+    'connection.unavailable.opencode.description': 'GeoCode is running, but its kernel stopped responding. Restarting the kernel usually brings it back.',
+    'connection.unavailable.restartOpenCode': 'Restart kernel',
     'chat.toast.opencodeRestartInterrupted.description': 'The kernel restarted while a response was still running. Send a message to continue.',
     'chat.toast.opencodeRestartInterrupted.autoResumeDescription': 'The kernel restarted while a response was still running. The chat will resume automatically; send a message if it does not.',
     'directoryExplorerDialog.opencode.title': 'Recent repositories',
@@ -120,6 +123,9 @@ const MESSAGES = {
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '内核',
     'commandPalette.item.restartOpenCode': '重启内核',
+    'connection.unavailable.opencode.title': '内核没有响应',
+    'connection.unavailable.opencode.description': 'GeoCode 仍在运行，但内核没有响应。重启内核通常就能恢复。',
+    'connection.unavailable.restartOpenCode': '重启内核',
     'chat.toast.opencodeRestartInterrupted.description': '内核在回复仍在生成时重启了。发送一条消息以继续。',
     'chat.toast.opencodeRestartInterrupted.autoResumeDescription': '内核在回复仍在生成时重启了。聊天将自动恢复；如果未恢复，请发送一条消息。',
     'directoryExplorerDialog.opencode.title': '最近的仓库',
@@ -189,6 +195,9 @@ const MESSAGES = {
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '核心',
     'commandPalette.item.restartOpenCode': '重新啟動核心',
+    'connection.unavailable.opencode.title': '核心沒有回應',
+    'connection.unavailable.opencode.description': 'GeoCode 仍在執行，但核心沒有回應。重新啟動核心通常就能恢復。',
+    'connection.unavailable.restartOpenCode': '重新啟動核心',
     'chat.toast.opencodeRestartInterrupted.description': '核心在回覆仍在產生時重新啟動。傳送訊息以繼續。',
     'chat.toast.opencodeRestartInterrupted.autoResumeDescription': '核心在回覆仍在產生時重新啟動。聊天將自動恢復；如果未恢復，請傳送一條訊息。',
     'directoryExplorerDialog.opencode.title': '最近的儲存庫',
