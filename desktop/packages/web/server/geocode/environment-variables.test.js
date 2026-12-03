@@ -80,6 +80,8 @@ describe('GeoCode: environment variables', () => {
       // As the shell gives it: what the kernel's own lines read.
       expect(started).toHaveProperty('OPENCODE_SERVER_PASSWORD', 'test-only');
       expect(started).toHaveProperty('OPENCODE_PTY_SOCKET_DIR', '/pty-socket-check');
+      // The name the kernel gives model providers for the app it serves.
+      expect(started).toHaveProperty('OPENCODE_CLIENT', 'geocode');
       // On every platform the kernel is the shell's alone: it exits once the shell closes its stdin.
       expect(JSON.parse(await fs.readFile(path.join(root, 'argv.json'), 'utf8'))).toContain('--stdio');
     } finally {

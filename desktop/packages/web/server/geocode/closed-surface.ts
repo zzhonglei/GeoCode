@@ -38,6 +38,8 @@ export const CLOSED_PATHS = Object.freeze([
   '/api/openchamber/space-task-title',
   '/api/experimental/persistent-pty/handoff',
   '/api/dev-servers',
+  // Reads and writes the plugin list of an OpenCode installed beside the app.
+  '/api/config/external-opencode-plugin',
   // Fetched from OpenChamber's servers, for the closed About page and update toast.
   '/api/openchamber/release-notes',
   // For a browser on another machine, and unauthenticated; a sign-in here returns to the kernel's own loopback listener.
