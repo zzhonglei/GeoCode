@@ -6,7 +6,7 @@ export const CHAT_SENDING_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     page: 'chat',
     titleKey: 'settings.openchamber.visual.field.keepModelOnAgentSwitch',
     descriptionKey: 'settings.openchamber.visual.field.keepModelOnAgentSwitchInfo',
-    keywords: ['agent', 'plan', 'build', 'mode', 'switch', 'model', 'thinking', 'effort', 'reasoning', 'variant', 'cost'],
+    keywords: ['agent', 'plan', 'geoagent', 'mode', 'switch', 'model', 'thinking', 'effort', 'reasoning', 'variant', 'cost'], // GeoCode: its primary agent in place of build
   },
   {
     id: 'chat.composer',
