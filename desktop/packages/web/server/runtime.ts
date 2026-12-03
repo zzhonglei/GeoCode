@@ -2446,7 +2446,7 @@ async function main(options: WebUiServerOptions = {}) {
     listExtensionPluginDirectories: guestAgentContext.pluginDirectories,
     openchamberVersion: OPENCHAMBER_VERSION,
     readPluginDenials: () => pluginSwitchStore.denials(),
-    ...(closedInGeoCode() ? {} : { getOpenCodePluginDelivery }), // GeoCode: no OpenCode outside the app gets GeoCode's tools, so no bridge file and no plugin in its config
+    getOpenCodePluginDelivery,
   });
   stopEnterprisePolicyWatch = watchEnterprisePolicy({
     onChange: () => {

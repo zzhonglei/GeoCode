@@ -16,15 +16,12 @@ import {
 import { cancelIdleDesktopUpdate, queueIdleDesktopUpdate } from '@/lib/idle-desktop-update';
 import { formatMessage, useI18nStore } from '@/lib/i18n/store';
 import { getUpdateInstallErrorMessage } from '@/lib/updateInstallError';
-/* --- GeoCode: read only by the update check, which is closed (see checkForUpdates) ---
 import { getUpdateCheckErrorMessage } from '@/lib/updateCheckError';
---- /GeoCode --- */
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see checkForUpdates
 import { getClientPlatform, isCapacitorApp } from '@/lib/platform';
 
-/* --- GeoCode: see checkForUpdates ---
 declare const __APP_VERSION__: string | undefined;
---- /GeoCode --- */
 
 type UpdateState = {
   checking: boolean;
@@ -192,7 +189,6 @@ export function parseUpdateCheckResponse(data: {
   };
 }
 
-/* --- GeoCode: see checkForUpdates ---
 async function checkForWebUpdates(runtime: ClientRuntime, currentVersion?: string): Promise<UpdateInfo | null> {
   try {
     const params = mapRuntimeParams(runtime);
@@ -217,7 +213,6 @@ async function checkForWebUpdates(runtime: ClientRuntime, currentVersion?: strin
     return null;
   }
 }
---- /GeoCode --- */
 
 const updateCheckFailure = z.object({ error: z.string().trim().min(1) });
 
@@ -274,9 +269,7 @@ export const useUpdateStore = create<UpdateStore>()((set, get) => ({
     const runtime = detectRuntimeType();
     if (!runtime) return null;
 
-    // --- GeoCode: no OpenChamber update check, and with it no usage report ---
-    return null;
-    /*
+    if (closedInGeoCode()) return null; // GeoCode: no OpenChamber update check, and with it no usage report
     set({ checking: true, error: null, runtimeType: runtime });
 
     try {
@@ -351,8 +344,6 @@ export const useUpdateStore = create<UpdateStore>()((set, get) => ({
       });
       return null;
     }
-    */
-    // --- /GeoCode ---
   },
 
   downloadUpdate: async () => {

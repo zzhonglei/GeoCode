@@ -76,7 +76,7 @@ export const createManagedConfigRuntime = ({
   getOpenCodePluginDelivery,
 }: ManagedConfigDependencies) => {
   const filePath = path.join(instanceDir, MANAGED_CONFIG_FILE_NAME);
-  const externalBridge = dataDir && getOpenCodePluginDelivery && agentToolRuntime?.ensureBridgeCredentials
+  const externalBridge = !closedInGeoCode() && dataDir && getOpenCodePluginDelivery && agentToolRuntime?.ensureBridgeCredentials // GeoCode: no OpenCode outside the app gets GeoCode's tools, so no bridge file and no plugin in its config
     ? createExternalPluginBridgeRuntime({
       fsPromises,
       path,

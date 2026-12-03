@@ -49,7 +49,9 @@ import {
 } from '../share-pages/runtime.js';
 import { SECRET_CONNECTION_LOST_NOTE, SECRET_REQUEST_CLOSED_IN_CHAT_NOTE } from '../openchamber-control/secret-request.js';
 import { secretRunCommand, secretRunCommandLine } from '../openchamber-control/secret-run.js';
+/* --- GeoCode: see RENDER_PARAMETER_PROPERTIES ---
 import { RENDER_PAGE_UI_DESCRIPTION } from './render-tool.js';
+--- /GeoCode --- */
 import {
   ANSWER_FETCH_TIMEOUT,
   ANSWER_METADATA,
@@ -347,7 +349,10 @@ const RENDER_PAGE_LATER_DESCRIPTION = [
 ].join(' ');
 
 const RENDER_PARAMETER_PROPERTIES = {
-  ...(closedInGeoCode() ? {} : { ui: { type: 'string', description: RENDER_PAGE_UI_DESCRIPTION } }), // GeoCode: the guidance lists no form components, so the agent would write forms that do not draw
+  /* --- GeoCode: ui is not shown to the agent: the guidance lists no form components, so it would write forms that do not draw ---
+  ui: { type: 'string', description: RENDER_PAGE_UI_DESCRIPTION },
+  */
+  // --- /GeoCode ---
   html: { type: 'string', description: RENDER_PAGE_HTML_DESCRIPTION },
   title: { type: 'string', description: `At most ${RENDER_PAGE_MAX_TITLE_LENGTH} characters; without it the page's <title> or first heading names it` },
   awaitAnswer: { type: 'boolean', description: RENDER_PAGE_AWAIT_DESCRIPTION },

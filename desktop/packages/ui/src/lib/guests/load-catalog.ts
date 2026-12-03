@@ -1,14 +1,11 @@
-/* --- GeoCode: see loadGuestCatalogOnce ---
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { runtimeFetch } from '@/lib/runtime-fetch';
---- /GeoCode --- */
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
 import { useGuestBadgeStore } from './badge-store.ts';
-/* --- GeoCode: see loadGuestCatalogOnce ---
 import { parseGuestCatalogJson } from './parse.ts';
---- /GeoCode --- */
 import { useGuestsStore } from './store.ts';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see loadGuestCatalogOnce
 import { closeGuestTabsOutsideChangedFolders } from './tabs.ts';
 
 const alignCatalogRuntime = (runtimeKey: string): void => {
@@ -44,9 +41,7 @@ const loadGuestCatalogOnce = async (runtimeKey: string): Promise<void> => {
   alignCatalogRuntime(runtimeKey);
 
   const store = useGuestsStore.getState();
-  // --- GeoCode: the app has no extensions; ready, not unsupported, so restored extension tabs close ---
-  return store.replaceCatalog([], runtimeKey);
-  /*
+  if (closedInGeoCode()) return store.replaceCatalog([], runtimeKey); // GeoCode: the app has no extensions; ready, not unsupported, so restored extension tabs close
   if (isVSCodeRuntime()) {
     store.markUnsupported(runtimeKey);
     return;
@@ -77,6 +72,4 @@ const loadGuestCatalogOnce = async (runtimeKey: string): Promise<void> => {
   } catch {
     useGuestsStore.getState().markFailed(runtimeKey, { method: 'GET', path: '/api/guests', kind: 'network' });
   }
-  */
-  // --- /GeoCode ---
 };
