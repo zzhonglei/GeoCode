@@ -75,6 +75,8 @@ packages/util
 !packages/console
 !packages/containers
 !packages/data
+# locale's only user is data.
+!packages/locale
 !packages/desktop
 !packages/effect-drizzle-sqlite
 !packages/enterprise
