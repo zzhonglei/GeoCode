@@ -1203,7 +1203,7 @@ const sessionLead = createSessionLeadServer({
 });
 
 const sessionKnowledgeRuntime = createManagedSessionKnowledgeRuntime({
-  hasProjectActions: (directory) => agentToolRuntime?.hasProjectActions(directory) ?? Promise.resolve(false),
+  hasProjectActions: (directory) => (closedInGeoCode() ? Promise.resolve(false) : agentToolRuntime?.hasProjectActions(directory) ?? Promise.resolve(false)), // GeoCode: the actions tool is closed, so no session is told about it
   isManagedOpenCode: () => !isExternalOpenCode && !ENV_SKIP_OPENCODE_START, readExternalBridgeToken: () => managedConfigRuntime?.readExternalBridgeToken() ?? null,
   readSettings: () => readSettingsFromDiskMigrated(),
   readExtensionInstructions: guestAgentContext.instructionText,
