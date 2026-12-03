@@ -12,10 +12,12 @@ import { fileArtifactsI18n } from './file-artifacts.i18n';
 import { fileContentSearchI18n } from './file-content-search.i18n';
 import { fileEditorAidsI18n } from './file-editor-aids.i18n';
 import { htmlRenderI18n } from './html-render.i18n';
+import { browserAuthI18n } from './browser-auth.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { updateDialogCanaryI18n } from './update-dialog-canary.i18n'; import { updateIdleI18n } from './update-idle.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { connectionUnavailableI18n } from './connection-unavailable.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -62,6 +64,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { diffReviewedI18n } from './diff-reviewed.i18n';
 import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
@@ -129,13 +132,12 @@ export const dict = {
   'commitComparison.loadError': 'טעינת הקומיטים נכשלה',
   'commitComparison.noCommits': 'לא נמצאו קומיטים',
   'commitComparison.emptyDiff': 'אין שינויים בקומיט הזה',
-  'chat.liveActivity.title': 'פעילות',
-  'chat.liveActivity.moreRows': '+{count} נוספים',
   'chat.liveActivity.changedFile': 'שונה קובץ {count}',
   'chat.liveActivity.changedFiles': 'שונו {count} קבצים',
-  'chat.liveActivity.explored': 'סקר את בסיס הקוד',
+  'chat.liveActivity.working': 'עובד…',
   'chat.liveActivity.ranCommand': 'הורצה פקודה {count}',
   'chat.liveActivity.ranCommands': 'הורצו {count} פקודות',
+  'chat.liveActivity.explored': 'סקר את בסיס הקוד',
   'chat.liveActivity.researched': 'חיפש באינטרנט',
   'chat.liveActivity.usedSubagent': 'נעשה שימוש בסוכן משנה {count}',
   'chat.liveActivity.usedSubagents': 'נעשה שימוש ב-{count} סוכני משנה',
@@ -789,6 +791,7 @@ export const dict = {
   'sessions.sidebar.session.export.dialog.confirm': 'ייצא',
   'sessions.sidebar.session.status.active': 'ההפעלה פעילה',
   'sessions.sidebar.session.status.unread': 'עדכונים שלא נקראו',
+  'sessions.sidebar.session.status.failed': 'התור האחרון נכשל',
   'sessions.sidebar.session.status.backgroundSubagent': 'סוכן משנה פועל ברקע',
   'sessions.sidebar.session.status.backgroundCommand': 'פקודה פועלת ברקע',
   'sessions.sidebar.session.status.backgroundImage': 'תמונה נוצרת ברקע',
@@ -1590,6 +1593,7 @@ export const dict = {
   'contextPanel.browser.crashed': 'הדף הזה הפסיק להגיב',
   'contextPanel.browser.crashedHint': 'הדף קרס שוב ושוב. אפשר לטעון מחדש כדי לנסות שוב.',
   'contextPanel.browser.devServers.title': 'שרתי פיתוח פעילים',
+  'contextPanel.browser.devServers.otherFolders': 'אחרים',
   'projectActions.toast.multipleServers': 'כמה שרתים הופעלו — יש לבחור אחד בחלונית הדפדפן',
   'contextPanel.browser.devServers.justStarted': 'הופעל זה עתה',
   'contextPanel.browser.devServers.unavailable': 'לא ניתן היה לבדוק אם יש שרתי פיתוח פעילים.',
@@ -3988,10 +3992,12 @@ export const dict = {
   ...fileContentSearchI18n.he,
   ...fileEditorAidsI18n.he,
   ...htmlRenderI18n.he,
+  ...browserAuthI18n.he,
   ...documentToolbarI18n.he,
   ...uiBlocksI18n.he,
   ...updateDialogCanaryI18n.he, ...updateIdleI18n.he,
   ...aboutReleaseNotesI18n.he,
+  ...connectionUnavailableI18n.he,
   ...updateCheckErrorsI18n.he,
   ...secretRequestI18n.he,
   ...questionsInChatI18n.he,
@@ -4037,6 +4043,7 @@ export const dict = {
   ...pluginsGridI18n.he,
   ...integrationsCatalogI18n['he'],
   ...diffFindI18n['he'],
+  ...diffReviewedI18n['he'],
   ...contextWindowI18n['he'],
   ...markdownOutlineI18n['he'],
   ...markdownGithubI18n['he'],

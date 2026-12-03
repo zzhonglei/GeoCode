@@ -1,4 +1,5 @@
 
+import type { OpenchamberNotification } from "@/lib/notifications/notificationShapes"
 import type { OpenCodeEvent } from "@opencode/client"
 import { geeRunsSnapshot, type GeeRunsSnapshot } from "@/geocode/geeRunsRpc" // GeoCode: see translateWireEvent
 import type { WorkflowRun } from "@/lib/workflows/model"
@@ -128,19 +129,7 @@ export type SyncEvent =
   | { type: "openchamber.workflow-run"; properties: { run: WorkflowRun } }
   | { type: "openchamber.workflow-run-removed"; properties: { runId: string; parentSessionId: string } }
 
-export type OpenchamberNotification = {
-  kind?: string
-  sessionId?: string
-  directory?: string
-  title?: string
-  body?: string
-  tag?: string
-  requireHidden?: boolean
-  showWhenFocused?: boolean
-  toastOnly?: boolean
-  desktopNotificationDelivered?: boolean
-  desktopStdoutActive?: boolean
-}
+export type { OpenchamberNotification }
 
 export type RoutedSyncEvent = {
   directory: string
@@ -792,7 +781,7 @@ export function translateWireEvent(event: OpenCodeEvent): SyncEvent[] {
       return []
 
     default: {
-      const remaining: `rpc.${string}` | "experimental.push.updated" = event.type
+      const remaining: `rpc.${string}` | `experimental.space.${string}` | "experimental.push.updated" = event.type
       void remaining
       return []
     }

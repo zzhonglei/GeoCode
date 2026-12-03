@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseProcessTable, summarizeOpenCodeTree } from '../lib/diagnostics/opencode-load.js';
 import { createOpenCodeEnvRuntime } from '../lib/opencode/env-runtime.js';
-import { createManagedProcessRegistry } from '../lib/opencode/managed-process-registry.js';
+import { createManagedProcessRegistry, createWebManagedProcessRegistry } from '../lib/opencode/managed-process-registry.js';
 import { KERNEL_BINARY, KERNEL_PROCESS } from './kernel-paths.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
@@ -23,7 +23,7 @@ const isAlive = (pid) => {
 describe('GeoCode: the kernel runs under its own name', () => {
   const children = [];
   const directories = [];
-  const variables = ['OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR', 'OPENCHAMBER_MANAGED_PROCESS_REGISTRY'];
+  const variables = ['OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR'];
   const saved = Object.fromEntries(variables.map((name) => [name, process.env[name]]));
   const platform = Object.getOwnPropertyDescriptor(process, 'platform');
   const temporary = (prefix) => {
@@ -58,15 +58,25 @@ describe('GeoCode: the kernel runs under its own name', () => {
     expect(runtime.resolveOpencodeCliPath()).toBe(path.join(directory, KERNEL_BINARY));
   });
 
+  // The folder PATHS.md names, under GeoCode's data directory, with upstream's folder for each installation inside it.
+  it('is registered in the folder GeoCode names', async () => {
+    const data = temporary('geocode-kernel-data-');
+    const registry = path.join(data, 'managed-kernel');
+    const id = 'a'.repeat(64);
+    const env = { OPENCHAMBER_RUNTIME: 'desktop', OPENCHAMBER_DESKTOP_REGISTRY_ID: id, OPENCHAMBER_MANAGED_PROCESS_REGISTRY: registry };
+    await createWebManagedProcessRegistry(data, env).registerManagedProcess({ pid: process.pid, port: 4096 });
+    expect(fs.readdirSync(data)).toEqual(['managed-kernel']);
+    expect(fs.readdirSync(path.join(registry, `desktop-${id}`))).toEqual([`${process.pid}.json`]);
+  });
+
   // A recycled pid may belong to an OpenCode server the user started: only GeoCode's own kernel is killed.
   it.skipIf(process.platform === 'win32')('reaps its own orphaned kernel and leaves an OpenCode server alone', async () => {
     const reapWith = async (command) => {
       const registry = temporary('geocode-kernel-registry-');
-      process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY = registry;
       const child = spawn('sleep', ['60'], { detached: true, stdio: 'ignore' });
       children.push(child);
-      fs.writeFileSync(path.join(registry, `${child.pid}.json`), JSON.stringify({ pid: child.pid, ownerPid: process.pid, port: 4096 }));
-      const { reapOrphanedProcesses } = createManagedProcessRegistry({ execFileAsync: async () => ({ stdout: `1 ${command}\n` }) });
+      fs.writeFileSync(path.join(registry, `${child.pid}.json`), JSON.stringify({ pid: child.pid, scope: path.resolve(registry), ownerPid: process.pid, port: 4096 }));
+      const { reapOrphanedProcesses } = createManagedProcessRegistry({ directory: registry, execFileAsync: async () => ({ stdout: `1 ${command}\n` }) });
       const { reaped } = await reapOrphanedProcesses();
       return { reaped, alive: isAlive(child.pid) };
     };
@@ -79,15 +89,14 @@ describe('GeoCode: the kernel runs under its own name', () => {
     const gone = spawnSync(process.execPath, ['-e', '']).pid;
     const reapWith = async (image) => {
       const registry = temporary('geocode-kernel-registry-');
-      process.env.OPENCHAMBER_MANAGED_PROCESS_REGISTRY = registry;
       Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
-      fs.writeFileSync(path.join(registry, `${process.pid}.json`), JSON.stringify({ pid: process.pid, ownerPid: gone, port: 4096 }));
+      fs.writeFileSync(path.join(registry, `${process.pid}.json`), JSON.stringify({ pid: process.pid, scope: path.resolve(registry), ownerPid: gone, port: 4096 }));
       const killed = [];
       const execFileAsync = async (command, args) => {
         if (command === 'taskkill') killed.push(args[1]);
         return { stdout: command === 'tasklist' ? `"${image}","${process.pid}","Console","1","10,000 K"\r\n` : '' };
       };
-      const { reaped } = await createManagedProcessRegistry({ execFileAsync }).reapOrphanedProcesses();
+      const { reaped } = await createManagedProcessRegistry({ directory: registry, execFileAsync }).reapOrphanedProcesses();
       return { reaped, killed };
     };
     expect(await reapWith('opencode.exe')).toEqual({ reaped: 0, killed: [] });

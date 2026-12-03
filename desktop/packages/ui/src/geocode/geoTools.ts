@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { ActivityDescription } from '@/components/chat/components/activityDescription';
 import type { ChatMessageEntry } from '@/components/chat/lib/turns/types';
 import { useI18nStore, type Locale } from '@/lib/i18n';
 import type { ToolInput } from '@/lib/opencode/model';
@@ -397,6 +398,10 @@ export const geoActivity = (messages: readonly ChatMessageEntry[], locale: Local
     count('osmgetobjects') || count('osmgetfeatures') ? words.downloaded : undefined,
   ].filter((phrase) => phrase !== undefined);
 };
+
+/** A turn's description with what its geo tools did in front, as the turn's header shows it. */
+export const withGeoActivity = (description: ActivityDescription, geoLabels: readonly string[]): ActivityDescription =>
+  geoLabels.length > 0 ? { ...description, labels: [...geoLabels, ...description.labels] } : description;
 
 /** How many files a row of readgeodata calls read. */
 export const geoFileCount = (count: number, locale: Locale) => textIn(locale).files(count);

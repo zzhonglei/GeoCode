@@ -10,9 +10,13 @@ import { AUTO_RELIST_MAX_ENTRIES, useFileTreeChanges, type FileTreeChangeBatch }
 import { useGeoFolderWatch } from '@/geocode/files/useGeoFolderWatch'; // GeoCode: see the call
 import { withoutGeoSidecars } from '@/geocode/files/geoSidecars'; // GeoCode: see loadDirectory
 import { opencodeClient } from '@/lib/opencode/client';
+import { cancelWhenLayoutSettled, runWhenLayoutSettled } from '@/lib/layoutAnimation';
+import { expandedFoldersOnScreen } from '@/components/views/files/view/fileViewPaths';
 import { sortNodes, type FileNode } from './fileNode';
 import { getParentPath, getRootPrefix, isAbsolutePath, normalizePath, shouldIgnoreEntryName } from './treePaths';
 import { fileTreeCacheByRoot, fileTreeCacheKey, getOrCreateCache, touchCache } from './treeCache';
+
+export const RESUME_RELIST_AFTER_MS = 30_000;
 
 export const useFileTreeListing = ({
   root,
@@ -34,6 +38,8 @@ export const useFileTreeListing = ({
 
   const [childrenByDir, setChildrenByDir] = React.useState<Record<string, FileNode[]>>({});
   const [loadErrorsByDir, setLoadErrorsByDir] = React.useState<Record<string, string>>({});
+  const childrenByDirRef = React.useRef(childrenByDir);
+  childrenByDirRef.current = childrenByDir;
   const loadedDirsRef = React.useRef<Set<string>>(new Set());
   const entryCountByDirRef = React.useRef<Map<string, number>>(new Map());
   const directoryRequests = React.useMemo(() => new DirectoryRequests(), []);
@@ -155,18 +161,10 @@ export const useFileTreeListing = ({
     directoryRequests.clear();
 
     try {
-      const currentExpanded = useFilesViewTabsStore.getState().byRoot[root]?.expandedPaths ?? [];
-      const normalizedExpanded = currentExpanded
-        .map((p) => normalizePath(p))
-        .filter((normalized): normalized is string =>
-          Boolean(normalized) && normalized !== root && normalized.startsWith(getRootPrefix(root)),
-        );
+      const normalizedExpanded = expandedFoldersOnScreen(root, useFilesViewTabsStore.getState().byRoot[root]?.expandedPaths ?? []);
       const pathsToRefresh = [root, ...normalizedExpanded];
 
-      loadedDirsRef.current = new Set(loadedDirsRef.current);
-      for (const dirPath of pathsToRefresh) {
-        loadedDirsRef.current.delete(dirPath);
-      }
+      loadedDirsRef.current = new Set();
 
       setLoadErrorsByDir((prev) => {
         if (Object.keys(prev).length === 0) return prev;
@@ -221,18 +219,10 @@ export const useFileTreeListing = ({
   }, [directoryRequests, loadDirectory, root, showHidden, showGitignored]);
 
   React.useEffect(() => {
-    if (!visible || !root || expandedPaths.length === 0) return;
+    if (!visible || !root) return;
 
-    const toLoad = expandedPaths
-      .map((p) => normalizePath(p))
-      .filter((normalized): normalized is string =>
-        !!normalized &&
-        normalized !== root &&
-        normalized.startsWith(getRootPrefix(root)) &&
-        !loadedDirsRef.current.has(normalized) &&
-          !directoryRequests.has(normalized),
-      )
-      .sort((a, b) => a.split('/').length - b.split('/').length);
+    const toLoad = [root, ...expandedFoldersOnScreen(root, expandedPaths)]
+      .filter((dir) => !loadedDirsRef.current.has(dir) && !directoryRequests.has(dir));
 
     if (toLoad.length === 0) return;
 
@@ -246,13 +236,6 @@ export const useFileTreeListing = ({
     })();
     return () => { cancelled = true; };
   }, [directoryRequests, expandedPaths, loadDirectory, root, visible]);
-
-  const wasVisibleRef = React.useRef(visible);
-  React.useEffect(() => {
-    const resumed = visible && !wasVisibleRef.current;
-    wasVisibleRef.current = visible;
-    if (resumed) void refreshRoot();
-  }, [refreshRoot, visible]);
 
   const applyFileTreeChanges = React.useCallback(({ directories }: FileTreeChangeBatch) => {
     if (!root) return;
@@ -268,7 +251,7 @@ export const useFileTreeListing = ({
     };
     const nearestLoaded = (dir: string): string | null => {
       for (let current = dir; current === root || current.startsWith(rootPrefix); current = getParentPath(current)) {
-        if (loadedDirsRef.current.has(current)) return current;
+        if (loadedDirsRef.current.has(current) || current in childrenByDirRef.current) return current;
         if (current === root) break;
       }
       return null;
@@ -295,9 +278,29 @@ export const useFileTreeListing = ({
   }, [loadDirectory, root]);
 
   /* --- GeoCode: the tree follows its folders on disk instead of guessing changes from the agent's activity ---
-  useFileTreeChanges({ root, active: visible, whileInactive: 'drop', onChanges: applyFileTreeChanges });
+  useFileTreeChanges({ root, active: visible, whileInactive: 'hold', onChanges: applyFileTreeChanges });
   --- /GeoCode --- */
   useGeoFolderWatch({ root, directories: expandedPaths, active: visible, onChanges: applyFileTreeChanges }); // GeoCode: see above
+
+  const hiddenSinceRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (!visible) {
+      hiddenSinceRef.current ??= performance.now();
+      return;
+    }
+    const hiddenSince = hiddenSinceRef.current;
+    if (hiddenSince === null) return;
+    if (performance.now() - hiddenSince < RESUME_RELIST_AFTER_MS) {
+      hiddenSinceRef.current = null;
+      return;
+    }
+    const relistShown = () => {
+      hiddenSinceRef.current = null;
+      applyFileTreeChanges({ directories: null });
+    };
+    runWhenLayoutSettled(relistShown);
+    return () => cancelWhenLayoutSettled(relistShown);
+  }, [applyFileTreeChanges, visible]);
 
   return { childrenByDir, loadErrorsByDir, loadedDirsRef, loadDirectory, refreshRoot, refreshDirectory };
 };

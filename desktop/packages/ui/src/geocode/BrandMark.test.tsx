@@ -62,8 +62,8 @@ describe('GeoCode: the loading mark', () => {
   });
 });
 
-// Guards against upstream's logo reaching a screen: the component draws GeoCode's mark, and the splashes keep
-// upstream's in a template, which the browser never renders.
+// Guards against upstream's logo reaching a screen: the component draws GeoCode's mark, and the splashes draw no
+// logo of upstream's (one would only be harmless inside a template, which the browser never renders).
 describe("GeoCode: upstream's logo", () => {
   test('is not drawn by the logo component', () => {
     // React numbers the ids of each render on its own.
@@ -73,12 +73,12 @@ describe("GeoCode: upstream's logo", () => {
     expect(html.includes(OPEN_CHAMBER_LOGO_ART.roof)).toBe(false);
   });
 
-  test('stays inside a template on both splashes', () => {
+  test('is not drawn on either splash', () => {
     for (const file of ['web/index.html', 'electron/early-startup.mjs']) {
       const text = read(file);
       const starts = [...text.matchAll(/brand:flat-logo:start/g)].map((match) => match.index ?? 0);
       const outside = starts.filter((at) => text.lastIndexOf('<template>', at) <= text.lastIndexOf('</template>', at));
-      expect([file, starts.length > 0, outside]).toEqual([file, true, []]);
+      expect([file, outside]).toEqual([file, []]);
     }
   });
 });

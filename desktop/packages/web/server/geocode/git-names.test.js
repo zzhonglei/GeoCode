@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { archiveWorktree, getWorktrees, isWorktreeDirectoryPinned, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } from '../lib/git/service.js';
+import { setLinkedTaskTitle } from '../lib/git/task-title-session.js';
 
 // Guards against a merge bringing OpenChamber's name back to what the app leaves in a user's repository.
 const roots = [];
@@ -42,7 +43,9 @@ describe('GeoCode: git names', () => {
     fs.writeFileSync(path.join(worktree, 'roads.geojson'), '{}\n');
     await archiveWorktree(repo, { id: 'arch_1', directory: worktree });
     expect(git(repo, ['for-each-ref', '--format=%(refname)', 'refs/']).trim().split('\n').filter((ref) => !ref.startsWith('refs/heads/'))).toEqual(['refs/geocode/archive/arch_1']);
-    expect(git(repo, ['log', '-1', '--format=%an %ae %cn %ce %B', 'refs/geocode/archive/arch_1'])).not.toMatch(/openchamber/i);
+    // The record names the worktree's folder, which lies in the test run's temporary folder: only the rest is GeoCode's.
+    const record = git(repo, ['log', '-1', '--format=%an %ae %cn %ce %B', 'refs/geocode/archive/arch_1']).replace(/"path":"[^"]*"/, '');
+    expect(record).not.toMatch(/openchamber/i);
   });
 
   it("names the task and the generated branch under GeoCode's keys", async () => {
@@ -55,6 +58,19 @@ describe('GeoCode: git names', () => {
       'branch.issue-180-agile-chipmunk.geocodeagenttitle',
       'branch.issue-180-agile-chipmunk.geocodegeneratedname',
       'branch.issue-180-agile-chipmunk.geocodegeneratedprefix',
+    ]);
+  });
+
+  it("links a task title copied from a session under GeoCode's key", async () => {
+    const repo = repository();
+    const worktree = `${repo}-coast`;
+    roots.push(worktree);
+    git(repo, ['worktree', 'add', '-q', '-b', 'agile-heron', worktree]);
+    await setLinkedTaskTitle(worktree, { title: 'Coastline change', by: 'agent', session: 'ses_coast' });
+    expect(git(repo, ['config', '--local', '--name-only', '--get-regexp', '^branch\\.']).trim().split('\n').sort()).toEqual([
+      'branch.agile-heron.description',
+      'branch.agile-heron.geocodeagenttitle',
+      'branch.agile-heron.geocodetitlesession',
     ]);
   });
 

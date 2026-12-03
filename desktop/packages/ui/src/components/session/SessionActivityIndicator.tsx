@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { GeeLogo } from '@/geocode/GeeLogo'; // GeoCode: an Earth Engine run in the background, marked as a command is, with its own icon and words
 import { geeBackgroundText } from '@/geocode/geoTools'; // GeoCode: see above
 
-type SessionActivityIndicatorState = 'running' | 'workflow' | 'subagent' | 'shell' | 'image' | 'pullRequest' | 'extensionWait' | 'unread' | 'gee'; // GeoCode: see the import
+type SessionActivityIndicatorState = 'running' | 'workflow' | 'subagent' | 'shell' | 'image' | 'pullRequest' | 'extensionWait' | 'failed' | 'unread' | 'gee'; // GeoCode: see the import
 
 const PRESENTATION = {
   running: { icon: 'circle', colorClass: 'text-status-info', labelKey: 'sessions.sidebar.session.status.active' },
@@ -19,6 +19,7 @@ const PRESENTATION = {
   image: { icon: 'image', colorClass: 'text-status-info', labelKey: 'sessions.sidebar.session.status.backgroundImage' },
   pullRequest: { icon: 'circle', colorClass: 'text-status-info', labelKey: 'sessions.sidebar.session.status.waitingOnPullRequest' },
   extensionWait: { icon: 'timer', colorClass: 'text-status-info', labelKey: 'sessions.sidebar.session.status.waitingOnExtension' },
+  failed: { icon: 'error-warning', colorClass: 'text-status-error', labelKey: 'sessions.sidebar.session.status.failed' },
   unread: { icon: 'checkbox-circle', colorClass: 'text-status-success', labelKey: 'sessions.sidebar.session.status.unread' },
 } as const satisfies Record<Exclude<SessionActivityIndicatorState, 'gee'>, { icon: IconName; colorClass: string; labelKey: string }>; // GeoCode: see the import
 
@@ -32,7 +33,7 @@ export const SessionActivityIndicator: React.FC<{
   const animated = useSessionDisplayStore((s) => s.animatedActivityIndicators);
   const presentation = PRESENTATION[state === 'gee' ? 'shell' : state]; // GeoCode: see the import
   const label = state === 'gee' ? geeBackgroundText(locale).running : t(presentation.labelKey); // GeoCode: see the import
-  const running = state !== 'unread';
+  const running = state !== 'unread' && state !== 'failed';
 
   const mark = (
     <span

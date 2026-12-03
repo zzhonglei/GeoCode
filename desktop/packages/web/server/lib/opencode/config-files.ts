@@ -19,6 +19,7 @@ import { resolveWorktreeDirectory } from './worktree-directory.js';
 import { kernelConfigDir, kernelDataDir, KERNEL_CONFIG_JSON, KERNEL_CONFIG_JSONC, KERNEL_PROJECT_DIR } from '../../geocode/kernel-paths.js'; // GeoCode: the bundled kernel's directory and names, used below
 import { writeFileAtomic } from './atomic-write.js';
 import type { ParseError, JSONPath, FormattingOptions } from 'jsonc-parser';
+import { isRecord, isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { SectionKind } from './config-v2.js';
 import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
@@ -195,6 +196,8 @@ function getPrimaryUserConfigPath(userPaths: string[]) {
 }
 
 const INVALID_JSONC = 'INVALID_JSONC';
+const CONFIG_READ_ONLY = 'CONFIG_READ_ONLY';
+const READ_ONLY_CODES = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 function isInvalidJsoncError(error: unknown): error is InvalidJsoncError {
   return Boolean(error && typeof error === 'object' && 'code' in error && error.code === INVALID_JSONC);
@@ -335,10 +338,13 @@ function readConfig(workingDirectory?: string | null) {
   return readConfigLayers(workingDirectory).mergedConfig;
 }
 
-function readWorktreeDirectorySetting(workingDirectory: string, primaryWorktree = workingDirectory) {
+function getConfigSourcePaths(workingDirectory: string) {
   const { userPaths, customPath } = getConfigPaths(workingDirectory);
-  const sources = [...userPaths, customPath, ...getFolderConfigPaths(workingDirectory)];
-  const mergedConfig = sources.reduce((config, filePath) => mergeConfigs(config, readConfigFile(filePath)), {});
+  return [...userPaths, customPath, ...getFolderConfigPaths(workingDirectory)];
+}
+
+function readWorktreeDirectorySetting(workingDirectory: string, primaryWorktree = workingDirectory) {
+  const mergedConfig = getConfigSourcePaths(workingDirectory).reduce((config, filePath) => mergeConfigs(config, readConfigFile(filePath)), {});
   return resolveWorktreeDirectory(mergedConfig, primaryWorktree);
 }
 
@@ -595,7 +601,9 @@ function writeConfig(config: OpenCodeConfigLayer, filePath = CONFIG_FILE) {
         existingParse = parseConfigResult(existingRaw.trim(), filePath);
       }
 
+      refuseReadOnlyConfig(filePath);
       const backupFile = `${filePath}.geocode.backup`; // GeoCode: its own name beside the user's config
+      fs.rmSync(backupFile, { force: true });
       fs.copyFileSync(filePath, backupFile);
       console.log(`Created config backup: ${backupFile}`);
     }
@@ -609,7 +617,19 @@ function writeConfig(config: OpenCodeConfigLayer, filePath = CONFIG_FILE) {
       throw error;
     }
     console.error(`Failed to write config file: ${filePath}`, error);
+    if (isRecord(error) && error.code === CONFIG_READ_ONLY) {
+      throw error;
+    }
     throw new Error('Failed to write GeoCode configuration'); // GeoCode: product name
+  }
+}
+
+function refuseReadOnlyConfig(filePath: string) {
+  try {
+    fs.accessSync(filePath, fs.constants.W_OK);
+  } catch (error) {
+    if (!isRecord(error) || !isString(error.code) || !READ_ONLY_CODES.has(error.code)) throw error;
+    throw Object.assign(new Error(`OpenCode configuration at ${filePath} is read-only`), { code: CONFIG_READ_ONLY, path: filePath });
   }
 }
 
@@ -736,6 +756,7 @@ export {
   COMMAND_DIR,
   SKILL_DIR,
   CONFIG_FILE,
+  CONFIG_READ_ONLY,
   AGENT_SCOPE,
   COMMAND_SCOPE,
   SKILL_SCOPE,
@@ -746,6 +767,7 @@ export {
   readConfigLayers,
   readConfig,
   readWorktreeDirectorySetting,
+  getConfigSourcePaths,
   getConfigForPath,
   writeConfig,
   getJsonEntrySource,

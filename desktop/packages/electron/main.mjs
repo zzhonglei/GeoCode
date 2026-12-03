@@ -17,7 +17,7 @@ import { installDownloadedDesktopUpdate } from './update-install.mjs';
 import { z } from 'zod';
 import { ElectronSshManager } from './ssh-manager.mjs';
 import { collectLocalFileDiagnostics, collectSshBufferDiagnostics } from '@openchamber/web/server/lib/diagnostics/local-files.js';
-import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
+import { readJsonObjectForUpdate, writeJsonFile } from './windows-file-replace.mjs';
 import { persistMainWindowState } from './window-state.mjs';
 import { createContextWindowController } from './context-window-controller.mjs';
 import { createWindowGeometryState } from './window-geometry-state.mjs';
@@ -80,9 +80,13 @@ import {
   sanitizeClientTokenForStorage,
   sanitizeHostRelayForStorage,
 } from './desktop-hosts-storage.mjs';
+import { createBrowserPanelAgentActions } from './browser-panel-agent-actions.mjs';
+import { createBrowserPanelWindowOpen } from './browser-panel-window-open.mjs';
+import { createBrowserPanelChallenges } from './browser-panel-challenges.mjs';
 import { COMMANDS_SAFE_FOR_REMOTE, isSplashColor, parseTrayLocale, redactHostsConfigForRemote } from './remote-page-policy.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
-import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedString, resolveHostEntryForRuntimeKey, resolveWindowHostId, runtimeKeyForDeepLinkHost, stampForwardedNotification } from './notification-host-routing.mjs';
+import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedString, resolveHostEntryForRuntimeKey, resolveWindowHostId, runtimeKeyForDeepLinkHost, stampForwardedNotification, windowRouteEvent, withWindowRoute } from './notification-host-routing.mjs';
+import { createTrackerItemClicks } from './notification-tracker-item.mjs';
 import { isPackagedUiRuntimeRequest } from './packaged-ui-routing.mjs';
 import { openWindowProjectInSshEditor } from './ssh-editor-url.mjs';
 import { RUNTIME_CONFIG_SCRIPT, RUNTIME_CONFIG_SCRIPT_PATHNAME, createRuntimeConfigGate, injectRuntimeConfig, isRuntimeConfigFrame } from './packaged-runtime-config.mjs';
@@ -143,8 +147,6 @@ import { keepSessionCookies } from './browser-panel-cookies.mjs';
 import {
   applyBrowserPanelUserAgent,
   browserPanelPermissionAuditDetails,
-  browserPanelWindowOpenTarget,
-  shouldAllowBrowserPanelCertificateError,
   shouldAllowBrowserPanelPermission,
 } from './browser-panel-security.mjs';
 import { browserPanelKeyAction, browserPanelMouseAction, runBrowserPanelAction } from './browser-panel-navigation.mjs';
@@ -153,7 +155,7 @@ import { attachWindowNavigationGuards } from './window-navigation-guards.mjs';
 import { createRelayDevTunnelBridge } from './relay-dev-tunnel.mjs';
 import { parsePairingDeepLink } from './pairing-deep-link.mjs';
 import { attachRendererRecovery, takeSafeStart } from './renderer-recovery.mjs';
-import { createLoadFailureWarningFilter } from './load-failure-warnings.mjs';
+import { initializeMainProcessLog } from './main-process-log.mjs';
 import { mintOutsideFileGrant } from '@openchamber/web/server/lib/fs/routes.js';
 import { openWindowsFolder } from '@openchamber/web/server/lib/fs/windows-shell-open.js';
 import { fetchUpdateNotes } from '@openchamber/web/server/lib/changelog/update-notes.js';
@@ -161,6 +163,8 @@ import { compareVersions } from '@openchamber/web/server/lib/version-order.js';
 import { applyConnectAttemptTimeout } from '@openchamber/web/server/lib/network-defaults.js';
 import { isNetworkAccessBlocked } from '@openchamber/web/server/lib/enterprise-mode.js';
 import { assignInjectedEnv } from '@openchamber/web/server/lib/injected-env.js';
+import { issueDesktopLocalClientToken } from '@openchamber/web/server/lib/client-auth/desktop-local-token.js';
+import { createLocalRuntimePreflight, desktopManagedProcessRegistryId } from './local-runtime-preflight.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -174,22 +178,7 @@ try {
 } catch {
 }
 
-log.initialize();
-log.transports.file.maxSize = 5 * 1024 * 1024;
-log.transports.file.level = 'info';
-log.transports.console.level = isDev ? 'debug' : 'warn';
-
-Object.assign(console, log.functions);
-
-const printProcessWarning = process.listeners('warning').find((listener) => listener.name === 'onWarning');
-if (printProcessWarning) {
-  const shouldReportWarning = createLoadFailureWarningFilter();
-  process.off('warning', printProcessWarning);
-  process.on('warning', (warning) => {
-    if (shouldReportWarning(warning)) printProcessWarning(warning);
-    else log.debug(`electron: ${warning.message}`);
-  });
-}
+initializeMainProcessLog({ app, log, isDev });
 
 const STARTUP_PERF_ENABLED_VALUES = new Set(['1', 'true']);
 const ELECTRON_STARTUP_PERF_PHASES = new Set([
@@ -535,6 +524,7 @@ const performConfirmedQuit = async ({ relaunch = false, installOnQuit = true } =
   }
   if (state.quitInProgress) return;
   state.quitInProgress = true;
+  log.info('[electron] quit started', { pid: process.pid, relaunch, installOnQuit });
 
   try {
     await prepareForQuit();
@@ -553,6 +543,7 @@ const performConfirmedQuit = async ({ relaunch = false, installOnQuit = true } =
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => {
+    log.info('[electron] quit signal received', { pid: process.pid, signal });
     void performConfirmedQuit({ installOnQuit: false });
   });
 }
@@ -657,22 +648,6 @@ const sshManager = new ElectronSshManager({
   emit: (event, detail) => emitToAllWindows(event, detail),
 });
 
-const writeJsonFile = async (filePath, data) => {
-  const directory = path.dirname(filePath);
-  const created = await fsp.mkdir(directory, { recursive: true, mode: 0o700 });
-  if (created && process.platform !== 'win32') await fsp.chmod(directory, 0o700);
-  const tmp = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  try {
-    await fsp.writeFile(tmp, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
-    if (process.platform !== 'win32') await fsp.chmod(tmp, 0o600);
-    await replaceFileWithRetry(tmp, filePath);
-    if (process.platform !== 'win32') await fsp.chmod(filePath, 0o600);
-  } catch (error) {
-    await fsp.rm(tmp, { force: true }).catch(() => {});
-    throw error;
-  }
-};
-
 let settingsMutationChain = Promise.resolve();
 const mutateSettingsRoot = (mutator) => {
   const next = settingsMutationChain.then(async () => {
@@ -745,8 +720,7 @@ const buildRendererRuntimeConfig = (uiUrl, runtimeConfig = {}) => {
 };
 
 const readDesktopLocalClientToken = () => {
-  return localClientToken(); // GeoCode: the token minted at startup, never one saved in settings
-  return sanitizeClientTokenForStorage(readSettingsRoot().desktopLocalClientToken) || '';
+  return localPreflight.ownToken(); // GeoCode: this launch's token, issued in memory; never one saved in settings
 };
 
 const isMachineLocalHostname = (hostname) => {
@@ -952,6 +926,7 @@ const detectLanIPv4Address = async () => {
 };
 
 const buildLocalUrl = (port) => `http://127.0.0.1:${port}`;
+const localPreflight = createLocalRuntimePreflight({ getWebRequest: () => session.defaultSession.webRequest, issueToken: issueDesktopLocalClientToken, isPortFree, pickUnusedPort, defaultPort: DEFAULT_DESKTOP_PORT, ipcMain, isMainWindowSender: (sender) => state.mainWindow?.webContents === sender });
 
 const resourceRoot = () => isDev ? path.join(__dirname, 'resources') : process.resourcesPath;
 const resolveWebDistDir = () => path.join(resourceRoot(), 'web-dist');
@@ -992,6 +967,11 @@ const resolveBrowserPanelContents = (rawId) => {
 };
 
 const browserPanelDriver = createBrowserPanelDriver();
+
+const browserPanelAgentActions = createBrowserPanelAgentActions();
+const browserPanelWindowOpen = createBrowserPanelWindowOpen({ BrowserWindow, log, isBrowsingSession, agentActions: browserPanelAgentActions });
+const isBrowserPanelPopup = browserPanelWindowOpen.isBrowserPanelPopup;
+const browserAgentActionSchema = z.object({ active: z.boolean(), sessionId: z.string().min(1).max(256).nullable().optional() });
 
 const BROWSER_UPLOAD_ROOT = path.join(app.getPath('temp'), 'geocode-browser-uploads'); // GeoCode: its own name in the temporary directory
 const BROWSER_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
@@ -1042,6 +1022,7 @@ const stageBrowserUpload = async (files) => {
 
 const panelSessions = new Set();
 const isPanelSession = (candidate) => panelSessions.has(candidate);
+const browserPanelChallenges = createBrowserPanelChallenges({ app, isPanelSession, canAnswer: (host) => isLocalSender(host) });
 
 const hardenPanelSession = (panelSession) => {
   if (panelSessions.has(panelSession)) return;
@@ -1082,15 +1063,6 @@ const hardenBrowserPanelSession = () => {
     hardenPanelSession(panelSession);
     panelSession.registerPreloadScript({ type: 'frame', filePath: resolveBrowserPanelPreloadPath() });
   }
-
-  app.on('certificate-error', (event, contents, url, error, _certificate, callback) => {
-    if (isPanelSession(contents.session) && shouldAllowBrowserPanelCertificateError({ url, error })) {
-      event.preventDefault();
-      callback(true);
-      return;
-    }
-    callback(false);
-  });
 };
 
 const spacePreviews = new Map();
@@ -1338,6 +1310,7 @@ const maybeShowNativeNotification = (rawInput) => {
   const release = () => { activeNotifications.delete(notification); };
 
   notification.on('click', () => {
+    if (!sessionId && trackerItemClicks.openFromNotification({ itemUrl: payload.itemUrl, directory, runtimeKey }, release)) return;
     const receivingKey = readTrimmedString(primaryEventWindow()?.__ocRuntimeKey);
     if (!runtimeKey || !receivingKey || runtimeKey === receivingKey) {
       focusForegroundWindow();
@@ -1367,7 +1340,7 @@ import { provideLoginShellEnvSnapshot } from '@openchamber/web/server/lib/openco
 import { dropInheritedAppVariables } from './geocode/inherited-env.mjs'; // GeoCode: see inheritUserShellEnv
 import { assertDesktopCommandOpen } from './geocode/closed-commands.mjs'; // GeoCode: see handleInvoke
 import { isMadeJumpListLink, jumpListSessionLinks } from './geocode/jump-list.mjs'; // GeoCode: see handleDeepLinks
-import { localClientToken, localServerPassword, mintLocalClientToken } from './geocode/local-access.mjs'; // GeoCode: see spawnLocalServer and readDesktopLocalClientToken
+import { localServerPassword } from './geocode/local-access.mjs'; // GeoCode: see spawnLocalServer
 import { geoEngineFailure, geoEngineRequest, geoEngineStatuses, onGeoEngineStatus, startGeoEngine, stopGeoEngine } from './geocode/geoengine.mjs'; // GeoCode: see resolveInitialUrl, shutdownBackgroundServices, handleInvoke, startWebUiServer and the startup failure
 import { browserIcons } from './geocode/browser-icons.mjs'; // GeoCode: see handleInvoke
 import { openInQgis } from './geocode/open-in-qgis.mjs'; // GeoCode: see handleInvoke
@@ -1406,7 +1379,7 @@ const spawnLocalServer = async () => {
   const serverStartedAt = performance.now();
   recordElectronStartupPerformance('electron.server.start');
   await inheritUserShellEnv();
-
+  await localPreflight.afterStartupContent(state.earlyNavigation?.loaded, { afterLoadMs: 400, capMs: 1500 }).then(() => { if (state.quitInProgress) throw new Error('quit before the local server started'); });
   const settings = readSettingsRoot();
   // --- GeoCode: the server stays on loopback, and the settings file's UI password is never used ---
   delete settings.desktopLanAccessEnabled;
@@ -1426,17 +1399,8 @@ const spawnLocalServer = async () => {
     log.warn('[desktop] LAN access was requested without a desktop UI password; starting on loopback only.');
   }
 
-  const candidates = [storedPort, DEFAULT_DESKTOP_PORT].filter((v) => Number.isFinite(v) && v > 0);
-  let chosenPort = 0;
-  for (const candidate of candidates) {
-    if (await isPortFree(candidate, bindHost)) {
-      chosenPort = candidate;
-      break;
-    }
-  }
-  if (chosenPort === 0) {
-    chosenPort = await pickUnusedPort(bindHost);
-  }
+  localPreflight.markServerOwned();
+  const chosenPort = await localPreflight.choosePort(storedPort, bindHost);
 
   if (!lanAccessBlockedByEnterprise && !lanAccessBlockedByMissingPassword) {
     delete process.env.OPENCHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
@@ -1452,6 +1416,7 @@ const spawnLocalServer = async () => {
       : lanAccessBlockedByMissingPassword ? 'missing-password' : undefined,
     OPENCHAMBER_DIST_DIR: resolveWebDistDir(),
     OPENCHAMBER_RUNTIME: 'desktop',
+    OPENCHAMBER_DESKTOP_REGISTRY_ID: desktopManagedProcessRegistryId(app),
     OPENCHAMBER_OPENCODE_CWD: resolveManagedOpenCodeCwd({
       env: process.env,
       homedir: () => os.homedir(),
@@ -1510,7 +1475,6 @@ const spawnLocalServer = async () => {
   await mutateSettingsRoot((root) => {
     root.desktopLocalPort = port;
   }).catch((error) => log.warn('[electron] could not save the local server port:', error));
-  await mintLocalClientToken(handle); // GeoCode: mints the window token, see geocode/local-access.mjs; without it no window reaches the shell, so startup fails
 
   return url;
 };
@@ -2617,7 +2581,14 @@ const startEarlyMainNavigation = (url) => {
   runtimeConfigGate.hold();
   const loaded = navigateWindow(mainWindow, url, { allowAbort: true });
   loaded.catch(() => {});
-  state.earlyNavigation = { window: mainWindow, url, loaded };
+  const early = { window: mainWindow, url, loaded, initScript: null };
+  state.earlyNavigation = early;
+  void localPreflight.predictOrigin(readSettingsRoot().desktopLocalPort, LOOPBACK_BIND_HOST, buildLocalUrl).then((origin) => {
+    if (state.earlyNavigation !== early || mainWindow.isDestroyed()) return;
+    const bootOutcome = computeBootOutcome({ envTargetUrl: null, probe: null, config: readDesktopHostsConfig(), localAvailable: true });
+    applyMainRuntimeConfig(url, origin, bootOutcome, { apiBaseUrl: origin, clientToken: localPreflight.ownToken(), requestHeaders: {} });
+    early.initScript = state.initScript;
+  }, (error) => log.warn('[electron] could not predict the local server address:', error));
 };
 
 const SPLASH_SHOW_WAIT_MS = 500;
@@ -2641,40 +2612,38 @@ const showMainWindowWithSplash = () => {
   });
 };
 
-const activateMainWindow = async (url, localOrigin, bootOutcome, runtimeConfig = {}) => {
-  state.startupResolved = true;
+const applyMainRuntimeConfig = (url, localOrigin, bootOutcome, runtimeConfig) => {
   state.localOrigin = localOrigin;
   state.apiBaseUrl = typeof runtimeConfig.apiBaseUrl === 'string' ? runtimeConfig.apiBaseUrl : state.apiBaseUrl;
   state.clientToken = typeof runtimeConfig.clientToken === 'string' ? runtimeConfig.clientToken : '';
   state.requestHeaders = sanitizeRuntimeRequestHeaders(runtimeConfig.requestHeaders || {});
   state.bootOutcome = bootOutcome ?? null;
-  const rendererRuntimeConfig = buildRendererRuntimeConfig(url, {
-    apiBaseUrl: state.apiBaseUrl || '',
-    clientToken: state.clientToken || '',
-    requestHeaders: state.requestHeaders || {},
-  });
-  state.initScript = buildInitScript(
-    localOrigin,
-    state.bootOutcome,
-    rendererRuntimeConfig.apiBaseUrl,
-    rendererRuntimeConfig.clientToken,
-    rendererRuntimeConfig.requestHeaders,
-  );
+  const rendererRuntimeConfig = buildRendererRuntimeConfig(url, { apiBaseUrl: state.apiBaseUrl || '', clientToken: state.clientToken || '', requestHeaders: state.requestHeaders || {} });
+  const { apiBaseUrl, clientToken, requestHeaders } = rendererRuntimeConfig;
+  state.initScript = buildInitScript(localOrigin, state.bootOutcome, apiBaseUrl, clientToken, requestHeaders);
   syncMainWindowInitScript(state.initScript);
-
   const mainWindow = state.mainWindow;
-  const earlyNavigation = state.earlyNavigation;
-  state.earlyNavigation = null;
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.__ocRuntimeConfig = rendererRuntimeConfig;
     mainWindow.__ocInitScript = state.initScript;
   }
   runtimeConfigGate.release();
+  return mainWindow;
+};
+
+const activateMainWindow = async (url, localOrigin, bootOutcome, runtimeConfig = {}) => {
+  state.startupResolved = true;
+  const earlyNavigation = state.earlyNavigation;
+  state.earlyNavigation = null;
+  const mainWindow = applyMainRuntimeConfig(url, localOrigin, bootOutcome, runtimeConfig);
+  const earlyLoaded = earlyNavigation?.window === mainWindow && earlyNavigation?.url === url
+    && (earlyNavigation.initScript === null || earlyNavigation.initScript === state.initScript);
+  localPreflight.releaseRequests(state.sidecarUrl ? new URL(state.sidecarUrl).origin : null);
   if (mainWindow && !mainWindow.isDestroyed()) {
-    if (earlyNavigation?.window === mainWindow && earlyNavigation.url === url) {
+    if (earlyLoaded) {
       await earlyNavigation.loaded;
     } else {
-      await navigateWindow(mainWindow, url, { allowAbort: true });
+      await navigateWindow(mainWindow, url, { allowAbort: true }).finally(() => localPreflight.endHold());
     }
     showWindow(mainWindow);
     mainWindow.focus();
@@ -2749,18 +2718,6 @@ const sessionRouteFromUrl = (raw) => {
   }
 };
 
-const withSessionRoute = (windowUrl, route) => {
-  if (!route) return windowUrl;
-  try {
-    const url = new URL(windowUrl);
-    url.searchParams.set('session', route.sessionId);
-    if (route.messageId) url.searchParams.set('message', route.messageId);
-    return url.toString();
-  } catch {
-    return windowUrl;
-  }
-};
-
 const findConfiguredHostForUrl = (raw) => {
   let origin;
   try {
@@ -2806,10 +2763,10 @@ const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = 
     existing.focus();
     if (!route) return;
     if (existing.webContents.isLoading() && existing.__ocHostWindowBaseUrl) {
-      await navigateWindow(existing, withSessionRoute(existing.__ocHostWindowBaseUrl, route), { allowAbort: true });
+      await navigateWindow(existing, withWindowRoute(existing.__ocHostWindowBaseUrl, route), { allowAbort: true });
       return;
     }
-    emitToWindow(existing, 'openchamber:open-session', route);
+    emitToWindow(existing, ...windowRouteEvent(route));
     return;
   }
 
@@ -2833,12 +2790,17 @@ const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = 
       requestHeaders: sanitizeRuntimeRequestHeaders(host.requestHeaders || {}),
     };
   }
-  const browserWindow = await createAdditionalWindow(withSessionRoute(windowUrl, route), { ...runtimeConfig, explicitRuntime: true });
+  const browserWindow = await createAdditionalWindow(withWindowRoute(windowUrl, route), { ...runtimeConfig, explicitRuntime: true });
   if (browserWindow) {
     browserWindow.__ocHostWindowId = host.id;
     browserWindow.__ocHostWindowBaseUrl = windowUrl;
   }
 };
+
+const trackerItemClicks = createTrackerItemClicks({
+  app, getMainWindow: () => state.mainWindow, showWindow, emitToWindow, openMainWindow, openHostWindow, hostRoutingContext, log,
+  isMainWindowReady: isMainWindowReadyForDeepLink,
+});
 
 const createAdditionalWindow = async (url, runtimeConfig = {}) => {
   if (!state.startupResolved || !url) return null;
@@ -3071,7 +3033,7 @@ const showSplashStatus = (text) => {
     if (!line) {
       line = document.createElement('div');
       line.id = 'oc-splash-status';
-      line.style.cssText = 'margin-top:16px;font-size:13px;opacity:0.7;max-width:80vw;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      line.style.cssText = 'font-size:13px;opacity:0.7;max-width:80vw;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
       stack.appendChild(line);
     }
     line.textContent = ${JSON.stringify(text)};
@@ -3098,6 +3060,9 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   const hmrApiUrl = `http://127.0.0.1:${hmrApiPort}`;
   const hmrUiUrl = `http://127.0.0.1:${hmrUiPort}`;
   const usePackagedUi = shouldUsePackagedUi();
+  if (onPlainLocalBoot && usePackagedUi && process.env.OPENCHAMBER_SKIP_LOCAL_SERVER !== '1' && isPlainLocalBoot()) {
+    onPlainLocalBoot(buildPackagedUiUrl('/index.html'));
+  }
   const skipLocalServer = await shouldSkipLocalServer();
   for (const line of describeStartupEnvironmentOverrides({
     skipLocalServer,
@@ -3111,9 +3076,6 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
     packagedUi: usePackagedUi,
     skipLocalServer,
   });
-  if (onPlainLocalBoot && usePackagedUi && !skipLocalServer && isPlainLocalBoot()) {
-    onPlainLocalBoot(buildPackagedUiUrl('/index.html'));
-  }
   const localUrl = skipLocalServer
     ? null
     : startupProbePlan.probeHmrApi && await waitForHealth(hmrApiUrl, 5_000, 100)
@@ -3691,6 +3653,7 @@ const contextWindows = createContextWindowController({ BrowserWindow, createBrow
 const handleInvoke = async (browserWindow, command, args = {}) => {
   assertDesktopCommandOpen(command); // GeoCode: see closed-commands.mjs
   if (contextWindows.handles(command)) return contextWindows.invoke(browserWindow, command, args);
+  if (browserPanelChallenges.handles(command)) return browserPanelChallenges.invoke(browserWindow, command, args);
   switch (command) {
     case 'desktop_collect_local_diagnostics':
       {
@@ -3956,6 +3919,15 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
         return { focused: false };
       }
       return { focused: true };
+    }
+
+    case 'desktop_browser_agent_action': {
+      const target = resolveBrowserPanelContents(args.webContentsId);
+      const request = browserAgentActionSchema.safeParse(args);
+      if (!request.success) throw new Error('An agent action mark needs active and a session id or null');
+      if (request.data.active) browserPanelAgentActions.start(target, request.data.sessionId ?? null);
+      else browserPanelAgentActions.end(target);
+      return { active: request.data.active };
     }
 
     case 'desktop_browser_drive': {
@@ -4713,6 +4685,8 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     case 'desktop_take_pending_extension_installs':
       if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
       return takePendingExtensionInstalls();
+    case 'desktop_take_pending_tracker_item':
+      return trackerItemClicks.take(browserWindow);
     case 'desktop_take_pending_session_links':
       if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
       mainWindowSessionLinkGate.documentAsked();
@@ -4731,6 +4705,9 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       await openHostWindow(host, parseSessionRoute(sessionId, messageId || null), { reuseOpenWindow: true });
       return { opened: true };
     }
+
+    case 'desktop_open_host_tracker_item':
+      return trackerItemClicks.openInHostWindow(args);
 
     case 'desktop_focus_main_window': {
       const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : '';
@@ -5104,74 +5081,6 @@ contextMenu({
   showCopyLink: true,
 });
 
-const loadUrlInsideWebContents = (contents, rawUrl, loadOptions) => {
-  try {
-    const url = new URL(rawUrl);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-    if (contents.isDestroyed()) return false;
-    void contents.loadURL(url.toString(), loadOptions).catch((error) => {
-      log.warn('[webview] failed to load popup URL in place:', error);
-    });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const browserPanelPopups = new WeakSet();
-const isBrowserPanelPopup = (browserWindow) => browserPanelPopups.has(browserWindow);
-
-const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
-  sandbox: true,
-  contextIsolation: true,
-  nodeIntegration: false,
-};
-
-const openBrowserPanelTab = (contents, { url, background, referrer }) => {
-  const host = contents.hostWebContents;
-  if (!host || host.isDestroyed()) {
-    loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
-    return;
-  }
-  host.send('openchamber:emit', {
-    event: 'openchamber:browser-panel-open-tab',
-    detail: { webContentsId: contents.id, url, background, referrer },
-  });
-};
-
-const trackBrowserPanelPopup = (contents, popup) => {
-  browserPanelPopups.add(popup);
-  popup.webContents.setWindowOpenHandler(({ url }) => {
-    loadUrlInsideWebContents(popup.webContents, url);
-    return { action: 'deny' };
-  });
-  const hostWindow = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-  if (!hostWindow) return;
-  const closePopup = () => {
-    if (!popup.isDestroyed()) popup.close();
-  };
-  hostWindow.once('closed', closePopup);
-  popup.once('closed', () => {
-    if (!hostWindow.isDestroyed()) hostWindow.removeListener('closed', closePopup);
-  });
-};
-
-// external: https://github.com/electron/electron/issues/45897 Restart non-POST popup navigation from main so it uses the panel session user agent.
-const loadBrowserPanelPopupWithPanelUserAgent = (popup, { url, referrer }) => {
-  const contents = popup.webContents;
-  contents.once('will-navigate', (event, navigationUrl) => {
-    if (navigationUrl !== url) return;
-    event.preventDefault();
-    setImmediate(() => {
-      if (contents.isDestroyed()) return;
-      loadUrlInsideWebContents(contents, url, {
-        userAgent: contents.session.getUserAgent(),
-        httpReferrer: referrer,
-      });
-    });
-  });
-};
-
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() === 'window') {
     guardAttachedWebviews(contents);
@@ -5196,36 +5105,7 @@ app.on('web-contents-created', (_event, contents) => {
     if (mouse.type === 'mouseUp') runBrowserPanelAction(contents, action);
   });
 
-  const isBrowsingPage = () => isBrowsingSession(contents.session);
-
-  contents.setWindowOpenHandler(({ url, disposition, postBody, referrer }) => {
-    const target = isBrowsingPage()
-      ? browserPanelWindowOpenTarget({ url, disposition, hasPostBody: Boolean(postBody) })
-      : 'in-place';
-    if (target === 'popup') {
-      const hostWindow = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          parent: hostWindow ?? undefined,
-          autoHideMenuBar: true,
-          webPreferences: BROWSER_PANEL_POPUP_WEB_PREFERENCES,
-        },
-        createWindow: (options) => {
-          const popup = new BrowserWindow(options);
-          trackBrowserPanelPopup(contents, popup);
-          if (!postBody) loadBrowserPanelPopupWithPanelUserAgent(popup, { url, referrer });
-          return popup.webContents;
-        },
-      };
-    }
-    if (target === 'tab' || target === 'background-tab') {
-      openBrowserPanelTab(contents, { url, background: target === 'background-tab', referrer });
-    } else if (target === 'in-place') {
-      loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
-    }
-    return { action: 'deny' };
-  });
+  browserPanelWindowOpen.attach(contents);
 });
 
 const isLocalSender = (webContents) => {
@@ -5272,14 +5152,15 @@ ipcMain.on('openchamber:take-safe-start', (event) => {
 });
 
 ipcMain.on('openchamber:read-runtime-config', (event) => {
-  event.returnValue = isRuntimeConfigFrame(event.senderFrame)
-    ? {
-      localOrigin: state.localOrigin || state.sidecarUrl || '',
-      apiBaseUrl: state.apiBaseUrl || state.sidecarUrl || '',
-      clientToken: state.clientToken || '',
-      requestHeaders: sanitizeRuntimeRequestHeaders(BrowserWindow.fromWebContents(event.sender)?.__ocRuntimeConfig?.requestHeaders || {}),
-    }
-    : null;
+  const senderWindow = BrowserWindow.fromWebContents(event.sender);
+  const windowConfig = senderWindow?.__ocRuntimeConfig;
+  event.returnValue = isRuntimeConfigFrame(event.senderFrame) ? {
+    localOrigin: state.localOrigin || state.sidecarUrl || '', apiBaseUrl: windowConfig?.apiBaseUrl || state.apiBaseUrl || state.sidecarUrl || '',
+    localServerStarted: Boolean(state.sidecarUrl),
+    clientToken: windowConfig ? windowConfig.clientToken || '' : state.clientToken || '',
+    requestHeaders: sanitizeRuntimeRequestHeaders(windowConfig?.requestHeaders || {}),
+    bootOutcome: !state.startupResolved && senderWindow === state.mainWindow ? state.bootOutcome ?? null : null,
+  } : null;
 });
 
 ipcMain.handle('openchamber:dialog:open', async (event, options) => {
@@ -5568,6 +5449,7 @@ app.on('before-quit', (event) => {
 });
 
 const handleSecondInstance = (argv) => {
+  log.info('[electron] second instance requested activation', { pid: process.pid });
   if (process.platform === 'win32' && Array.isArray(argv) && argv.includes('--mark-all-read')) {
     pendingMarkAllRead = true;
     if (mainWindowTrayActionsReady) {
@@ -5640,6 +5522,7 @@ app.whenReady().then(async () => {
   const isBackgroundStart = shouldStartInBackground(loginItemSettings);
   const mainWindowShown = isBackgroundStart ? null : showMainWindowWithSplash();
   log.info('[electron] app starting', {
+    pid: process.pid,
     version: APP_VERSION,
     packaged: app.isPackaged,
     platform: process.platform,

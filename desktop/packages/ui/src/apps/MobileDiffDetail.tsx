@@ -70,7 +70,9 @@ export const MobileDiffDetail: React.FC<{
   commentOrigin?: DiffCommentOrigin;
   targetLine?: { line: number; side: 'additions' | 'deletions'; nonce: number } | null;
   onTargetReached?: () => void;
-}> = ({ path, previousPath, subtitle, diff, staged = false, fileExists, unavailableReason = null, error = null, onBack, onRetry, onExpandContextRequest, pendingContextExpansion, contextLoading, commentOrigin, targetLine = null, onTargetReached }) => {
+  isReviewed?: boolean;
+  onToggleReviewed?: () => void;
+}> = ({ path, previousPath, subtitle, diff, staged = false, fileExists, unavailableReason = null, error = null, onBack, onRetry, onExpandContextRequest, pendingContextExpansion, contextLoading, commentOrigin, targetLine = null, onTargetReached, isReviewed = false, onToggleReviewed }) => {
   const { t } = useI18n();
   const language = React.useMemo(() => getLanguageFromExtension(path) || 'text', [path]);
   const wholeFileComment = useWholeFileComment({ fileLabel: path, origin: commentOrigin });
@@ -114,6 +116,21 @@ export const MobileDiffDetail: React.FC<{
         >
           <Icon name="chat-1" className="size-5" />
         </button>
+        {fileExists && onToggleReviewed && (
+          <button
+            type="button"
+            className={cn(
+              MOBILE_HEADER_BUTTON_CLASS,
+              isReviewed ? 'text-[var(--status-success)]' : 'text-muted-foreground',
+            )}
+            aria-label={isReviewed ? t('diffView.actions.unmarkReviewed') : t('diffView.actions.markReviewed')}
+            aria-pressed={isReviewed}
+            title={isReviewed ? t('diffView.actions.unmarkReviewed') : t('diffView.actions.markReviewed')}
+            onClick={onToggleReviewed}
+          >
+            <Icon name={isReviewed ? 'checkbox-circle' : 'checkbox-blank-circle'} className="size-5" />
+          </button>
+        )}
       </header>
       {wholeFileComment.cards}
       {wholeFileComment.editor}
