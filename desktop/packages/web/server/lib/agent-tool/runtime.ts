@@ -809,7 +809,7 @@ ${entries.join('')}    })${includeRender || includeSecret ? `
       followUserPrompts(ctx.event.subscribe({ types: ["session.inbox.delivery.changed", "session.inbox.delivered", "session.inbox.cancelled", "session.deleted"] }))
         .catch((error) => console.warn("[openchamber-agent-tool] stopped following the user's prompts:", error?.message ?? error))
     }` : ''}${includeKnowledge ? `
-    for (const name of ["context", "compaction", "generate"]) await ctx.session.hook(name, notePlanSaves)` : ''}${includeControl ? LEAD_COMPACTION_HOOK : ''}
+    for (const name of ["context", "compaction", "generate"]) await ctx.session.hook(name, notePlanSaves)` : ''}${includeControl && !closedInGeoCode() ? LEAD_COMPACTION_HOOK : ''}
   },
 }
 `;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see canLead
 import { toast } from '@/components/ui';
 import { Icon } from '@/components/icon/Icon';
 import { ArrowsMerge } from '@/components/icons/ArrowsMerge';
@@ -143,7 +144,7 @@ export function SessionActionsMenuItems({
   };
 
   const isLead = isLeadSession(session);
-  const canLead = !isVSCode && !archived && !isSubtaskSession && !isOperatorChildSession(session);
+  const canLead = !closedInGeoCode() && !isVSCode && !archived && !isSubtaskSession && !isOperatorChildSession(session); // GeoCode: leads are closed
   const toggleLead = () => {
     void setSessionLead(session.id, directory, !isLead).catch(() => toast.error(t('sessions.sidebar.session.lead.failed')));
   };

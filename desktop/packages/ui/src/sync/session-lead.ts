@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see setDraftLead
 
 import { opencodeClient } from "@/lib/opencode/client"
 import { ascendingId } from "@/lib/opencode/ids"
@@ -27,12 +28,14 @@ export async function setSessionLead(
 }
 
 export function setDraftLead(lead: boolean): void {
+  if (closedInGeoCode()) return // GeoCode: leads are closed
   const { newSessionDraft } = useSessionUIStore.getState()
   if (!newSessionDraft.open || (newSessionDraft.lead === true) === lead) return
   useSessionUIStore.setState({ newSessionDraft: { ...newSessionDraft, lead: lead ? true : undefined } })
 }
 
 export function openOrToggleLeadDraft(options?: { directoryOverride?: string | null }): void {
+  if (closedInGeoCode()) return // GeoCode: leads are closed
   const { currentSessionId, newSessionDraft, openNewSessionDraft } = useSessionUIStore.getState()
   if (!currentSessionId && newSessionDraft.open) {
     setDraftLead(newSessionDraft.lead !== true)

@@ -136,9 +136,11 @@ const SHORTCUT_GROUPS = {
     },
     {
       id: 'new_lead',
-      defaultBinding: 'mod+shift+alt+l',
-      customizable: true,
+      defaultBinding: UNASSIGNED_SHORTCUT, // GeoCode: leads are closed, so no key is taken and neither settings nor their search offer it
+      customizable: false,
+      /* --- GeoCode: one not offered has no label ---
       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.new_lead.label',
+      --- /GeoCode --- */
     },
     {
       id: 'new_mini_chat',

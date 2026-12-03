@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { SessionMetadata } from '../openchamber-sessions/session-metadata-store.js';
 import type { SessionMetadata as KnowledgeSessionMetadata } from '../session-knowledge/contracts.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see readLead
 
 export const DIGEST_LIMITS = Object.freeze({ needsYou: 3, now: 8, news: 5, suggestions: 3, itemLength: 300, options: 4, optionLength: 80 });
 
@@ -32,7 +33,7 @@ export type LeadQuestion = z.infer<typeof questionSchema>;
 export type LeadDigest = z.infer<typeof digestSchema>;
 export type Lead = z.infer<typeof leadSchema>;
 
-export const readLead = (metadata: SessionMetadata | KnowledgeSessionMetadata | null | undefined): Lead | null => metadataSchema.safeParse(metadata).data?.openchamber.lead ?? null;
+export const readLead = (metadata: SessionMetadata | KnowledgeSessionMetadata | null | undefined): Lead | null => closedInGeoCode() ? null : metadataSchema.safeParse(metadata).data?.openchamber.lead ?? null; // GeoCode: no session is a lead, so their brief, digest, rules and sleep compaction stay off
 
 const LINE_SECTIONS = ['now', 'news', 'suggestions'] as const;
 type LineSection = typeof LINE_SECTIONS[number];

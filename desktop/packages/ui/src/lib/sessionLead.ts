@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see readLead
 
 import { parseMetadata } from '@/lib/metadataParse';
 import type { Metadata, Session } from '@/lib/opencode/model';
@@ -70,7 +71,7 @@ const openchamberSchema = z.object({ openchamber: z.record(z.string(), z.json())
 
 type LeadDigest = z.infer<typeof digestSchema>;
 
-const readLead = (metadata: Metadata | undefined) => parseMetadata(leadSchema, metadata).data?.openchamber.lead ?? null;
+const readLead = (metadata: Metadata | undefined) => (closedInGeoCode() ? null : parseMetadata(leadSchema, metadata).data?.openchamber.lead ?? null); // GeoCode: no session is a lead, so the interface shows no lead's badge, digest or brief
 
 const readSessionLead = (session: Session | null | undefined) => (session?.parentID ? null : readLead(session?.metadata));
 

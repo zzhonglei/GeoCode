@@ -1,4 +1,5 @@
 import type React from 'react';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see new-lead
 
 import { Icon } from '@/components/icon/Icon';
 import { isVSCodeRuntime } from '@/lib/desktop';
@@ -49,7 +50,7 @@ export const createCommands = ({ t, run, startSession }: { t: ReturnType<typeof 
     searchText: t('commandPalette.item.newWorktreeDialog'),
     onSelect: run(openNewWorktreeDialog),
   },
-  ...(isVSCodeRuntime() ? [] : [{
+  ...(isVSCodeRuntime() || closedInGeoCode() ? [] : [{ // GeoCode: leads are closed
     id: 'new-lead',
     title: t('commandPalette.item.newLead'),
     icon: <Icon name="lead" className="me-2 h-4 w-4" />,

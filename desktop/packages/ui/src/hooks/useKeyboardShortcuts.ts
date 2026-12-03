@@ -1,4 +1,5 @@
 import React from 'react';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see new_lead
 import { stopCurrentOperation } from '@/sync/prompt-take-back';
 import { hasReceivedPages, useReceivedPagesStore } from '@/components/chat/sharePages/received/receivedPagesStore';
 import { isVimEditorEventTarget } from '@/lib/editorFocus';
@@ -228,7 +229,7 @@ export const useKeyboardShortcuts = () => {
       openNewSessionDraft();
     },
     new_lead: () => {
-      if (isVSCodeRuntime()) return false;
+      if (isVSCodeRuntime() || closedInGeoCode()) return false; // GeoCode: leads are closed
       useUIStore.getState().setSessionSwitcherOpen(false);
       openOrToggleLeadDraft(currentSessionId && currentDirectory ? { directoryOverride: currentDirectory } : undefined);
     },

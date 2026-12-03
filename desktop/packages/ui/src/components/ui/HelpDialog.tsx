@@ -134,12 +134,14 @@ export const HelpDialog: React.FC = () => {
           icon: "git-branch",
           keys: '',
         },
+        /* --- GeoCode: leads are closed ---
         {
           id: 'new_lead',
           descriptionKey: "helpDialog.item.createNewLead",
           icon: "lead",
           keys: '',
         },
+        --- /GeoCode --- */
         {
           id: 'open_draft_project_picker',
           icon: 'folder',
@@ -293,12 +295,12 @@ export const HelpDialog: React.FC = () => {
           icon: "palette",
           keys: '',
         },
-        /* --- GeoCode: the menu it opens is closed ---
         {
           id: 'toggle_reasoning_traces',
           icon: 'brain-ai-3',
           keys: '',
         },
+        /* --- GeoCode: the menu it opens is closed ---
         {
           id: 'toggle_services_menu',
           descriptionKey: 'helpDialog.item.toggleServicesMenu',

@@ -1,4 +1,5 @@
 import React from 'react';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see DraftKindToggle
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
@@ -13,7 +14,7 @@ export function DraftKindToggle({ compact = false }: { compact?: boolean }) {
     const descriptionId = React.useId();
     const lead = useSessionUIStore((state) => state.newSessionDraft.lead === true);
     const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
-    if (isVSCodeRuntime()) return null;
+    if (isVSCodeRuntime() || closedInGeoCode()) return null; // GeoCode: leads are closed
 
     const shortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('new_lead', shortcutOverrides), '');
     const optionClass = (active: boolean) => cn(

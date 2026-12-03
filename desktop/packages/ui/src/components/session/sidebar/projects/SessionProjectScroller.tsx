@@ -1,4 +1,5 @@
 import React from 'react';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see onNewLead
 import { CollapsedSessionActivityIndicator } from '../sessions/collapsedActivityIndicator';
 import {
   DndContext,
@@ -392,7 +393,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
           });
           actions.openNewSessionDraft({ selectedProjectId: project.id, directoryOverride: project.normalizedPath });
         }}
-        onNewLead={isVSCodeRuntime() ? undefined : () => {
+        onNewLead={isVSCodeRuntime() || closedInGeoCode() ? undefined : () => { // GeoCode: leads are closed
           prepareSessionProjectAction({
             projectId: project.id,
             mobileVariant: view.mobileVariant,
