@@ -17,7 +17,7 @@ const published = async () =>
 
 // Guards against an authorization server refusing GeoCode: it fetches the client ID and requires the document there to
 // name that same address. The callback a login sends and the names a dynamic registration gives are checked against
-// the document in mcp-oauth.test.ts.
+// the document in mcp/oauth.test.ts.
 test("the client ID the kernel sends is the address of GeoCode's published document", async () => {
   const document = await published()
   expect(document.client_id).toBe(McpOAuth.CLIENT_METADATA_URL)

@@ -1,6 +1,6 @@
 import type { FileSystem } from "@opencode/core/filesystem"
 import { describe, expect } from "bun:test"
-import { Duration, Effect, Layer, LayerMap, RcMap } from "effect"
+import { Duration, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { LayerNode } from "@opencode/util/effect/layer-node"
@@ -29,7 +29,7 @@ const locations = Layer.effect(
   LocationServiceMap.Service,
   Effect.gen(function* () {
     const bus = yield* Bus.Service
-    const map = yield* LayerMap.make(
+    const map = yield* LocationServiceMap.make(
       (ref: Location.Ref) =>
         // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
         Layer.mergeAll(
@@ -125,11 +125,11 @@ describe("GeoCode: a geographic run and idle eviction", () => {
       for (let step = 0; step < 70; step++) yield* TestClock.adjust("1 minute")
       expect(stopped.current).toBe(false)
       expect(Array.from(yield* execution.active)).toEqual([sessionID])
-      expect(yield* RcMap.has(locations.rcMap, ref)).toBe(true)
+      expect(yield* locations.has(ref)).toBe(true)
 
       yield* execution.interrupt(sessionID).pipe(Effect.andThen(execution.awaitIdle(sessionID)))
       for (let step = 0; step < 65; step++) yield* TestClock.adjust("1 minute")
-      expect(yield* RcMap.has(locations.rcMap, ref)).toBe(false)
+      expect(yield* locations.has(ref)).toBe(false)
     }),
   )
 
@@ -176,11 +176,11 @@ describe("GeoCode: a geographic run and idle eviction", () => {
 
       for (let step = 0; step < 70; step++) yield* TestClock.adjust("1 minute")
       expect(Array.from(yield* execution.active)).toEqual([])
-      expect(yield* RcMap.has(locations.rcMap, ref)).toBe(true)
+      expect(yield* locations.has(ref)).toBe(true)
 
       yield* jobs.cancel(job.id).pipe(Effect.ignore)
       for (let step = 0; step < 65; step++) yield* TestClock.adjust("1 minute")
-      expect(yield* RcMap.has(locations.rcMap, ref)).toBe(false)
+      expect(yield* locations.has(ref)).toBe(false)
     }),
   )
 })

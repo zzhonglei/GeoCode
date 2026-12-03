@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect } from "bun:test"
 import path from "node:path"
 import { ToolFailure } from "@opencode/ai/effect"
 import type { MCPEditor } from "@opencode/plugin/effect/mcp"
-import { Duration, Effect, Exit, Fiber, Layer, LayerMap, Schema, Types } from "effect"
+import { Duration, Effect, Exit, Fiber, Layer, Schema, Types } from "effect"
 import { Agent } from "@opencode/core/agent"
 import { Config } from "@opencode/core/config"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -77,7 +77,7 @@ const configs = new Map<string, unknown>()
 const kernels = Layer.effect(
   LocationServiceMap.Service,
   Effect.gen(function* () {
-    const map = yield* LayerMap.make(
+    const map = yield* LocationServiceMap.make(
       (ref: Location.Ref) => Instance.layer(ref, { discovery: false, replacements: bindings(ref) }),
       { idleTimeToLive: Duration.infinity },
     )

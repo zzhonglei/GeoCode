@@ -3,6 +3,7 @@ export * as GeoCodeProfile from "./profile"
 import path from "path"
 import { Effect, Layer } from "effect"
 import { App } from "@opencode/core/app"
+import { Bus } from "@opencode/core/bus"
 import { Config } from "@opencode/core/config"
 import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
 import { Watcher } from "@opencode/core/filesystem/watcher"
@@ -75,7 +76,7 @@ const globalFlags = (file: string | undefined) => {
         ),
       ),
     ),
-    deps: [App.node, Config.node, Global.node],
+    deps: [App.node, Config.node, Global.node, Bus.node],
   })
 }
 

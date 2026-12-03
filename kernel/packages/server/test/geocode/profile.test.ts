@@ -203,8 +203,10 @@ it.live("GeoCode: sends no notification to a phone, even one registered", () =>
     const sessionID = Session.ID.make("ses_geocode_push")
     yield* (yield* PushSender.Service).send({
       id: sessionID,
-      type: "session.idle",
+      type: "turn",
       sessionID,
+      directory: "/work/landcover",
+      time: Date.now(),
       title: "Reproject the land cover",
       body: "Finished",
       data: { outcome: "succeeded" },
