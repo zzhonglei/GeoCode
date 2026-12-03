@@ -13,10 +13,12 @@ import { fileArtifactsI18n } from './file-artifacts.i18n';
 import { fileContentSearchI18n } from './file-content-search.i18n';
 import { fileEditorAidsI18n } from './file-editor-aids.i18n';
 import { htmlRenderI18n } from './html-render.i18n';
+import { browserAuthI18n } from './browser-auth.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { updateDialogCanaryI18n } from './update-dialog-canary.i18n'; import { updateIdleI18n } from './update-idle.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { connectionUnavailableI18n } from './connection-unavailable.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -63,6 +65,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { diffReviewedI18n } from './diff-reviewed.i18n';
 import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
@@ -131,13 +134,12 @@ export const dict: Record<I18nKey, string> = {
   'commitComparison.loadError': 'Не вдалося завантажити коміти',
   'commitComparison.noCommits': 'Комітів не знайдено',
   'commitComparison.emptyDiff': 'У цьому коміті немає змін',
-  'chat.liveActivity.title': 'Дії',
-  'chat.liveActivity.moreRows': 'Ще {count}',
   'chat.liveActivity.changedFile': 'Змінено {count} файл',
   'chat.liveActivity.changedFiles': 'Змінено файлів: {count}',
-  'chat.liveActivity.explored': 'Досліджено кодову базу',
+  'chat.liveActivity.working': 'Працює…',
   'chat.liveActivity.ranCommand': 'Виконано {count} команду',
   'chat.liveActivity.ranCommands': 'Виконано команд: {count}',
+  'chat.liveActivity.explored': 'Досліджено кодову базу',
   'chat.liveActivity.researched': 'Проведено пошук в інтернеті',
   'chat.liveActivity.usedSubagent': 'Залучено {count} сабагента',
   'chat.liveActivity.usedSubagents': 'Залучено сабагентів: {count}',
@@ -228,10 +230,12 @@ export const dict: Record<I18nKey, string> = {
   ...fileContentSearchI18n.uk,
   ...fileEditorAidsI18n.uk,
   ...htmlRenderI18n.uk,
+  ...browserAuthI18n.uk,
   ...documentToolbarI18n.uk,
   ...uiBlocksI18n.uk,
   ...updateDialogCanaryI18n.uk, ...updateIdleI18n.uk,
   ...aboutReleaseNotesI18n.uk,
+  ...connectionUnavailableI18n.uk,
   ...updateCheckErrorsI18n.uk,
   ...secretRequestI18n.uk,
   ...questionsInChatI18n.uk,
@@ -277,6 +281,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.uk,
   ...integrationsCatalogI18n['uk'],
   ...diffFindI18n['uk'],
+  ...diffReviewedI18n['uk'],
   ...contextWindowI18n['uk'],
   ...markdownOutlineI18n['uk'],
   ...markdownGithubI18n['uk'],
@@ -881,6 +886,7 @@ export const dict: Record<I18nKey, string> = {
   "sessions.sidebar.session.export.dialog.confirm": "Експортувати",
   "sessions.sidebar.session.status.active": "Сесія активна",
   "sessions.sidebar.session.status.unread": "Непрочитані оновлення",
+  'sessions.sidebar.session.status.failed': 'Останній хід завершився помилкою',
   "sessions.sidebar.session.status.backgroundSubagent": "Субагент працює у фоні",
   "sessions.sidebar.session.status.backgroundCommand": "Команда працює у фоні",
   "sessions.sidebar.session.status.backgroundImage": "Картинка генерується у фоні",
@@ -1669,6 +1675,7 @@ export const dict: Record<I18nKey, string> = {
   "contextPanel.browser.crashed": "Ця сторінка перестала відповідати",
   "contextPanel.browser.crashedHint": "Сторінка аварійно завершувалась кілька разів поспіль. Перезавантажте, щоб спробувати ще раз.",
   "contextPanel.browser.devServers.title": "Запущені dev-сервери",
+  "contextPanel.browser.devServers.otherFolders": "Інші",
   "projectActions.toast.multipleServers": "Запустилося кілька серверів — оберіть у панелі браузера",
   "contextPanel.browser.devServers.justStarted": "Щойно запущені",
   "contextPanel.browser.devServers.unavailable": "Не вдалося перевірити запущені dev-сервери.",

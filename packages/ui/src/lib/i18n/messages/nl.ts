@@ -12,10 +12,12 @@ import { fileArtifactsI18n } from './file-artifacts.i18n';
 import { fileContentSearchI18n } from './file-content-search.i18n';
 import { fileEditorAidsI18n } from './file-editor-aids.i18n';
 import { htmlRenderI18n } from './html-render.i18n';
+import { browserAuthI18n } from './browser-auth.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { updateDialogCanaryI18n } from './update-dialog-canary.i18n'; import { updateIdleI18n } from './update-idle.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { connectionUnavailableI18n } from './connection-unavailable.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -62,6 +64,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { diffReviewedI18n } from './diff-reviewed.i18n';
 import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
@@ -130,13 +133,12 @@ export const dict = {
   'commitComparison.loadError': 'Kan commits niet laden',
   'commitComparison.noCommits': 'Geen commits gevonden',
   'commitComparison.emptyDiff': 'Geen wijzigingen in deze commit',
-  'chat.liveActivity.title': 'Activiteit',
-  'chat.liveActivity.moreRows': '+{count} meer',
   'chat.liveActivity.changedFile': '{count} bestand gewijzigd',
   'chat.liveActivity.changedFiles': '{count} bestanden gewijzigd',
-  'chat.liveActivity.explored': 'Codebase verkend',
+  'chat.liveActivity.working': 'Bezig…',
   'chat.liveActivity.ranCommand': '{count} opdracht uitgevoerd',
   'chat.liveActivity.ranCommands': '{count} opdrachten uitgevoerd',
+  'chat.liveActivity.explored': 'Codebase verkend',
   'chat.liveActivity.researched': 'Web doorzocht',
   'chat.liveActivity.usedSubagent': '{count} subagent gebruikt',
   'chat.liveActivity.usedSubagents': '{count} subagents gebruikt',
@@ -217,10 +219,12 @@ export const dict = {
   ...fileContentSearchI18n.nl,
   ...fileEditorAidsI18n.nl,
   ...htmlRenderI18n.nl,
+  ...browserAuthI18n.nl,
   ...documentToolbarI18n.nl,
   ...uiBlocksI18n.nl,
   ...updateDialogCanaryI18n.nl, ...updateIdleI18n.nl,
   ...aboutReleaseNotesI18n.nl,
+  ...connectionUnavailableI18n.nl,
   ...updateCheckErrorsI18n.nl,
   ...secretRequestI18n.nl,
   ...questionsInChatI18n.nl,
@@ -266,6 +270,7 @@ export const dict = {
   ...pluginsGridI18n.nl,
   ...integrationsCatalogI18n['nl'],
   ...diffFindI18n['nl'],
+  ...diffReviewedI18n['nl'],
   ...contextWindowI18n['nl'],
   ...markdownOutlineI18n['nl'],
   ...markdownGithubI18n['nl'],
@@ -871,6 +876,7 @@ export const dict = {
   'sessions.sidebar.session.export.dialog.confirm': 'Exporteren',
   'sessions.sidebar.session.status.active': 'Sessie actief',
   'sessions.sidebar.session.status.unread': 'Ongelezen updates',
+  'sessions.sidebar.session.status.failed': 'Laatste beurt mislukt',
   'sessions.sidebar.session.status.backgroundSubagent': 'Subagent draait op de achtergrond',
   'sessions.sidebar.session.status.backgroundCommand': 'Opdracht draait op de achtergrond',
   'sessions.sidebar.session.status.backgroundImage': 'Afbeelding wordt op de achtergrond gemaakt',
@@ -1673,6 +1679,7 @@ export const dict = {
   'contextPanel.browser.crashed': 'Deze pagina reageert niet meer',
   'contextPanel.browser.crashedHint': 'De pagina is meerdere keren vastgelopen. Herlaad om het opnieuw te proberen.',
   'contextPanel.browser.devServers.title': 'Actieve dev servers',
+  'contextPanel.browser.devServers.otherFolders': 'Overig',
   'projectActions.toast.multipleServers': 'Meerdere servers gestart — kies er een in het browserpaneel',
   'contextPanel.browser.devServers.justStarted': 'Net gestart',
   'contextPanel.browser.devServers.unavailable': 'Kan niet controleren welke dev servers actief zijn.',

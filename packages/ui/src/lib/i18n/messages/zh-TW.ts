@@ -13,10 +13,12 @@ import { fileArtifactsI18n } from './file-artifacts.i18n';
 import { fileContentSearchI18n } from './file-content-search.i18n';
 import { fileEditorAidsI18n } from './file-editor-aids.i18n';
 import { htmlRenderI18n } from './html-render.i18n';
+import { browserAuthI18n } from './browser-auth.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { updateDialogCanaryI18n } from './update-dialog-canary.i18n'; import { updateIdleI18n } from './update-idle.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { connectionUnavailableI18n } from './connection-unavailable.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -63,6 +65,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { diffReviewedI18n } from './diff-reviewed.i18n';
 import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
@@ -131,13 +134,12 @@ export const dict: Record<I18nKey, string> = {
   'commitComparison.loadError': '無法載入提交',
   'commitComparison.noCommits': '找不到提交',
   'commitComparison.emptyDiff': '此提交沒有變更',
-  'chat.liveActivity.title': '活動',
-  'chat.liveActivity.moreRows': '還有 {count} 項',
   'chat.liveActivity.changedFile': '變更了 {count} 個檔案',
   'chat.liveActivity.changedFiles': '變更了 {count} 個檔案',
-  'chat.liveActivity.explored': '探索了程式碼庫',
+  'chat.liveActivity.working': '工作中…',
   'chat.liveActivity.ranCommand': '執行了 {count} 條命令',
   'chat.liveActivity.ranCommands': '執行了 {count} 條命令',
+  'chat.liveActivity.explored': '探索了程式碼庫',
   'chat.liveActivity.researched': '進行了網路研究',
   'chat.liveActivity.usedSubagent': '使用了 {count} 個子代理',
   'chat.liveActivity.usedSubagents': '使用了 {count} 個子代理',
@@ -218,10 +220,12 @@ export const dict: Record<I18nKey, string> = {
   ...fileContentSearchI18n['zh-TW'],
   ...fileEditorAidsI18n['zh-TW'],
   ...htmlRenderI18n['zh-TW'],
+  ...browserAuthI18n['zh-TW'],
   ...documentToolbarI18n['zh-TW'],
   ...uiBlocksI18n['zh-TW'],
   ...updateDialogCanaryI18n['zh-TW'], ...updateIdleI18n['zh-TW'],
   ...aboutReleaseNotesI18n['zh-TW'],
+  ...connectionUnavailableI18n['zh-TW'],
   ...updateCheckErrorsI18n['zh-TW'],
   ...secretRequestI18n['zh-TW'],
   ...questionsInChatI18n['zh-TW'],
@@ -267,6 +271,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n['zh-TW'],
   ...integrationsCatalogI18n['zh-TW'],
   ...diffFindI18n['zh-TW'],
+  ...diffReviewedI18n['zh-TW'],
   ...contextWindowI18n['zh-TW'],
   ...markdownOutlineI18n['zh-TW'],
   ...markdownGithubI18n['zh-TW'],
@@ -897,6 +902,7 @@ export const dict: Record<I18nKey, string> = {
   'sessions.sidebar.session.export.dialog.confirm': '匯出',
   'sessions.sidebar.session.status.active': '會話活躍中',
   'sessions.sidebar.session.status.unread': '有未讀更新',
+  'sessions.sidebar.session.status.failed': '上一輪失敗',
   'sessions.sidebar.session.status.backgroundSubagent': '子代理程式正在背景執行',
   'sessions.sidebar.session.status.backgroundCommand': '指令正在背景執行',
   'sessions.sidebar.session.status.backgroundImage': '圖片正在背景產生',
@@ -1698,6 +1704,7 @@ export const dict: Record<I18nKey, string> = {
   'contextPanel.browser.crashed': '此頁面已停止回應',
   'contextPanel.browser.crashedHint': '頁面反覆當機。請重新載入後再試。',
   'contextPanel.browser.devServers.title': '執行中的開發伺服器',
+  'contextPanel.browser.devServers.otherFolders': '其他',
   'projectActions.toast.multipleServers': '啟動了多個伺服器 — 請在瀏覽器面板中選擇',
   'contextPanel.browser.devServers.justStarted': '剛剛啟動',
   'contextPanel.browser.devServers.unavailable': '無法檢查執行中的開發伺服器。',

@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { randomUUID } from 'crypto';
 import { getProviderSources, getStoredProviderConfig, readConfig, readConfigLayers, upsertProviderConfig } from './opencodeConfig';
+import { providerRemovePayloadSchema, removeProviderFromAllLayers } from './providerRemoval';
 import { readInheritedProviderCanonical } from '../../web/server/lib/opencode/inherited-canonical.js';
 import { getProviderAuth } from './opencodeAuth';
 import { OpenCode } from '@opencode/client';
@@ -19,6 +20,7 @@ import { resolveWorkspaceFolders } from './workspaceResolver';
 import { fileSidesFromFullPatch, isFileDeletionPatch, reconstructOriginalContentFromPatch } from './patchReconstruction';
 import type { BridgeContext, BridgeResponse } from './bridge';
 import { ENTERPRISE_MODE_ERROR, isEnterpriseMode, publicEnterprisePolicy } from '../../web/server/lib/enterprise-mode.js';
+import { isDoNotTrackSet, isUsageReportingAllowed } from '../../web/server/lib/usage-reporting.js';
 import { discoverProviderModels } from './model-discovery';
 import { openCodeTrust } from './opencodeTrust';
 import {
@@ -271,7 +273,7 @@ export async function handleSystemBridgeMessage(
     }
 
     case 'api:openchamber:enterprise-policy': {
-      return { id, type, success: true, data: publicEnterprisePolicy() };
+      return { id, type, success: true, data: { ...publicEnterprisePolicy(), doNotTrack: isDoNotTrackSet() } };
     }
 
     case 'api:openchamber:update-check': {
@@ -292,7 +294,7 @@ export async function handleSystemBridgeMessage(
         const archRaw = typeof body.arch === 'string' && body.arch.trim().length > 0
           ? body.arch.trim()
           : os.arch();
-        const reportUsage = body.reportUsage !== false && !isEnterpriseMode();
+        const reportUsage = isUsageReportingAllowed(typeof body.reportUsage === 'boolean' ? body.reportUsage : undefined);
 
         const requestBody = {
           appType: 'vscode',
@@ -534,6 +536,26 @@ export async function handleSystemBridgeMessage(
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
         return { id, type, success: false, error: errorMessage };
+      }
+    }
+
+    case 'api:provider:remove': {
+      const { providerId, directory } = providerRemovePayloadSchema.safeParse(payload).data ?? {};
+      if (!providerId) {
+        return { id, type, success: false, error: 'Provider ID is required' };
+      }
+      if (isEnterpriseMode()) {
+        return { id, type, success: false, error: ENTERPRISE_MODE_ERROR };
+      }
+      try {
+        const workingDirectory = typeof directory === 'string' && directory.trim().length > 0
+          ? directory.trim()
+          : ctx?.manager?.getWorkingDirectory();
+        const removed = removeProviderFromAllLayers(providerId, workingDirectory);
+        if (removed) await ctx?.manager?.restart();
+        return { id, type, success: true, data: { success: true, removed } };
+      } catch (error) {
+        return { id, type, success: false, error: error instanceof Error ? error.message : String(error) };
       }
     }
 

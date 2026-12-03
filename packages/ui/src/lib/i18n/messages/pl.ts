@@ -13,10 +13,12 @@ import { fileArtifactsI18n } from './file-artifacts.i18n';
 import { fileContentSearchI18n } from './file-content-search.i18n';
 import { fileEditorAidsI18n } from './file-editor-aids.i18n';
 import { htmlRenderI18n } from './html-render.i18n';
+import { browserAuthI18n } from './browser-auth.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { updateDialogCanaryI18n } from './update-dialog-canary.i18n'; import { updateIdleI18n } from './update-idle.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { connectionUnavailableI18n } from './connection-unavailable.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -63,6 +65,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { diffReviewedI18n } from './diff-reviewed.i18n';
 import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
@@ -131,13 +134,12 @@ export const dict: Record<I18nKey, string> = {
   'commitComparison.loadError': 'Nie udało się wczytać commitów',
   'commitComparison.noCommits': 'Nie znaleziono commitów',
   'commitComparison.emptyDiff': 'Brak zmian w tym commicie',
-  'chat.liveActivity.title': 'Aktywność',
-  'chat.liveActivity.moreRows': '+{count} więcej',
   'chat.liveActivity.changedFile': 'Zmieniono {count} plik',
   'chat.liveActivity.changedFiles': 'Zmienione pliki: {count}',
-  'chat.liveActivity.explored': 'Przeanalizowano bazę kodu',
+  'chat.liveActivity.working': 'Pracuje…',
   'chat.liveActivity.ranCommand': 'Wykonano {count} polecenie',
   'chat.liveActivity.ranCommands': 'Wykonane polecenia: {count}',
+  'chat.liveActivity.explored': 'Przeanalizowano bazę kodu',
   'chat.liveActivity.researched': 'Przeszukano internet',
   'chat.liveActivity.usedSubagent': 'Użyto {count} subagenta',
   'chat.liveActivity.usedSubagents': 'Użyci subagenci: {count}',
@@ -218,10 +220,12 @@ export const dict: Record<I18nKey, string> = {
   ...fileContentSearchI18n.pl,
   ...fileEditorAidsI18n.pl,
   ...htmlRenderI18n.pl,
+  ...browserAuthI18n.pl,
   ...documentToolbarI18n.pl,
   ...uiBlocksI18n.pl,
   ...updateDialogCanaryI18n.pl, ...updateIdleI18n.pl,
   ...aboutReleaseNotesI18n.pl,
+  ...connectionUnavailableI18n.pl,
   ...updateCheckErrorsI18n.pl,
   ...secretRequestI18n.pl,
   ...questionsInChatI18n.pl,
@@ -267,6 +271,7 @@ export const dict: Record<I18nKey, string> = {
   ...pluginsGridI18n.pl,
   ...integrationsCatalogI18n['pl'],
   ...diffFindI18n['pl'],
+  ...diffReviewedI18n['pl'],
   ...contextWindowI18n['pl'],
   ...markdownOutlineI18n['pl'],
   ...markdownGithubI18n['pl'],
@@ -877,6 +882,7 @@ export const dict: Record<I18nKey, string> = {
   'sessions.sidebar.session.export.dialog.confirm': 'Eksportuj',
   'sessions.sidebar.session.status.active': 'Sesja aktywna',
   'sessions.sidebar.session.status.unread': 'Nieprzeczytane aktualizacje',
+  'sessions.sidebar.session.status.failed': 'Ostatnia tura nie powiodła się',
   'sessions.sidebar.session.status.backgroundSubagent': 'Subagent działa w tle',
   'sessions.sidebar.session.status.backgroundCommand': 'Polecenie działa w tle',
   'sessions.sidebar.session.status.backgroundImage': 'Obraz generuje się w tle',
@@ -2046,6 +2052,7 @@ export const dict: Record<I18nKey, string> = {
   'contextPanel.browser.crashed': 'Ta strona przestała odpowiadać',
   'contextPanel.browser.crashedHint': 'Strona kilkakrotnie uległa awarii. Odśwież, aby spróbować ponownie.',
   'contextPanel.browser.devServers.title': 'Działające serwery deweloperskie',
+  'contextPanel.browser.devServers.otherFolders': 'Inne',
   'projectActions.toast.multipleServers': 'Uruchomiło się kilka serwerów — wybierz jeden w panelu przeglądarki',
   'contextPanel.browser.devServers.justStarted': 'Właśnie uruchomione',
   'contextPanel.browser.devServers.unavailable': 'Nie udało się sprawdzić działających serwerów deweloperskich.',

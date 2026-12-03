@@ -12,10 +12,12 @@ import { fileArtifactsI18n } from './file-artifacts.i18n';
 import { fileContentSearchI18n } from './file-content-search.i18n';
 import { fileEditorAidsI18n } from './file-editor-aids.i18n';
 import { htmlRenderI18n } from './html-render.i18n';
+import { browserAuthI18n } from './browser-auth.i18n';
 import { documentToolbarI18n } from './document-toolbar.i18n';
 import { uiBlocksI18n } from './ui-blocks.i18n';
 import { updateDialogCanaryI18n } from './update-dialog-canary.i18n'; import { updateIdleI18n } from './update-idle.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
+import { connectionUnavailableI18n } from './connection-unavailable.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -62,6 +64,7 @@ import { mcpGridI18n } from './mcp-grid.i18n';
 import { pluginsGridI18n } from './plugins-grid.i18n';
 import { integrationsCatalogI18n } from './integrations-catalog.i18n';
 import { diffFindI18n } from './diff-find.i18n';
+import { diffReviewedI18n } from './diff-reviewed.i18n';
 import { contextWindowI18n } from './context-window.i18n';
 import { markdownOutlineI18n } from './markdown-outline.i18n';
 import { markdownGithubI18n } from './markdown-github.i18n';
@@ -130,13 +133,12 @@ export const dict = {
   'commitComparison.loadError': 'Commits konnten nicht geladen werden',
   'commitComparison.noCommits': 'Keine Commits gefunden',
   'commitComparison.emptyDiff': 'Keine Änderungen in diesem Commit',
-  'chat.liveActivity.title': 'Aktivität',
-  'chat.liveActivity.moreRows': '+{count} weitere',
   'chat.liveActivity.changedFile': '{count} Datei geändert',
   'chat.liveActivity.changedFiles': '{count} Dateien geändert',
-  'chat.liveActivity.explored': 'Codebasis untersucht',
+  'chat.liveActivity.working': 'Arbeitet…',
   'chat.liveActivity.ranCommand': '{count} Befehl ausgeführt',
   'chat.liveActivity.ranCommands': '{count} Befehle ausgeführt',
+  'chat.liveActivity.explored': 'Codebasis untersucht',
   'chat.liveActivity.researched': 'Im Web recherchiert',
   'chat.liveActivity.usedSubagent': '{count} Unteragent eingesetzt',
   'chat.liveActivity.usedSubagents': '{count} Unteragenten eingesetzt',
@@ -217,10 +219,12 @@ export const dict = {
   ...fileContentSearchI18n.de,
   ...fileEditorAidsI18n.de,
   ...htmlRenderI18n.de,
+  ...browserAuthI18n.de,
   ...documentToolbarI18n.de,
   ...uiBlocksI18n.de,
   ...updateDialogCanaryI18n.de, ...updateIdleI18n.de,
   ...aboutReleaseNotesI18n.de,
+  ...connectionUnavailableI18n.de,
   ...updateCheckErrorsI18n.de,
   ...secretRequestI18n.de,
   ...questionsInChatI18n.de,
@@ -266,6 +270,7 @@ export const dict = {
   ...pluginsGridI18n.de,
   ...integrationsCatalogI18n['de'],
   ...diffFindI18n['de'],
+  ...diffReviewedI18n['de'],
   ...contextWindowI18n['de'],
   ...markdownOutlineI18n['de'],
   ...markdownGithubI18n['de'],
@@ -783,6 +788,7 @@ export const dict = {
   'sessions.sidebar.session.export.dialog.confirm': 'Exportieren',
   'sessions.sidebar.session.status.active': 'Sitzung aktiv',
   'sessions.sidebar.session.status.unread': 'Ungelesene Updates',
+  'sessions.sidebar.session.status.failed': 'Letzter Durchlauf fehlgeschlagen',
   'sessions.sidebar.session.status.backgroundSubagent': 'Subagent läuft im Hintergrund',
   'sessions.sidebar.session.status.backgroundCommand': 'Befehl läuft im Hintergrund',
   'sessions.sidebar.session.status.backgroundImage': 'Bild wird im Hintergrund erstellt',
@@ -1418,6 +1424,7 @@ export const dict = {
   'contextPanel.browser.crashed': 'Diese Seite reagiert nicht mehr',
   'contextPanel.browser.crashedHint': 'Die Seite ist mehrfach abgestürzt. Lade neu, um es erneut zu versuchen.',
   'contextPanel.browser.devServers.title': 'Laufende Dev-Server',
+  'contextPanel.browser.devServers.otherFolders': 'Andere',
   'projectActions.toast.multipleServers': 'Mehrere Server gestartet — wähle einen im Browser-Panel',
   'contextPanel.browser.devServers.justStarted': 'Gerade gestartet',
   'contextPanel.browser.devServers.unavailable': 'Laufende Dev-Server konnten nicht geprüft werden.',

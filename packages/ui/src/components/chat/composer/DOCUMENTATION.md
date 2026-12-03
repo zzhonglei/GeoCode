@@ -725,6 +725,30 @@ current text; the revision makes the editor write a value equal to the one it
 last rendered with, which happens because typing no longer renders it (type
 after a render, then the app restores the text of that render).
 
+### Why a draft switch empties the undo history
+
+One CodeMirror view serves every session, so its undo history recorded the
+write that swapped one session's draft for another: Cmd+Z right after a switch
+put the previous session's text into this one, and walking undo and redo went
+through other sessions' drafts. `setMessage(text, { otherDraft: true })` bumps
+`historyRevision`, and the editor writes the text, then empties its history
+(`emptyUndoHistory`: CodeMirror keeps a history field through a reconfigure
+that still includes it, so the history compartment is reconfigured to nothing
+and back).
+The draft switch in `useComposerDraft` passes it, except when the draft on
+screen moves to a new identity (a new-session draft becoming its session, a
+`/btw` draft reaching its fork through `migrateDraft`), so undo of what was
+just typed survives. A parallel-composer variant passes it when it is added
+(the copy starts with the same text), switched to, or replaces the removed one
+on screen. The revision the history was last emptied for lives in the view
+store next to the retained view, so a remount (the mobile composer collapsing)
+still empties the history the view brought along. Every other app write (a
+completion, a chip, a restored send) stays in the history and undoes as an
+edit. Keeping one history per draft and swapping it on a switch was the
+alternative; CodeMirror can only restore a history by rebuilding the whole
+editor state, which a switch would then pay for, and undo of edits made before
+leaving a session is not something a user expects after coming back to it.
+
 A glass surface never carries its own shadow: the shadow sits on a wrapper
 (or the glass moves to an inner layer). Chromium grows a backdrop-filter
 layer by the shadow's blur, and that band painted a flat grey strip over
@@ -1229,7 +1253,13 @@ DOM-only tests cannot verify these.
 
 `editor/` wraps CodeMirror. The document is a plain string: `getValue()` is
 exactly what gets sent, so nothing downstream serializes a rich document model
-back into a prompt.
+back into a prompt. `.cm-content` reserves a physical 12px right gutter inside
+`.cm-scroller` (wider than `OverlayScrollbar`'s 10px vertical thumb hit area) so
+RTL lines and full LTR lines stay clickable clear of the scrollbar; callers that
+frame the composer (`renderComposerForm`, `MobileCommentComposer`) keep their
+right host padding at 0 so the scrollbar sits in that gutter instead of inset
+over the text. `hostMouseDown` ignores presses on `[data-overlay-scrollbar-thumb]`
+so dragging the scrollbar leaves the caret where it is.
 
 ### Why word gestures share a script-aware boundary
 
@@ -1391,13 +1421,27 @@ Do not dilute it again or substitute the primary action color. Both composer
 caret paths follow the elevated field foreground; the file editor/terminal cursor
 color may belong to a different background. The iOS system overlay owns its visible selection fill.
 
-The content element keeps the existing correction policy: on in the mobile UI,
-off elsewhere. CodeMirror also reads the attribute and reverts Apple and
+The content element keeps the existing correction policy: on in the mobile UI
+and on Windows, off elsewhere. CodeMirror also reads the attribute and reverts Apple and
 Android's insert-period-on-double-space only when its value is exactly `off`.
 `editor/autocorrect.ts` uses the HTML standard's
 [ASCII case-insensitive `autocorrect` keywords](https://html.spec.whatwg.org/multipage/interaction.html#attr-autocorrect)
-to keep desktop word correction off while avoiding that CodeMirror-only
+to keep word correction off on desktop other than Windows while avoiding that CodeMirror-only
 revert. Its platform checks deliberately match CodeMirror's own browser flags.
+
+### Why Windows keeps autocorrect on
+
+Windows text suggestions on a physical keyboard replace a half-typed word by
+selecting it and inserting the suggestion. In a field with `autocorrect="off"`,
+which CodeMirror sets by default, Chromium on Windows shows the suggestion but
+drops that replacement; only next-word suggestions land (#7837). A plain
+`contenteditable` with the same attribute fails the same way, and a plain one
+without it works, so the attribute is the cause and EditContext is not:
+CodeMirror enables EditContext on Android only, whatever `EDIT_CONTEXT` says.
+Windows therefore gets `on`, the value a plain textarea has, and accepting a
+suggestion replaces the word as in other apps. The same holds for fields that
+pass no `autoCorrect` of their own, such as comments and the reference text
+editor: `ComposerEditor` defaults to `on` on Windows and `off` elsewhere.
 
 `composerLanguage.ts` retokenizes the whole document on every change. The
 composer holds a prompt, not a source file: it is short enough that a full pass
@@ -1655,6 +1699,10 @@ command can leave the queue untouched and delivery can take only part of it.
   that recording even if focus moves to the other chat. Idle and unmount
   release ownership. A mic in another composer cannot start a second capture
   or confirm the owner's recording.
+  Opening a session that cannot be prompted keeps the composer mounted and
+  hidden until its recording ends (see `../column/DOCUMENTATION.md`), so the
+  same origin rules apply there: a transcript finished in the read-only chat
+  goes to the origin's draft with the same toast.
 - `state/useDraftTarget.ts` — the draft can target a directory that does not
   exist yet (a worktree being created). It must survive not appearing in the
   branch list, or the selector snaps back to the project root mid-creation. A

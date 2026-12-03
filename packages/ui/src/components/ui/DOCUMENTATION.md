@@ -93,7 +93,11 @@ so it cannot provide the same capture guarantee. Same-key updates do not capture
 
 ### Why hover dismissal follows the opening reason
 
-Base UI 1.4 has no opening DOM event when a caller changes the controlled `open` prop, so it treats that popup as hover-dismissible. Filtering can shrink it away from a stationary pointer and close it during typing. The shared dropdown root cancels that hover close unless a trigger-hover event opened the menu, preserving explicit hover menus without caller-specific workarounds.
+A menu opened through the controlled `open` prop must not close because the pointer left it: filtering can shrink it away from a stationary pointer while the user types. Base UI 1.9 no longer treats such a menu as hover-dismissible on its own, but two paths still close it: a programmatically opened menu with `openOnHover` reports `trigger-hover` when the pointer leaves the trigger, and a menu opened by hover, closed and reopened through `open` still closes when the pointer leaves the popup. The shared dropdown root cancels that hover close unless a trigger-hover event opened the menu, preserving explicit hover menus without caller-specific workarounds.
+
+### Why Base UI stays at 1.7 or later
+
+Base UI unmounts a closing popup once its exit transition finishes. Before 1.7, a transition cancelled midway (`data-instant` switches transitions off, a style change interrupts it) with no new one started left the wait pending forever: the popup stayed in the DOM with `data-ending-style`, and its `GlassRedrawGuard` kept the viewport-wide blurred layer under the page. In the installed app on 1.4 tooltips got stuck this way within half an hour of normal use, and one stuck tooltip held about 230 MB in the GPU process, because every layer above the blur was composited on its own. A guard that ignored closed popups would still leave the stuck popup and its subscriptions mounted, so the fix is the library version, which covers every popup kind at once.
 
 ### Why archived results are a separate group and not a setting
 
@@ -207,6 +211,10 @@ CodeMirror's measurement phase reads gutter and visible widths for unwrapped wid
 ### Why overlay scrollbars cache geometry and own their dynamic DOM
 
 React owns stable thumb elements while the binding owns their attributes and styles, avoiding React renders during scrolling. Cached conversions keep the scroll path to offset reads and transform writes; a read-before-write pass coalesces signals, resize callbacks measure immediately while layout is current, and writes skip unchanged values because `:has()` gutter styles invalidate even on redundant hidden writes.
+
+### Why the thumb moves from script and not on a scroll timeline
+
+A `transform` written from script makes Chromium re-layerize the page on every frame of a scroll (`PaintArtifactCompositor::Update` 51 times a second against 7 with the thumb still, about 0.9 ms each, scrolling a 100-turn chat). Driving the vertical thumb with a `ScrollTimeline` animation removes those passes from the main thread, and was tried: headed, on a real GPU, the main thread saved 7 to 18 ms/s while the GPU process and its compositor thread spent 10 to 15 ms/s more, and over ten alternating pairs the GPU process read 23% higher with total CPU unchanged and more frames over 20 ms. The script-driven thumb stays.
 
 ### Why scroll shadows have a hook outside their wrapper
 

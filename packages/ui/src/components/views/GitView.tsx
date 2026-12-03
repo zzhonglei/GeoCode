@@ -1,7 +1,8 @@
 import React from 'react';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useConfigStore } from '@/stores/useConfigStore';
-import type { GitIdentityProfile, GitStatus } from '@/lib/api/types';
+import type { GitIdentityProfile } from '@/lib/api/types';
+import { isStagedStatusFile, isWorkingStatusFile as isUnstagedStatusFile } from './diffView/diffData';
 import { rankByQuery } from '@/lib/search/fuzzySearch';
 import { useGitIdentitiesStore } from '@/stores/useGitIdentitiesStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -51,8 +52,7 @@ import { useReviewFlowStart } from '@/components/session/useReviewFlowStart';
 import { useLastTurnDiff } from './useLastTurnDiff';
 import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
 import { useDiffViewEditor } from './diffView/useDiffViewEditor';
-import { ChangeScopeSelector } from './ChangeScopeSelector';
-import { DiffViewOptionsMenu } from './diffView/DiffViewOptionsMenu';
+import { useGitHeaderActions, useWorkingHeaderControls } from './git/useWorkingHeaderControls';
 import { UnifiedWorkingChangesBody } from './git/UnifiedWorkingChangesBody';
 import { UnifiedReviewScopeView } from './git/UnifiedReviewScopeView';
 import { useUnifiedGitPanel } from './git/useUnifiedGitPanel';
@@ -202,17 +202,6 @@ const matchGitmojiFromSubject = (subject: string, gitmojis: GitmojiEntry[]): Git
   }
 
   return null;
-};
-
-const isStagedStatusFile = (file: GitStatus['files'][number]): boolean => {
-  const indexStatus = file.index?.trim();
-  return Boolean(indexStatus && indexStatus !== '?');
-};
-
-const isUnstagedStatusFile = (file: GitStatus['files'][number]): boolean => {
-  const workingStatus = file.working_dir?.trim();
-  const indexStatus = file.index?.trim();
-  return Boolean(workingStatus || indexStatus === '?');
 };
 
 type GitViewProps = {
@@ -371,6 +360,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
   ), [diffFileLayout, diffLayoutPreference]);
 
   const [reviewDialogOpen, setReviewDialogOpen] = React.useState(false);
+  const [unreviewedOnly, setUnreviewedOnly] = React.useState(false);
   const closeReviewDialog = React.useCallback(() => setReviewDialogOpen(false), []);
   const { submitting: reviewFlowSubmitting, start: handleStartReviewFlow } = useReviewFlowStart(
     currentSessionId,
@@ -571,7 +561,12 @@ const GitViewBody: React.FC<GitViewProps> = ({
     }
 
     const bootstrapDirectory = normalizePath(currentDirectory) ?? currentDirectory;
-    setWorktreeBootstrapSnapshot({ directory: bootstrapDirectory, status: null });
+    const observe = (status: 'pending' | 'ready' | 'failed' | null) => setWorktreeBootstrapSnapshot((previous) => (
+      previous?.directory === bootstrapDirectory && previous.status === status ? previous : { directory: bootstrapDirectory, status }
+    ));
+    setWorktreeBootstrapSnapshot((previous) => (
+      previous?.directory === bootstrapDirectory ? previous : { directory: bootstrapDirectory, status: null }
+    ));
 
     let cancelled = false;
     let timeoutId: number | null = null;
@@ -582,16 +577,14 @@ const GitViewBody: React.FC<GitViewProps> = ({
         if (cancelled) {
           return;
         }
-        setWorktreeBootstrapSnapshot({ directory: bootstrapDirectory, status: next.status });
+        observe(next.status);
         if (next.status === 'pending') {
           timeoutId = window.setTimeout(() => {
             void poll();
           }, 500);
         }
       } catch {
-        if (!cancelled) {
-          setWorktreeBootstrapSnapshot({ directory: bootstrapDirectory, status: null });
-        }
+        if (!cancelled) observe(null);
       }
     };
 
@@ -2158,9 +2151,40 @@ const GitViewBody: React.FC<GitViewProps> = ({
     openContextPanelTab(panelDirectory ?? directory, { mode: 'walkthrough', targetDirectory: null });
   }, [currentDirectory, gitDirectory, openContextPanelTab, panelDirectory, requestWalkthroughTarget]);
 
-  const handleOpenWorkingFileInEditor = React.useCallback((filePath: string, diffData: DiffData | null, _staged: boolean) => {
-    void openEditorAtWorking(filePath, diffData);
+  const handleOpenWorkingFileInEditor = React.useCallback((filePath: string, diffData: DiffData | null, staged: boolean) => {
+    void openEditorAtWorking(filePath, diffData, staged);
   }, [openEditorAtWorking]);
+
+  const effectiveDiffLayout: 'inline' | 'side-by-side' = diffLayoutPreference === 'side-by-side' ? 'side-by-side' : 'inline';
+  const totalWorkingFileCount = changeEntries.length;
+  const hasWorkingChanges = totalWorkingFileCount > 0;
+  const showWorkingReviewAction = hasWorkingChanges && Boolean(currentSessionId) && !isMobile && !isVSCodeRuntime();
+  const showWorkingWalkthroughAction = hasWorkingChanges && !isMobile && !isVSCodeRuntime();
+
+  const { scopeControl: workingScopeControl, trailingControls: workingTrailingControls } = useWorkingHeaderControls({
+    workingCount: totalWorkingFileCount, stagedCount, turnCount: lastTurnCount, showBranchOption: Boolean(branches?.all?.length),
+    changeRequestTerm: prChangeRequestTerm, onScopeChange: handleScopeChange,
+    unreviewedOnly: hasWorkingChanges ? unreviewedOnly : undefined, onChangeUnreviewedOnly: setUnreviewedOnly,
+    diffWrapLines, onToggleWrapLines: () => setDiffWrapLines(!diffWrapLines),
+    diffHideWhitespace, onToggleHideWhitespace: () => setDiffHideWhitespace(!diffHideWhitespace),
+    layoutForAllFiles: effectiveDiffLayout, onLayoutChange: handleHeaderLayoutChange,
+    showExpandCollapseAll: hasWorkingChanges && !isWide, anyExpanded: expandedWorkingKeys.size > 0,
+    onToggleExpandCollapseAll: handleToggleExpandAllWorking,
+  });
+  const headerRemotes = React.useMemo(
+    () => withRepositorySshHostNames(remotes, binding.read?.repository),
+    [binding.read?.repository, remotes],
+  );
+  const headerActions = useGitHeaderActions({
+    runSyncAction: handleSyncAction, removeRemote: handleRemoveRemote, checkoutBranch: handleCheckoutBranch,
+    createBranch: handleCreateBranch, renameBranch: handleRenameBranch, applyIdentity: handleApplyIdentity,
+    configureRepository: () => setRepositoryConfigurationOpen(true),
+    openIdentityMenu: () => void refreshIdentityAccounts(sourceControl, profiles.map((profile) => profile.account)),
+    openUpdateBranch: () => setIsUpdateBranchDialogOpen(true), openReintegrateCommits: () => setIsIntegrateCommitsDialogOpen(true),
+    startReview: () => setReviewDialogOpen(true), openWalkthrough: openWorkingWalkthrough,
+    openPullRequest: () => { if (gitDirectory) openContextPanelTab(panelDirectory ?? gitDirectory, { mode: 'pr' }); },
+    selectRepository: (repository) => { if (currentDirectory) selectNestedRepo(currentDirectory, repository); },
+  });
 
   if (draftSpace?.kind === 'preparing') {
     return <SpacePreparing />;
@@ -2250,43 +2274,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
     );
   }
 
-  const effectiveDiffLayout: 'inline' | 'side-by-side' = diffLayoutPreference === 'side-by-side' ? 'side-by-side' : 'inline';
-  const totalWorkingFileCount = changeEntries.length;
-  const hasWorkingChanges = totalWorkingFileCount > 0;
-  const showWorkingReviewAction = hasWorkingChanges && Boolean(currentSessionId) && !isMobile && !isVSCodeRuntime();
-  const showWorkingWalkthroughAction = hasWorkingChanges && !isMobile && !isVSCodeRuntime();
-
-  const workingScopeControl = (
-    <ChangeScopeSelector
-      scope="working"
-      workingCount={totalWorkingFileCount}
-      stagedCount={stagedCount}
-      turnCount={lastTurnCount}
-      branchCount={null}
-      commitCount={null}
-      prCount={null}
-      showCommitOption={!isVSCodeRuntime()}
-      showBranchOption={Boolean(branches?.all?.length)}
-      hideStagedOption
-      changeRequestTerm={prChangeRequestTerm}
-      onScopeChange={handleScopeChange}
-    />
-  );
-
-  const workingTrailingControls = (
-    <DiffViewOptionsMenu
-      diffWrapLines={diffWrapLines}
-      onToggleWrapLines={() => setDiffWrapLines(!diffWrapLines)}
-      diffHideWhitespace={diffHideWhitespace}
-      onToggleHideWhitespace={() => setDiffHideWhitespace(!diffHideWhitespace)}
-      currentLayoutForAllFiles={effectiveDiffLayout}
-      onLayoutChange={handleHeaderLayoutChange}
-      showExpandCollapseAll={hasWorkingChanges && !isWide}
-      anyExpanded={expandedWorkingKeys.size > 0}
-      onToggleExpandCollapseAll={handleToggleExpandAllWorking}
-    />
-  );
-
   const commitSlot = (
     <CommitSection
       stagedCount={stagedCount}
@@ -2319,48 +2306,42 @@ const GitViewBody: React.FC<GitViewProps> = ({
             branchInfo={branches?.branches}
             syncAction={operationRecovery.entry?.executing ? syncAction : null}
             operationBlocked={operationRecovery.blocked}
-            remotes={withRepositorySshHostNames(remotes, binding.read?.repository)}
-            onFetch={(remote) => handleSyncAction('fetch', remote)}
-            onPull={(remote) => handleSyncAction('pull', remote)}
-            onSync={(remote) => handleSyncAction('sync', remote)}
-            onPublish={() => void handleSyncAction('publish')}
-            onChooseSyncTargets={() => void handleSyncAction('sync', undefined, true)}
-            onRemoveRemote={handleRemoveRemote}
+            remotes={headerRemotes}
+            onFetch={headerActions.onFetch}
+            onPull={headerActions.onPull}
+            onSync={headerActions.onSync}
+            onPublish={headerActions.onPublish}
+            onChooseSyncTargets={headerActions.onChooseSyncTargets}
+            onRemoveRemote={headerActions.onRemoveRemote}
             removingRemoteName={removingRemoteName}
-            onCheckoutBranch={handleCheckoutBranch}
-            onCreateBranch={handleCreateBranch}
-            onRenameBranch={handleRenameBranch}
+            onCheckoutBranch={headerActions.onCheckoutBranch}
+            onCreateBranch={headerActions.onCreateBranch}
+            onRenameBranch={headerActions.onRenameBranch}
             activeIdentityProfile={activeIdentityProfile}
             availableIdentities={availableIdentities}
-            onSelectIdentity={handleApplyIdentity}
+            onSelectIdentity={headerActions.onSelectIdentity}
             isApplyingIdentity={isSettingIdentity}
             identityAttention={identityAttention}
             identityApplicability={identityApplicabilityOf}
-            onConfigureRepository={runtime.isVSCode ? undefined : () => setRepositoryConfigurationOpen(true)}
-            onIdentityMenuOpen={() => void refreshIdentityAccounts(sourceControl, profiles.map((profile) => profile.account))}
+            onConfigureRepository={runtime.isVSCode ? undefined : headerActions.onConfigureRepository}
+            onIdentityMenuOpen={headerActions.onIdentityMenuOpen}
             isWorktreeMode={!!worktreeMetadata}
             onOpenStashes={openStashes}
-            onOpenUpdateBranch={canShowBranchWorkflows ? () => setIsUpdateBranchDialogOpen(true) : undefined}
-            onOpenReintegrateCommits={integrateCommitsProps || integrateConflicts.conflicts.length > 0 ? () => setIsIntegrateCommitsDialogOpen(true) : undefined}
+            onOpenUpdateBranch={canShowBranchWorkflows ? headerActions.onOpenUpdateBranch : undefined}
+            onOpenReintegrateCommits={integrateCommitsProps || integrateConflicts.conflicts.length > 0 ? headerActions.onOpenReintegrateCommits : undefined}
             scopeControl={workingScopeControl}
             trailingControls={workingTrailingControls}
-            onStartReview={showWorkingReviewAction ? () => setReviewDialogOpen(true) : undefined}
+            onStartReview={showWorkingReviewAction ? headerActions.onStartReview : undefined}
             reviewSubmitting={reviewFlowSubmitting}
-            onOpenWalkthrough={showWorkingWalkthroughAction ? openWorkingWalkthrough : undefined}
+            onOpenWalkthrough={showWorkingWalkthroughAction ? headerActions.onOpenWalkthrough : undefined}
             pullRequest={prChipStatus?.changeRequest ?? prChipStatus?.pr ?? null}
             pullRequestProvider={prChipStatus?.changeRequest?.provider ?? null}
             prChecks={prChipStatus?.ci?.summary ?? prChipStatus?.checks ?? null}
             pullRequestStack={prChipStatus?.stack ?? null}
-            onOpenPullRequest={
-              gitDirectory ? () => openContextPanelTab(panelDirectory ?? gitDirectory, { mode: 'pr' }) : undefined
-            }
+            onOpenPullRequest={gitDirectory ? headerActions.onOpenPullRequest : undefined}
             repositoryOptions={repositoryOptions ?? undefined}
             selectedRepository={repositoryOptions ? gitDirectory : null}
-            onSelectRepository={
-              repositoryOptions && currentDirectory
-                ? (repository) => selectNestedRepo(currentDirectory, repository)
-                : undefined
-            }
+            onSelectRepository={repositoryOptions && currentDirectory ? headerActions.onSelectRepository : undefined}
             repositoryRoot={repositoryOptions ? currentDirectory ?? undefined : undefined}
           />
 
@@ -2383,6 +2364,8 @@ const GitViewBody: React.FC<GitViewProps> = ({
 
           {hasWorkingChanges && gitDirectory ? (
             <UnifiedWorkingChangesBody
+              unreviewedOnly={unreviewedOnly}
+              onChangeUnreviewedOnly={setUnreviewedOnly}
               directory={gitDirectory}
               visible={isActive}
               isWide={isWide}
@@ -2415,6 +2398,8 @@ const GitViewBody: React.FC<GitViewProps> = ({
         </>
       ) : (
         <UnifiedReviewScopeView
+          unreviewedOnly={unreviewedOnly}
+          onChangeUnreviewedOnly={setUnreviewedOnly}
           visible={isActive}
           isWide={isWide}
           rootDirectory={currentDirectory}

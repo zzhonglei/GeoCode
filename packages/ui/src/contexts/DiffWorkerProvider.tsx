@@ -159,8 +159,6 @@ export const DiffWorkerProvider: React.FC<DiffWorkerProviderProps> = ({ children
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const warm = () => {
-      ensurePool('unified');
-      ensurePool('split');
       void import('@/components/chat/markdown/highlightsEngine').then(({ loadHighlights }) => loadHighlights());
     };
     if (typeof window.requestIdleCallback === 'function') {
@@ -175,6 +173,17 @@ export const DiffWorkerProvider: React.FC<DiffWorkerProviderProps> = ({ children
 };
 
 // oxlint-disable-next-line react/only-export-components
+export const terminateWorkerPoolsForTests = async (): Promise<void> => {
+  if (poolModulesPromise) await poolModulesPromise;
+  pools.unified?.terminate();
+  pools.split?.terminate();
+  delete pools.unified;
+  delete pools.split;
+  poolsRequested.clear();
+  notifyPoolListeners();
+};
+
+// oxlint-disable-next-line react/only-export-components
 export const useWorkerPool = (style: WorkerPoolStyle = 'unified'): WorkerPoolManager | undefined => {
   const pool = useSyncExternalStore(
     subscribeToPools,
@@ -182,6 +191,7 @@ export const useWorkerPool = (style: WorkerPoolStyle = 'unified'): WorkerPoolMan
     () => undefined,
   );
   useEffect(() => {
+    ensurePool('unified');
     ensurePool(style);
   }, [style]);
   return pool;
