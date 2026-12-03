@@ -1203,7 +1203,7 @@ const sessionLead = createSessionLeadServer({
 });
 
 const sessionKnowledgeRuntime = createManagedSessionKnowledgeRuntime({
-  hasProjectActions: (directory) => (closedInGeoCode() ? Promise.resolve(false) : agentToolRuntime?.hasProjectActions(directory) ?? Promise.resolve(false)), // GeoCode: the actions tool is closed, so no session is told about it
+  hasProjectActions: (directory) => agentToolRuntime?.hasProjectActions(directory) ?? Promise.resolve(false),
   isManagedOpenCode: () => !isExternalOpenCode && !ENV_SKIP_OPENCODE_START, readExternalBridgeToken: () => managedConfigRuntime?.readExternalBridgeToken() ?? null,
   readSettings: () => readSettingsFromDiskMigrated(),
   readExtensionInstructions: guestAgentContext.instructionText,
@@ -2410,7 +2410,7 @@ async function main(options: WebUiServerOptions = {}) {
     executeAction: (...args) => openChamberControlService.execute(...args),
     resolveSessionDirectory: (sessionID) => openChamberControlService.resolveSessionDirectory(sessionID),
     releaseAnswerWaits: (sessionID) => openChamberControlService.releaseAnswerWaits(sessionID),
-    projectActions: { readSettings: readSettingsFromDiskMigrated, getTerminalRuntime: () => terminalRuntime,
+    projectActions: closedInGeoCode() ? null : { readSettings: readSettingsFromDiskMigrated, getTerminalRuntime: () => terminalRuntime, // GeoCode: the agent runs no project action, so no dispatch, run or guidance has one
       projectPathFor: openChamberSessionService.projectPathFor, readProjectSetup: projectConfigRuntime.readProjectSetup },
     getActivePort: () => {
       const address = server?.address?.();
