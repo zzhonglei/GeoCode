@@ -1,3 +1,5 @@
+import { MAX_BRANCH_LENGTH, clampLength, hasStateFields, normalizeState } from './scheduled-task-state.js';
+import { whileReachable } from '../directory-reachability/while-reachable.js';
 import { DateTime, IANAZone } from 'luxon';
 import { CronExpressionParser } from 'cron-parser';
 import { z } from 'zod';
@@ -9,9 +11,10 @@ import type { PlatformPath } from 'node:path';
 import type { JsonObject, JsonValue } from '../magic-prompts/runtime.js';
 import type { StorageSwitch } from '../project-context/contracts.js';
 import type { DiscoveredLoop, LoopDefinition } from '../scheduled-tasks/loops.js';
-import type { ScheduledTask, ScheduledTaskExecution, ScheduledTaskInput, ScheduledTaskSchedule, ScheduledTaskState, ScheduledTaskStatePatch, ScheduledTaskStatus, ScheduledWorktreeCleanup, SharedProjectDocument, SharedProjectRead } from './contracts.js';
+import type { ScheduledTask, ScheduledTaskExecution, ScheduledTaskInput, ScheduledTaskSchedule, ScheduledTaskState, ScheduledTaskStatePatch, ScheduledWorktreeCleanup, SharedProjectDocument, SharedProjectRead } from './contracts.js';
 
 import { projectConfigFileStemOf, projectPathFromId } from './project-id.js';
+import { MAX_TASK_NAME_LENGTH, MAX_TASK_PROMPT_LENGTH, assertTaskTextWithinLimits } from './task-text-limits.js';
 import {
   DEFAULT_PLANS_DIR,
   EMPTY_SHARED_PROJECT_CONFIG,
@@ -31,11 +34,7 @@ import {
 import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see its early returns
 
 const PROJECT_CONFIG_VERSION = 1;
-export const MAX_TASK_NAME_LENGTH = 80;
-const MAX_TASK_PROMPT_LENGTH = 20_000;
 const MAX_CRON_LENGTH = 200;
-const MAX_BRANCH_LENGTH = 200;
-const MAX_LAST_ERROR_LENGTH = 2_000;
 const worktreeCleanupSchema = z.object({
   projectID: z.string().regex(/^[a-zA-Z0-9._:-]+$/),
   projectDirectory: z.string().min(1),
@@ -86,7 +85,6 @@ const hasScheduleFields = (value: unknown): value is TaskScheduleSource & { kind
 const hasExecutionFields = (value: unknown): value is { prompt?: unknown; providerID?: unknown; modelID?: unknown; variant?: unknown; agent?: unknown; goalEnabled?: unknown; permissionAutoAccept?: unknown; useDefaults?: unknown; goalTokenBudget?: unknown } =>
   Boolean(value) && typeof value === 'object';
 const hasTaskFields = (value: unknown): value is ScheduledTaskInput => Boolean(value) && typeof value === 'object';
-const hasStateFields = (value: unknown): value is ScheduledTaskStatePatch => Boolean(value) && typeof value === 'object';
 const hasObjectErrorFields = (value: unknown): value is { code?: unknown } => Boolean(value) && typeof value === 'object';
 const hasReadableErrorFields = (value: unknown): value is { code?: unknown; message?: unknown } => value !== null && value !== undefined;
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -101,13 +99,6 @@ const hasRandomUUID = (value: Crypto | undefined): value is Crypto =>
 const hasLoopDefinition = (loop: DiscoveredLoop): loop is ResolvedLoop =>
   Boolean(loop.definition) && typeof loop.definition === 'object';
 const cleanupSessionIDOf = (value: JsonValue) => isJsonObject(value) ? value.sessionID : undefined;
-
-const clampLength = (value: string, maxLength: number) => {
-  return value.length > maxLength ? value.slice(0, maxLength) : value;
-};
-
-const isTaskStatus = (value: unknown): value is ScheduledTaskStatus =>
-  value === 'running' || value === 'success' || value === 'error' || value === 'idle' || value === 'queued' || value === 'sent' || value === 'skipped' || value === 'failed' || value === 'cancelled';
 
 const normalizeTimeValue = (time: string | null) => {
   if (!time) {
@@ -159,7 +150,7 @@ const resolveScheduleTimes = (value: TaskScheduleSource, existingSchedule: TaskS
     for (const item of value.times) {
       const normalized = normalizeTimeValue(asNonEmptyString(item));
       if (!normalized) {
-        throw new Error('schedule.times must contain HH:mm values');
+        throw new Error('schedule.times is invalid: every entry must be HH:mm');
       }
       times.push(normalized);
     }
@@ -221,19 +212,19 @@ const normalizeSchedule = (value: ScheduledTaskInput['schedule'], existingSchedu
 
   const kind = asNonEmptyString(value.kind);
   if (kind !== 'daily' && kind !== 'weekly' && kind !== 'once' && kind !== 'cron') {
-    throw new Error('schedule.kind must be daily, weekly, once, or cron');
+    throw new Error('schedule.kind is invalid: use daily, weekly, once, or cron');
   }
 
   const fallbackTimezone = existingSchedule?.timezone || resolveDefaultTimezone();
   const timezone = normalizeTimezone(asNonEmptyString(value.timezone), fallbackTimezone);
   if (!timezone) {
-    throw new Error('schedule.timezone must be a valid IANA timezone');
+    throw new Error('schedule.timezone is invalid: use an IANA timezone name');
   }
 
   if (kind === 'daily') {
     const times = resolveScheduleTimes(value, existingSchedule);
     if (!times) {
-      throw new Error('schedule.times must include at least one HH:mm value for daily schedule');
+      throw new Error('schedule.times is invalid: a daily schedule needs at least one HH:mm value');
     }
     return { kind, times, timezone };
   }
@@ -241,11 +232,11 @@ const normalizeSchedule = (value: ScheduledTaskInput['schedule'], existingSchedu
   if (kind === 'weekly') {
     const times = resolveScheduleTimes(value, existingSchedule);
     if (!times) {
-      throw new Error('schedule.times must include at least one HH:mm value for weekly schedule');
+      throw new Error('schedule.times is invalid: a weekly schedule needs at least one HH:mm value');
     }
     const weekdays = isInputArray(value.weekdays) ? normalizeWeekdays(value.weekdays) : null;
     if (!weekdays) {
-      throw new Error('schedule.weekdays must include values from 0 to 6 for weekly schedule');
+      throw new Error('schedule.weekdays is invalid: a weekly schedule needs values from 0 to 6');
     }
     return { kind, times, weekdays, timezone };
   }
@@ -253,12 +244,12 @@ const normalizeSchedule = (value: ScheduledTaskInput['schedule'], existingSchedu
   if (kind === 'once') {
     const date = normalizeDateValue(asNonEmptyString(value.date));
     if (!date) {
-      throw new Error('schedule.date must be YYYY-MM-DD for once schedule');
+      throw new Error('schedule.date is invalid: a once schedule needs YYYY-MM-DD');
     }
 
     const time = normalizeTimeValue(asNonEmptyString(value.time));
     if (!time) {
-      throw new Error('schedule.time must be HH:mm for once schedule');
+      throw new Error('schedule.time is invalid: a once schedule needs HH:mm');
     }
 
     return { kind, date, time, timezone };
@@ -319,47 +310,6 @@ const normalizeExecution = (value: ScheduledTaskInput['execution'], targetSessio
   return execution;
 };
 
-const normalizeState = (value: ScheduledTaskInput['state'], fallback: ScheduledTaskState | undefined): ScheduledTaskState => {
-  const source = hasStateFields(value) ? value : fallback || {};
-  const lastRunAt = isFiniteNumber(source.lastRunAt)
-    ? Math.max(0, Math.round(source.lastRunAt))
-    : undefined;
-  const lastDurationMs = isFiniteNumber(source.lastDurationMs)
-    ? Math.max(0, Math.round(source.lastDurationMs))
-    : undefined;
-  const nextRunAt = isFiniteNumber(source.nextRunAt)
-    ? Math.max(0, Math.round(source.nextRunAt))
-    : undefined;
-  const lastScheduledFor = isFiniteNumber(source.lastScheduledFor)
-    ? Math.max(0, Math.round(source.lastScheduledFor))
-    : undefined;
-  const lastSessionId = asNonEmptyString(source.lastSessionId);
-  const lastErrorRaw = asNonEmptyString(source.lastError);
-  const lastError = lastErrorRaw ? clampLength(lastErrorRaw, MAX_LAST_ERROR_LENGTH) : undefined;
-  const lastRunIsolated = source.lastRunIsolated === true;
-  const lastRunBranchRaw = asNonEmptyString(source.lastRunBranch);
-  const lastRunBranch = lastRunBranchRaw ? clampLength(lastRunBranchRaw, MAX_BRANCH_LENGTH) : undefined;
-
-  const state: ScheduledTaskState = {
-    createdAt: isFiniteNumber(source.createdAt)
-      ? Math.max(0, Math.round(source.createdAt))
-      : Date.now(),
-    updatedAt: isFiniteNumber(source.updatedAt)
-      ? Math.max(0, Math.round(source.updatedAt))
-      : Date.now(),
-    lastStatus: isTaskStatus(source.lastStatus) ? source.lastStatus : 'idle',
-  };
-  if (lastRunAt !== undefined) state.lastRunAt = lastRunAt;
-  if (lastDurationMs !== undefined) state.lastDurationMs = lastDurationMs;
-  if (nextRunAt !== undefined) state.nextRunAt = nextRunAt;
-  if (lastScheduledFor !== undefined) state.lastScheduledFor = lastScheduledFor;
-  if (lastSessionId) state.lastSessionId = lastSessionId;
-  if (lastError) state.lastError = lastError;
-  state.lastRunIsolated = lastRunIsolated || undefined;
-  state.lastRunBranch = lastRunBranch;
-  return state;
-};
-
 const normalizeTaskForStorage = (value: JsonValue | ScheduledTaskInput, options: NormalizeTaskOptions): ScheduledTask => {
   const {
     now,
@@ -412,10 +362,10 @@ const normalizeTaskForStorage = (value: JsonValue | ScheduledTaskInput, options:
     : (asNonEmptyString(branchValue) ?? asNonEmptyString(existingTask?.baseBranch));
   const baseBranchRaw = branchSource || '';
   if (baseBranchRaw.length > MAX_BRANCH_LENGTH) {
-    throw new Error(`baseBranch must be at most ${MAX_BRANCH_LENGTH} characters`);
+    throw new Error(`baseBranch is invalid: at most ${MAX_BRANCH_LENGTH} characters, got ${baseBranchRaw.length}`);
   }
   if (baseBranchRaw && (/\s/.test(baseBranchRaw) || Array.from(baseBranchRaw).some((char) => char.charCodeAt(0) < 32))) {
-    throw new Error('baseBranch must be a branch name without spaces');
+    throw new Error('baseBranch is invalid: a branch name cannot contain spaces or control characters');
   }
   const cleanupWorktree = value.cleanupWorktree === true || value.cleanupWorktree === false
     ? value.cleanupWorktree
@@ -727,12 +677,13 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
         : -1;
       const existingTask = existingIndex >= 0 ? current.scheduledTasks[existingIndex] : null;
 
-      const normalizedTask = normalizeTaskForStorage(taskInput, {
+      const normalizedTask = normalizeTaskForStorage(assertTaskTextWithinLimits(taskInput), {
         now,
         createId: taskIDFactory,
         existingTask,
         allowCreate: true,
       });
+      normalizedTask.state.waitingForFolder = existingTask?.state.waitingForFolder;
 
       const nextTasks = current.scheduledTasks.slice();
       const created = !existingTask;
@@ -1007,10 +958,10 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
   const readSharedProjectFile = async (projectPath: string): Promise<SharedProjectRead<JsonObject>> => {
     let raw;
     try {
-      raw = await fsPromises.readFile(sharedConfigPathOf(projectPath), 'utf8');
+      raw = await whileReachable(projectPath, () => fsPromises.readFile(sharedConfigPathOf(projectPath), 'utf8'));
     } catch (error) {
       if (hasObjectErrorFields(error) && error.code === 'ENOENT') return { status: 'missing' };
-      return { status: 'invalid', reason: error instanceof Error ? error.message : String(error) };
+      return { status: 'invalid', unread: true, reason: error instanceof Error ? error.message : String(error) };
     }
     return parseSharedProjectConfig(raw);
   };
@@ -1018,14 +969,12 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
   const readSharedProjectConfig = async (projectID: string | undefined, personalRaw: SharedProjectDocument): Promise<SharedProjectRead<JsonObject>> => {
     if (closedInGeoCode()) return { status: 'missing' }; // GeoCode: no team-shared setup, so a checked-in file adds no commands
     const projectPath = projectPathOf(projectID, personalRaw);
-    if (!projectPath) return { status: 'missing' };
-    return readSharedProjectFile(projectPath);
+    return projectPath ? readSharedProjectFile(projectPath) : { status: 'missing' };
   };
 
   const assertProjectCheckout = async (projectPath: string) => {
-    if (!projectPath) throw new Error('project checkout not found');
     try {
-      if (!(await fsPromises.stat(projectPath)).isDirectory()) throw new Error('project checkout not found');
+      if (!projectPath || !(await whileReachable(projectPath, () => fsPromises.stat(projectPath))).isDirectory()) throw new Error('project checkout not found');
     } catch {
       throw new Error('project checkout not found');
     }
@@ -1179,6 +1128,7 @@ export const createProjectConfigRuntime = (deps: ProjectConfigDependencies) => {
       const projectPath = projectPathOf(projectID, personalRaw);
       await assertProjectCheckout(projectPath);
       const currentRead = await readSharedProjectConfig(projectID, personalRaw);
+      if (currentRead.status === 'invalid' && currentRead.unread) throw new Error(currentRead.reason);
       const current = currentRead.status === 'ok' ? currentRead.config : EMPTY_SHARED_PROJECT_CONFIG;
       const document = currentRead.document ?? {};
       const next = applySharedProjectSetupPatch(current, patch);

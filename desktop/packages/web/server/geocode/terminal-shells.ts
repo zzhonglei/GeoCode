@@ -15,14 +15,21 @@ export const withWindowsShells = (resolver: ShellResolver, platform: NodeJS.Plat
   const resolve: ShellResolver['resolve'] = async (preference) => {
     const shells = await kept();
     const chosen = shells.find((shell) => shell.id === String(preference ?? '').trim().toLowerCase());
-    if (chosen?.executable) return { id: chosen.id, executables: [chosen.executable] };
+    if (chosen?.executable && chosen.id !== 'auto') return { id: chosen.id, executables: [chosen.executable] };
     const executables = new Set(shells.flatMap((shell) => (shell.executable ? [shell.executable.toLowerCase()] : [])));
     const auto = await resolver.resolve('auto');
-    return { id: 'auto', executables: auto.executables.filter((executable) => executables.has(executable.toLowerCase())) };
+    const allowed = async function* () {
+      for await (const executable of auto.executables) if (executables.has(executable.toLowerCase())) yield executable;
+    };
+    return { id: 'auto', executables: allowed() };
+  };
+  const firstOf = async (executables: AsyncIterable<string> | string[]) => {
+    for await (const executable of executables) return executable;
+    return null;
   };
   const list: ShellResolver['list'] = async () => {
     const [auto, shells] = await Promise.all([resolve('auto'), kept()]);
-    const executable = auto.executables[0] ?? null;
+    const executable = await firstOf(auto.executables);
     const supportsLogin = Boolean(executable && getTerminalShellLoginArgs(executable, platform));
     return [{ id: 'auto', name: 'Auto', executable, supportsLogin }, ...shells];
   };

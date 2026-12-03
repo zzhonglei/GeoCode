@@ -26,6 +26,22 @@ export interface ToolMetadata {
   category: 'file' | 'search' | 'code' | 'system' | 'ai' | 'web';
 }
 
+const OPENCHAMBER_TOOL_NAMES: [string, string][] = [
+  ['geocode', 'GeoCode'], // GeoCode: its agent tools, under their own names, through geocode_image
+  ['geocode_schedule', 'GeoCode Schedule'],
+  ['geocode_web', 'GeoCode Web'],
+  ['geocode_memory', 'GeoCode Memory'],
+  ['geocode_knowledge', 'GeoCode Knowledge'],
+  ['geocode_notify', 'GeoCode Notify'],
+  ['geocode_usage', 'GeoCode Usage'],
+  ['geocode_render', 'GeoCode Render'],
+  ['geocode_image', 'GeoCode Image'],
+  ['openchamber_secret', 'OpenChamber Secret'],
+  ['openchamber_workflow', 'OpenChamber Workflow'],
+  ['openchamber_terminal', 'OpenChamber Terminal'],
+  ['openchamber_actions', 'OpenChamber Project Actions'],
+];
+
 const TOOL_METADATA: Record<string, ToolMetadata> = {
 
   read: {
@@ -77,7 +93,7 @@ const TOOL_METADATA: Record<string, ToolMetadata> = {
   },
 
   shell: {
-    displayName: 'Shell Command',
+    displayName: 'Shell',
     category: 'system',
     outputLanguage: 'text',
     inputFields: [
@@ -175,82 +191,7 @@ const TOOL_METADATA: Record<string, ToolMetadata> = {
       inputFields: []
     },
 
-    geocode: { // GeoCode: its agent tools, under their own names, also the six below
-      displayName: 'GeoCode',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_schedule: {
-      displayName: 'GeoCode Schedule',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_web: {
-      displayName: 'GeoCode Web',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_memory: {
-      displayName: 'GeoCode Memory',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_knowledge: {
-      displayName: 'GeoCode Knowledge',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_notify: {
-      displayName: 'GeoCode Notify',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_usage: {
-      displayName: 'GeoCode Usage',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_render: {
-      displayName: 'GeoCode Render',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    geocode_image: { // GeoCode: the image tool's name in GeoCode
-      displayName: 'GeoCode Image',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    openchamber_secret: {
-      displayName: 'OpenChamber Secret',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
-
-    openchamber_workflow: {
-      displayName: 'OpenChamber Workflow',
-      category: 'system',
-      outputLanguage: 'json',
-      inputFields: []
-    },
+    ...Object.fromEntries(OPENCHAMBER_TOOL_NAMES.map(([name, displayName]) => [name, { displayName, category: 'system', outputLanguage: 'json', inputFields: [] }])),
 
     plan_enter: {
       displayName: 'Plan Mode',

@@ -11,6 +11,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true, // GeoCode: ui/src/lib/i18n/runtime.ts, which idle-update-locales.mjs loads, imports geocode/languages.ts
     "types": ["node", "electron"]
   },
   "include": ["*.mjs", "*.cjs", "scripts/**/*.mjs", "scripts/**/*.cjs"]

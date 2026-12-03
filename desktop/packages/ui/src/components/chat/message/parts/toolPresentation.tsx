@@ -95,6 +95,9 @@ export const getToolIcon = (toolName: string, presentation?: GuestToolRule | nul
     if (tool === 'geocode_notify') {
         return <Icon name="notification-3" className={iconClass} />;
     }
+    if (tool === 'openchamber_actions') {
+        return <Icon name="play" className={iconClass} />;
+    }
     if (tool === 'geocode_usage') { // GeoCode: see geocode_web
         return <Icon name="bar-chart-2" className={iconClass} />;
     }

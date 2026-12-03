@@ -30,6 +30,7 @@ const CLOSED = [
   'settings.skills.sidebar.badge.opencode',
   'onboarding.localSetup.',
   'updateDialog.',
+  'chat.toast.claudePluginRetired.', // the retirement of a plugin the app never loads
 ];
 
 const dictionaries: [Locale, I18nDictionary][] = [['en', en], ['zh-CN', zhCN], ['zh-TW', zhTW]];

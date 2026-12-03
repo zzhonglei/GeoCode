@@ -64,6 +64,7 @@ const reply: MarkdownPresentation = {
   svgFences: false,
   settledReply: null,
   guestLinks: null,
+  chatTableExpansion: false,
 };
 
 // Guards against a mention of an agent in a reply linking to OpenCode's documentation.

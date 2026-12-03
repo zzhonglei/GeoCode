@@ -17,18 +17,21 @@ import { useDefaultDiffViewMode } from '../../useDefaultDiffViewMode';
 import { type GuestToolRule } from '@/lib/guests/tool-presentation';
 import { prepareTaskToolOutput } from '../taskToolModel';
 import { fenceUiBlocks } from '../../../uiBlocks/taggedBlocks';
+import { useProgramCheck } from '../../../uiBlocks/useUiBlockComponent';
 import { HoverTooltip } from '@/components/ui/row-tooltip';
 import { useI18n } from '@/lib/i18n';
 import { extractFirstChangedLineFromDiff, getDiffPatchEntries, getToolFallbackDiff, type DiffPatchEntry } from '../toolDiffUtils';
+import { getToolDiffPreviewText, isToolDiffPreviewOversized } from '../toolDiffPreview';
 import { useStreamingTextThrottle } from '../../../hooks/useStreamingTextThrottle';
 import { getToolOutput } from '../toolOutput';
 import { toAbsoluteFilePath } from '@/lib/path-utils';
 import { executeOutputTruncation, executeScript, executeToolCalls, isEditTool, isExecuteTool, isFileChangeTool, isPatchTool, isQuestionTool, isShellTool, isSubagentTool, isTodoWriteTool, isWebSearchTool, todoWriteItems, isWriteTool, isOpenChamberTool, openChamberCallSummary } from '@/lib/opencode/tools';
 import { parseWebSearchOutput, webSearchProviderOf } from '@/lib/opencode/websearch';
 import { OpenChamberToolOutput } from '../OpenChamberToolOutput';
+import { LeadToolOutput } from '../LeadToolOutput';
 import { OpencodeToolOutput } from '../OpencodeToolOutput';
 import { opencodeCallSucceeded, opencodeToolVerb, parseOpencodeToolResult } from '../opencodeToolResult';
-import { hasOpenChamberView, parseOpenChamberEnvelope, secretRowView } from '../openChamberToolEnvelope';
+import { hasOpenChamberView, isLeadToolAction, parseOpenChamberEnvelope, secretRowView } from '../openChamberToolEnvelope';
 import { Field, QuietAction } from '../ToolResultParts';
 import { WebSearchResults } from '../WebSearchResults';
 import { TodoWriteList } from '../TodoWriteList';
@@ -40,7 +43,7 @@ import { buildWritePreviewPatch } from './toolChangeSummary';
 import { getToolDiagnosticSection } from './toolDiagnostics';
 import { QgisManualPage } from '@/geocode/QgisManualPage'; // GeoCode: see the plain-output branch
 import { qgisManualUrl } from '@/geocode/geoTools'; // GeoCode: see the plain-output branch
-import { parseQuestionOutput } from './questionOutput';
+import { questionAnswersForCall } from './questionOutput';
 import { ToolScrollableSection } from './ToolScrollableSection';
 import { CommandOutput } from './CommandOutput';
 import { ToolScrollableTextOutput } from './ToolScrollableTextOutput';
@@ -60,6 +63,8 @@ interface ToolExpandedContentProps {
     presentation: GuestToolRule | null;
     headerActionsSlot: HTMLElement | null;
 }
+
+const OVERSIZED_PATCH_HUNK = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/m;
 
 export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.memo(({
     part,
@@ -89,6 +94,7 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
         allowTextReplacement: isStreamingBash,
     });
     const outputString = isStreamingBash ? throttledOutputString : rawOutputString;
+    useProgramCheck(isSubagentTool(part.tool) ? rawOutputString : '');
     const isMobile = useUIStore((store) => store.isMobile);
     const openChamberEnvelope = React.useMemo(
         () => (state.status === 'completed' && openChamberCallSummary(part.tool, input) ? parseOpenChamberEnvelope(rawOutputString) : null),
@@ -273,7 +279,7 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
 
         if (isQuestionTool(part.tool)) {
             if (state.status === 'completed' && hasStringOutput) {
-                const parsedQA = parseQuestionOutput(outputString);
+                const parsedQA = questionAnswersForCall(metadata, input, outputString, t('chat.htmlRender.unanswered'));
                 if (parsedQA && parsedQA.length > 0) {
                     return renderScrollableBlock(
                         <div className="space-y-2">
@@ -471,7 +477,9 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
             if (hasOpenChamberView(openChamberEnvelope)) {
                 return renderScrollableBlock(
                     <div className="space-y-2">
-                        <OpenChamberToolOutput envelope={openChamberEnvelope} part={part} input={input} directory={currentDirectory} isMobile={isMobile} onShowPopup={onShowPopup} rawToggle={showRaw} />
+                        {isLeadToolAction(openChamberEnvelope.action)
+                            ? <LeadToolOutput envelope={openChamberEnvelope} input={input} directory={currentDirectory} isMobile={isMobile} rawToggle={showRaw} />
+                            : <OpenChamberToolOutput envelope={openChamberEnvelope} part={part} input={input} directory={currentDirectory} isMobile={isMobile} onShowPopup={onShowPopup} rawToggle={showRaw} />}
                     </div>
                 );
             }
@@ -516,6 +524,10 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
     const hasVisibleOutput = outputString.trim().length > 0;
     const shouldRenderResult = (state.status === 'completed' && 'output' in state)
         || (isShellTool(part.tool) && hasVisibleOutput);
+    const guestReplacesResult = Boolean(presentation?.output && presentation.output !== 'auto' && hasStringOutput && outputString.trim());
+    const resultDrawsReportedPatch = isFileChangeTool(part.tool)
+        && diffEntries.some((entry) => entry.renderMode === 'diff' || (isToolDiffPreviewOversized(entry.patch) && OVERSIZED_PATCH_HUNK.test(getToolDiffPreviewText(entry.patch))));
+    const hidesWriteInputPreview = isWriteLikeTool && shouldRenderResult && !guestReplacesResult && resultDrawsReportedPatch;
 
     return (
         <div className="relative space-y-2">
@@ -567,7 +579,7 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
                         </div>
                     ) : null}
 
-                    {hasInputText ? renderScrollableBlock(
+                    {hasInputText && !hidesWriteInputPreview ? renderScrollableBlock(
                         isWriteLikeTool && writeLikeInputPatch ? (
                             <DiffPreview
                                 diff={writeLikeInputPatch}

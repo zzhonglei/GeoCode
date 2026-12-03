@@ -45,6 +45,8 @@ export const toGeoCodeText = (text: string): string =>
 // or speaks of building features; and what it left untranslated.
 const MESSAGES = {
   en: {
+    'settings.voice.page.voiceList.remoteDisabled': 'GeoCode only uses speech servers on this computer.', // the variable upstream names is one the app drops
+    'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': 'Kernel',
     'commandPalette.item.restartOpenCode': 'Restart kernel',
     'chat.toast.opencodeRestartInterrupted.description': 'The kernel restarted while a response was still running. Send a message to continue.',
@@ -112,6 +114,8 @@ const MESSAGES = {
     'filesView.artifact.pdf.loadFailed': 'This PDF cannot be shown here. Choose "Open in default app" in its right-click menu.',
   },
   'zh-CN': {
+    'settings.voice.page.voiceList.remoteDisabled': 'GeoCode 只使用本机上的语音服务器。', // the variable upstream names is one the app drops
+    'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '内核',
     'commandPalette.item.restartOpenCode': '重启内核',
     'chat.toast.opencodeRestartInterrupted.description': '内核在回复仍在生成时重启了。发送一条消息以继续。',
@@ -178,6 +182,8 @@ const MESSAGES = {
     'filesView.artifact.pdf.loadFailed': '此 PDF 无法在这里显示。请在它的右键菜单里选「用默认应用打开」。',
   },
   'zh-TW': {
+    'settings.voice.page.voiceList.remoteDisabled': 'GeoCode 只使用本機上的語音伺服器。', // the variable upstream names is one the app drops
+    'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '核心',
     'commandPalette.item.restartOpenCode': '重新啟動核心',
     'chat.toast.opencodeRestartInterrupted.description': '核心在回覆仍在產生時重新啟動。傳送訊息以繼續。',

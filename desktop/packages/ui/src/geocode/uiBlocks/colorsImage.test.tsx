@@ -15,7 +15,7 @@ test('GeoCode: series colours come from the reply\'s theme when the chart is dra
   const theme = getDefaultTheme(false);
   const presentation: MarkdownPresentation = {
     directory: '', fileReferences: false, fileNavigation: false, settled: true, loopbackPreview: false, purpose: 'image',
-    uiBlocks: true, svgFences: false, settledReply: null, guestLinks: null, theme,
+    uiBlocks: true, svgFences: false, settledReply: null, guestLinks: null, theme, chatTableExpansion: false,
     mermaidControls: {}, confirmFile: async () => null, code: createMarkdownCodePlugin({ isVSCode: false }),
   };
   const markup = renderToStaticMarkup(

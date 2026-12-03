@@ -5,7 +5,7 @@ import { moveWorkspacePath } from '@/components/views/files/moveWorkspacePath';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
 import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
-import { getDropTargetLabel, normalizePath } from './treePaths';
+import { getDropTargetLabel, getParentPath, getRootPrefix, normalizePath } from './treePaths';
 import { deleteDataset, refusesDatasetRename, refusesHiddenSidecarName } from '@/geocode/files/geoDatasets'; // GeoCode: see the create, rename and delete dialogs
 
 export type FileTreeDialogType = 'createFile' | 'createFolder' | 'rename' | 'delete';
@@ -115,10 +115,9 @@ export const useFileTreeDialogs = ({
       }
 
       const oldPath = dialogData.path;
-      const parentDir = oldPath.split('/').slice(0, -1).join('/');
-      const prefix = parentDir ? `${parentDir}/` : '';
+      const parentDir = getParentPath(oldPath);
       const newName = dialogInputValue.trim();
-      const newPath = normalizePath(`${prefix}${newName}`);
+      const newPath = normalizePath(`${getRootPrefix(parentDir)}${newName}`);
 
       try {
         if (await refusesDatasetRename(files, oldPath, newPath)) return; // GeoCode: a dataset's main file keeps its extension
@@ -148,7 +147,7 @@ export const useFileTreeDialogs = ({
       }
 
       const deletedPath = dialogData.path;
-      const parentDir = deletedPath.split('/').slice(0, -1).join('/');
+      const parentDir = getParentPath(deletedPath);
       await deleteDataset(files, deletedPath) // GeoCode: a geographic dataset goes with its sidecars
         .then(async (result) => {
           if (result.success) {

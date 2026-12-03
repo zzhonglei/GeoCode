@@ -1,4 +1,5 @@
 import React from 'react';
+import { useIdleDesktopUpdate } from '@/hooks/useIdleDesktopUpdate';
 import type { Session } from '@/lib/opencode/model';
 import { canUseElectronDesktopIPC, invokeDesktop, isDesktopLocalOriginActive } from '@/lib/desktop';
 import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
@@ -40,13 +41,17 @@ import { resolveProjectForSessionDirectory, normalizeProjectPath } from '@/lib/p
 import { isSessionDirectoryAdmitted } from '@/sync/session-admission-rule';
 import { CHAT_DRAFT_PROJECT_ID, isChatDirectoryPath } from '@/lib/chatDirectories';
 import { isSpaceDirectory } from '@/lib/spaces/space-route';
-import { isSessionPinned } from '@/lib/sessionPins';
+import { getSessionPinList, isSessionPinned } from '@/lib/sessionPins';
 import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
 import { sessionHasSidebarRow } from '@/lib/sidebarSessionRows';
+import { resolveSessionNestingParentId } from '@/lib/sessionWorkLineage';
 import { findWorktreeHoldingDirectory } from '@/lib/worktrees/worktreePaths';
 import type { ProjectEntry } from '@/lib/api/types';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { toast } from '@/components/ui';
+import { afterDelay } from '@/lib/timing/afterDelay';
+import { isChatListedInPinSections, resolveVisibleSidebarSections } from '@/components/session/sidebar/sections/sectionMembership';
+import { buildSidebarWorkFacts, type SidebarLiveFacts } from '@/components/session/sidebar/sections/workFacts';
 import { geoTrayLabel, offersAlways, reviewInApp } from '@/geocode/geoTools'; // GeoCode: see permissionLabel and TrayApproval
 
 const TRAY_ACTION_EVENT = 'openchamber:tray-action';
@@ -79,7 +84,7 @@ type TrayApproval = {
 };
 
 type TrayUsageRow = { label: string; value: string };
-type TrayUsageGroup = { provider: string; rows: TrayUsageRow[]; status: string | null };
+type TrayUsageGroup = { provider: string; account: string | null; rows: TrayUsageRow[]; status: string | null };
 type TrayUsage = { mode: 'usage' | 'remaining'; groups: TrayUsageGroup[] };
 
 type TraySnapshot = {
@@ -115,12 +120,12 @@ const isTrayEnabled = (): boolean =>
 const permissionLabel = (request: BlockingPermissionRequest): string => {
   const geo = geoTrayLabel(request.action, request.resources); // GeoCode: geo tools by their titles, not their tool names
   if (geo) return geo; // GeoCode: see above
-  const head = request.action.trim() || 'Permission';
+  const head = request.action.trim();
   const resource = request.resources.find((item) => item.trim());
-  return resource ? `${head}: ${resource}` : head;
+  return head && resource ? `${head}: ${resource}` : head || resource || '';
 };
 
-const formLabel = (request: BlockingFormRequest): string => request.title.trim() || 'Question';
+const formLabel = (request: BlockingFormRequest): string => request.title.trim();
 
 const NO_PINNED_SESSIONS = new Set<string>();
 
@@ -185,33 +190,34 @@ const buildUsage = (): TrayUsage => {
     const rows: TrayUsageRow[] = [];
     for (const [label, window] of Object.entries(result.usage?.windows ?? {})) {
       const percent = mode === 'remaining' ? window.remainingPercent : window.usedPercent;
-      rows.push({ label: formatWindowLabel(label), value: formatQuotaWindowValueLabel(window, percent, t) });
+      rows.push({ label: formatWindowLabel(label), value: formatQuotaWindowValueLabel(window, percent, t, mode) });
     }
 
     const status = !result.ok && result.error
       ? result.error
       : rows.length === 0
-        ? 'No rate limits reported'
+        ? t('header.services.noRateLimitsReported')
         : null;
-    groups.push({ provider: meta.name, rows, status });
+    const account = meta.id === 'opencode-go' ? result.accountLabel?.trim() || null : null;
+    groups.push({ provider: meta.name, account, rows, status });
   }
   return { mode, groups };
 };
 
-const resolveInstanceName = async (): Promise<string> => {
+const resolveInstanceName = async (): Promise<{ kind: 'local' | 'fallback' } | { kind: 'named'; name: string } | null> => {
   try {
-    if (isDesktopLocalOriginActive()) return 'GeoCode'; // GeoCode: one host, so the product name, also below
+    if (isDesktopLocalOriginActive()) return { kind: 'local' };
     const localOrigin = (window as unknown as { __OPENCHAMBER_LOCAL_ORIGIN__?: string }).__OPENCHAMBER_LOCAL_ORIGIN__
       || window.location.origin;
     const runtimeApiBaseUrl = getRuntimeApiBaseUrl();
-    if (runtimeApiBaseUrl && locationMatchesHost(runtimeApiBaseUrl, localOrigin)) return 'GeoCode';
+    if (runtimeApiBaseUrl && locationMatchesHost(runtimeApiBaseUrl, localOrigin)) return { kind: 'local' };
     const cfg = await desktopHostsGet();
     const match = cfg.hosts.find((host) =>
       runtimeApiBaseUrl ? locationMatchesHost(runtimeApiBaseUrl, getDesktopHostApiUrl(host)) : false);
-    if (match?.label?.trim()) return redactSensitiveUrl(match.label.trim());
-    return 'Instance';
+    if (match?.label?.trim()) return { kind: 'named', name: redactSensitiveUrl(match.label.trim()) };
+    return { kind: 'fallback' };
   } catch {
-    return '';
+    return null;
   }
 };
 
@@ -281,28 +287,23 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
   const worktreesByProject = useSessionUIStore.getState().availableWorktreesByProject;
 
   const pinnedIds = useSessionPinnedStore.getState().ids;
-  type Sections = { chats: boolean; pinned: boolean; work: boolean };
-  const hasRowIn = (session: Session, sections: Sections): boolean => {
-    const directory = resolveGlobalSessionDirectory(session);
-    const isAdmitted = isSessionDirectoryAdmitted(directory, projects, worktreesByProject);
-    if (isChatDirectoryPath(directory) || session.projectID === CHAT_DRAFT_PROJECT_ID) {
-      return sessionHasSidebarRow(session, { isAdmitted, isPlaced: sections.chats, isPinned: false, zones: { pinned: false, work: false } });
-    }
-    return sessionHasSidebarRow(session, {
-      isAdmitted,
-      isPlaced: isSpaceDirectory(directory)
-        || resolveProjectForSessionDirectory(projects, worktreesByProject, directory) !== null,
-      isPinned: isSessionPinned(pinnedIds, session.directory, session.id),
-      zones: sections,
-    });
-  };
   const display = useSessionDisplayStore.getState();
   const shownSections: Sections = {
     chats: display.showChatsSection,
     pinned: display.showPinnedSection,
     work: useUIStore.getState().sessionWorkEnabled && display.showWorkSection,
   };
-  const allSections: Sections = { chats: true, pinned: true, work: true };
+  const visibleSections = resolveVisibleSidebarSections({
+    sections: display.sections,
+    hiddenSections: display.hiddenSections,
+    draft: null,
+    draftIsNew: false,
+    show: shownSections,
+    keepWorkInPlace: display.keepWorkInPlace,
+    keepPinnedInPlace: display.keepPinnedInPlace,
+    customSections: true,
+    pages: false,
+  });
 
   const openTurnIds = collectOpenTurnSessionIds(useGlobalSessionStatusStore.getState().activeSessionIds, [
     useWorkflowActivityStore.getState().runningSessionIds,
@@ -313,6 +314,62 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
     useExtensionWaitsStore.getState().bySession.keys(),
   ]);
   const hasUnreadTurn = (session: Session): boolean => isSessionUnread(session) && !openTurnIds.has(session.id);
+
+  let factsContext: Parameters<typeof buildSidebarWorkFacts>[1] | null = null;
+  const chatFactsContext = (): Parameters<typeof buildSidebarWorkFacts>[1] => {
+    if (factsContext) return factsContext;
+    const familySessions = [...allSessions, ...useGlobalSessionsStore.getState().archivedSessions];
+    const sessionById = new Map(familySessions.map((session) => [session.id, session]));
+    const childrenMap = new Map<string, Session[]>();
+    for (const session of familySessions) {
+      const parentId = resolveSessionNestingParentId(session, (id) => sessionById.get(id));
+      if (!parentId) continue;
+      const siblings = childrenMap.get(parentId);
+      if (siblings) siblings.push(session);
+      else childrenMap.set(parentId, [session]);
+    }
+    const live: SidebarLiveFacts = {
+      activeIds: openTurnIds,
+      blockingIds: new Set([...useGlobalBlockingRequestsStore.getState().bySession].flatMap(([sessionId, pending]) => (
+        pending.permissions.length + pending.forms.length + pending.pages.length > 0 ? [sessionId] : []
+      ))),
+      unreadIds: new Set(allSessions.filter((session) => !session.parentID && hasUnreadTurn(session)).map((session) => session.id)),
+      failedIds: new Set(allSessions.filter((session) => !session.parentID && session.outcome === 'failed').map((session) => session.id)),
+    };
+    factsContext = {
+      sessionById,
+      childrenMap,
+      runKeyBySessionId: new Map(),
+      live,
+      planSessionIds: new Set(),
+      folderByMember: new Map(),
+    };
+    return factsContext;
+  };
+
+  type Sections = { chats: boolean; pinned: boolean; work: boolean };
+  const hasRowIn = (session: Session, sections: Sections): boolean => {
+    const directory = resolveGlobalSessionDirectory(session);
+    const isAdmitted = isSessionDirectoryAdmitted(directory, projects, worktreesByProject);
+    if (isChatDirectoryPath(directory) || session.projectID === CHAT_DRAFT_PROJECT_ID) {
+      const isPinned = isSessionPinned(pinnedIds, session.directory, session.id);
+      const inPinSection = (): boolean => isPinned && isChatListedInPinSections(
+        visibleSections,
+        getSessionPinList(session),
+        () => buildSidebarWorkFacts({ kind: 'session', key: `session:${session.id}`, projectId: null, rootSessionId: session.id, chat: true }, chatFactsContext()),
+        Date.now(),
+      );
+      return sessionHasSidebarRow(session, { isAdmitted, isPlaced: sections.chats || inPinSection(), isPinned: false, zones: { pinned: false, work: false } });
+    }
+    return sessionHasSidebarRow(session, {
+      isAdmitted,
+      isPlaced: isSpaceDirectory(directory)
+        || resolveProjectForSessionDirectory(projects, worktreesByProject, directory) !== null,
+      isPinned: isSessionPinned(pinnedIds, session.directory, session.id),
+      zones: sections,
+    });
+  };
+  const allSections: Sections = { chats: true, pinned: true, work: true };
 
   const dockUnread = useUIStore.getState().dockBadgeEnabled
     ? allSessions.filter((session) => hasUnreadTurn(session) && hasRowIn(session, shownSections))
@@ -343,6 +400,7 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
     const statuses = family.map((id) => resolveStatus(id));
     if (statuses.includes('busy')) return 'busy';
     if (statuses.includes('retry')) return 'retry';
+    if (family.some((id) => openTurnIds.has(id))) return 'busy';
     return 'idle';
   };
 
@@ -357,7 +415,7 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
       const directory = resolveGlobalSessionDirectory(session) ?? '';
       return {
         id: session.id,
-        title: session.title || 'Untitled session',
+        title: session.title || '',
         status: rollupStatus(family),
         branch: directory ? (live.branchByDirectory.get(directory) ?? '') : '',
         unseen: hasUnreadTurn(session) ? 1 : 0,
@@ -391,6 +449,7 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
 };
 
 export const useTraySync = (): void => {
+  useIdleDesktopUpdate();
   React.useEffect(() => {
     if (!isTrayPlatform() || !canUseElectronDesktopIPC()) return;
     const trayEnabled = isTrayEnabled();
@@ -398,9 +457,27 @@ export const useTraySync = (): void => {
     let disposed = false;
     let lastSerialized = '';
     let flushTimer: number | null = null;
-    let instanceName = '';
+    let instance: Awaited<ReturnType<typeof resolveInstanceName>> = null;
+    let cancelActivityClock: (() => void) | null = null;
+    const armActivityClock = () => {
+      if (trayEnabled || cancelActivityClock !== null) return;
+      const { sections, hiddenSections } = useSessionDisplayStore.getState();
+      if (!sections.some((entry) => entry.kind === 'custom' && !hiddenSections.includes(entry.id) && entry.grouping === 'time'
+        && entry.filter.pins.length > 0 && entry.filter.activity !== 'any')) return;
+      const nextHour = new Date();
+      nextHour.setMinutes(60, 0, 0);
+      cancelActivityClock = afterDelay(nextHour.getTime() - Date.now(), () => {
+        cancelActivityClock = null;
+        flushNow();
+      });
+    };
     const flushNow = () => {
       if (disposed) return;
+      armActivityClock();
+      const { dictionary } = useI18nStore.getState();
+      const instanceName = instance?.kind === 'named' ? instance.name
+        : instance?.kind === 'local' ? formatMessage(dictionary, 'tray.instance.local')
+          : instance?.kind === 'fallback' ? formatMessage(dictionary, 'tray.instance.fallback') : '';
       const snapshot = buildSnapshot(instanceName, trayEnabled);
       const serialized = JSON.stringify(snapshot);
       if (serialized === lastSerialized) return;
@@ -417,6 +494,9 @@ export const useTraySync = (): void => {
     };
 
     const unsubscribeGlobal = useGlobalSessionsStore.subscribe(() => scheduleFlush());
+    const unsubscribeLocale = useI18nStore.subscribe((state, previous) => {
+      if (state.dictionary !== previous.dictionary) scheduleFlush();
+    });
     const unsubscribeGlobalStatus = useGlobalSessionStatusStore.subscribe(() => scheduleFlush());
     const unsubscribeWorkflows = useWorkflowActivityStore.subscribe(() => scheduleFlush());
     const unsubscribeShells = useBackgroundShellsStore.subscribe(() => scheduleFlush());
@@ -436,14 +516,20 @@ export const useTraySync = (): void => {
     const unsubscribeSections = useSessionDisplayStore.subscribe((state, previous) => {
       if (state.showChatsSection !== previous.showChatsSection
         || state.showPinnedSection !== previous.showPinnedSection
-        || state.showWorkSection !== previous.showWorkSection) {
+        || state.showWorkSection !== previous.showWorkSection
+        || state.sections !== previous.sections
+        || state.hiddenSections !== previous.hiddenSections) {
         scheduleFlush();
       }
     });
+    const unsubscribeGlobalRequests = useGlobalBlockingRequestsStore.subscribe(() => scheduleFlush());
     const stopBadgeSync = () => {
       disposed = true;
       if (flushTimer !== null) window.clearTimeout(flushTimer);
+      cancelActivityClock?.();
+      unsubscribeGlobalRequests();
       unsubscribeGlobal();
+      unsubscribeLocale();
       unsubscribeGlobalStatus();
       unsubscribeWorkflows();
       unsubscribeShells();
@@ -465,7 +551,7 @@ export const useTraySync = (): void => {
 
     void resolveInstanceName().then((name) => {
       if (disposed) return;
-      instanceName = name;
+      instance = name;
       flushNow();
     });
 
@@ -506,7 +592,6 @@ export const useTraySync = (): void => {
     rebindStores();
 
     const unsubscribeGit = useGitStore.subscribe(() => scheduleFlush());
-    const unsubscribeGlobalRequests = useGlobalBlockingRequestsStore.subscribe(() => scheduleFlush());
     const unsubscribeSessionOrder = useSessionOrderingStore.subscribe(() => scheduleFlush());
 
     const unsubscribeQuota = useQuotaStore.subscribe(() => scheduleFlush());
@@ -523,7 +608,6 @@ export const useTraySync = (): void => {
       stopBadgeSync();
       window.clearInterval(interval);
       unsubscribeGit();
-      unsubscribeGlobalRequests();
       unsubscribeSessionOrder();
       unsubscribeQuota();
       unsubscribeQuotaReady();

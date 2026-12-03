@@ -4,6 +4,7 @@ import { withoutClosedQuotaProviders } from '@/geocode/quota'; // GeoCode: see Q
 export interface QuotaProviderMeta {
   id: QuotaProviderId;
   name: string;
+  providers?: string[];
 }
 
 export const QUOTA_PROVIDERS: QuotaProviderMeta[] = withoutClosedQuotaProviders([ // GeoCode: the app neither lists nor queries Claude and Cursor
@@ -12,8 +13,6 @@ export const QUOTA_PROVIDERS: QuotaProviderMeta[] = withoutClosedQuotaProviders(
   { id: 'codex', name: 'Codex' },
   { id: 'cursor', name: 'Cursor' },
   { id: 'github-copilot', name: 'GitHub Copilot' },
-  { id: 'google', name: 'Google' },
-  { id: 'antigravity', name: 'Antigravity' },
   { id: 'kimi-for-coding', name: 'Kimi for Coding' },
   { id: 'nano-gpt', name: 'NanoGPT' },
   { id: 'openrouter', name: 'OpenRouter' },

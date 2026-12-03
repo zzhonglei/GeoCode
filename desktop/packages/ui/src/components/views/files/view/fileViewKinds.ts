@@ -1,5 +1,4 @@
-import { findGuestFileEditor } from '@/lib/guests/file-editors';
-import { useGuestsStore } from '@/lib/guests/store';
+import { findOpenGuestFileEditor } from '@/lib/guests/file-editors';
 import { isGeoDataFile } from '@/geocode/preview/geoFiles'; // GeoCode: see isJsonFile
 
 export const isMarkdownFile = (path: string): boolean => {
@@ -11,7 +10,7 @@ export const isMarkdownFile = (path: string): boolean => {
 };
 
 export const opensInFileCanvas = (path: string | null | undefined): boolean => Boolean(
-  path && findGuestFileEditor(useGuestsStore.getState().guests, path),
+  path && findOpenGuestFileEditor(path),
 );
 
 export const isJsonFile = (path: string): boolean => {

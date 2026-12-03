@@ -268,6 +268,20 @@ export const createEnvironmentRuntime = ({
     return withoutAppVariables(withoutDirectoryVariables({ ...serviceVariables, ...readUserVariables() })); // GeoCode: the kernel takes none of the app's own variables, as from the user's shell, nor the home or temporary directories
   };
 
+  const forClaudeQuota = () => {
+    const inherited = { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+    if (isEnterpriseMode()) return inherited;
+    let serviceVariables: EnvironmentVariables = {};
+    try {
+      serviceVariables = readOpenCodeServiceEnv();
+    } catch {
+      serviceVariables = {};
+    }
+    return { CLAUDE_CONFIG_DIR: store.userVariables().CLAUDE_CONFIG_DIR ?? serviceVariables.CLAUDE_CONFIG_DIR ?? inherited.CLAUDE_CONFIG_DIR };
+  };
+
+  const projectIdFor = async (directory: string) => (await targetFor(path.resolve(directory)))?.projectId ?? null;
+
   const projectStatus = (projectId: string) => statuses.get(projectId) ?? null;
 
   const invalidateProject = (projectId: string) => {
@@ -291,5 +305,5 @@ export const createEnvironmentRuntime = ({
     return variables ? overlayEnvironment(env, variables) : env;
   };
 
-  return { forDirectory, applyToDirectory, forOpenCode, projectStatus, invalidateProject, reloadProject };
+  return { forDirectory, applyToDirectory, forOpenCode, forClaudeQuota, projectIdFor, projectStatus, invalidateProject, reloadProject };
 };

@@ -14,7 +14,8 @@ import {
     PermissionRequestContent,
 } from './PermissionCard';
 import { getPermissionToolPresentation } from './permissionToolPresentation';
-import { usePermissionFromSubagent, usePermissionResponse } from './usePermissionResponse';
+import { usePermissionResponse } from './usePermissionResponse';
+import { useIsRequestFromSubagent } from './requestSource';
 import { geoPermissionContent } from '@/geocode/geoPermission'; // GeoCode: a geo tool's own card body, in place of the generic one
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 
@@ -79,7 +80,7 @@ const PermissionDockRequest: React.FC<{
 }> = ({ permission, permissions, currentIndex, collapsed, onToggleCollapsed, onSelect, bodyRef, availableMaxHeight, t }) => {
     const { locale } = useI18n(); // GeoCode: see getPermissionToolPresentation
     const { isResponding, respond } = usePermissionResponse(permission);
-    const isFromSubagent = usePermissionFromSubagent(permission);
+    const isFromSubagent = useIsRequestFromSubagent(permission.sessionID);
     const tool = getPermissionToolPresentation(permission, locale); // GeoCode: see getPermissionToolPresentation
     const title = t('chat.permissionCard.title');
 

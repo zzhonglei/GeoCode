@@ -1,4 +1,4 @@
-import { isGeoCodeLocale, toGeoCodeLocale } from '@/geocode/languages'; // GeoCode: see readStoredLocale and detectInitialLocale
+import { isGeoCodeLocale, toGeoCodeLocale } from '../../geocode/languages.ts'; // GeoCode: see readStoredLocale and detectInitialLocale; relative, as Electron's main process loads this file
 
 export type Locale = 'en' | 'de' | 'fr' | 'nl' | 'zh-CN' | 'zh-TW' | 'uk' | 'es' | 'pt-BR' | 'ko' | 'pl' | 'ja' | 'tr' | 'ar' | 'he';
 

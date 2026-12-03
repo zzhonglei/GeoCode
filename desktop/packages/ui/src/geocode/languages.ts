@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/i18n/runtime';
+import type { Locale } from '../lib/i18n/runtime.ts';
 
 const GEOCODE_LOCALES: readonly Locale[] = ['en', 'zh-CN', 'zh-TW'];
 

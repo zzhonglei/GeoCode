@@ -48,7 +48,7 @@ describe('GeoCode: the terminal shells on Windows', () => {
 
   it('starts auto, and a shell left out, with cmd or PowerShell only', async () => {
     for (const preference of ['auto', 'bash', 'sh']) {
-      const { executables } = await resolver.resolve(preference);
+      const executables = await Array.fromAsync((await resolver.resolve(preference)).executables);
       expect(executables.length).toBeGreaterThan(0);
       expect(executables.every((file) => /\\(cmd|powershell|pwsh)\.exe$/i.test(file))).toBe(true);
     }

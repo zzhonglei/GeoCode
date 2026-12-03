@@ -77,7 +77,8 @@ const uiSteps = () => walk(`${UI}/src/geocode`, /\.test\.tsx?$/).map((file) => s
 
 const webSteps = () => {
   const files = walk(`${WEB}/server/geocode`, /\.test\.m?js$/)
-  return files.length ? [step(WEB, 'vitest', 'bun', ['run', 'test'], files)] : []
+  // vitest itself: the package's test script chains a second runner, after which named files would land
+  return files.length ? [step(WEB, 'vitest', 'bun', ['x', 'vitest', 'run'], files)] : []
 }
 
 // The time limit turns a wait a test forgot into a failure, not a hang. The web server is imported from its TypeScript
