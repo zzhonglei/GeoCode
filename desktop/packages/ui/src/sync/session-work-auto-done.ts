@@ -19,6 +19,7 @@ import { usePrWatchStore } from './pr-watch';
 import { setSessionWorkState } from './session-actions';
 import { useSessionUIStore } from './session-ui-store';
 import { useWorkflowActivityStore } from './workflow-activity';
+import { useBackgroundGeeRuns } from '@/geocode/backgroundGeeRuns'; // GeoCode: an Earth Engine run in the background keeps its session in work, as a command does
 
 const DAY_MS = 86_400_000;
 const WORK_AUTO_DONE_INTERVAL_MS = 60 * 60_000;
@@ -97,6 +98,7 @@ const collectLiveProtectionSnapshot = () => {
     useBackgroundImagesStore.getState().sessionIds,
     usePrWatchStore.getState().bySession.keys(),
     useExtensionWaitsStore.getState().bySession.keys(),
+    useBackgroundGeeRuns.getState().sessionIds, // GeoCode: see the import
   ]);
   const blockingSessionIds = new Set<string>();
   for (const [sessionId, pending] of useGlobalBlockingRequestsStore.getState().bySession) {
