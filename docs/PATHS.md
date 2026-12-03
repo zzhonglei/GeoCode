@@ -82,8 +82,8 @@
 ├── preferences.json           个人偏好:界面、默认模型等
 ├── chats/                     不属于任何项目的对话各自的工作目录,agent 在这类对话里生成的文件都在这里
 ├── run/instances/             每次运行一个以进程号命名的目录,放这次运行的应用交给内核的配置 geocode.managed.json,与让 agent 使用应用功能(浏览器、通知等)的插件 agent-tool/,每次启动重新生成;给新会话起标题的插件 session-title/geocode-session-title/ 也在这里;在设置里打开用量超限时换账号或换模型后,还有替内核做这件事的插件 limit-failover/;已退出的进程留下的目录在启动时删掉
-├── managed-kernel/            正在运行的内核进程的登记,用来清理异常退出后留下的进程
-├── remote-clients.json        窗口的访问令牌的记录(只存摘要)
+├── managed-kernel/            正在运行的内核进程的登记,用来清理异常退出后留下的进程;每份安装与它的窗口数据各一个 `desktop-<编号>/` 子目录
+├── remote-clients.json        早先的版本签发窗口令牌时留下的记录(只存摘要);现在窗口令牌只在内存里,不再写这个文件
 ├── git-credential-endpoint.json, bin/git-credential-geocode  git 凭据助手与它调用的接口地址和密钥
 ├── environment.json           设置里填的环境变量,以及各项目的环境变量与环境命令
 ├── projects/                  每个项目的设置、定时任务、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json;在设置里打开「整理记忆」后,还有记下每次整理的 memory-dream.json(用户本人的记忆的那份在本目录)
@@ -164,7 +164,8 @@
 
 - `v8-compile-cache/` 是主进程代码的编译缓存,每次启动后重写,别的 Electron 版本留下的部分自动清掉,删除只让下一次启动慢一点。
 - `electron-log-preload.js` 是日志库给窗口用的脚本,每次启动写一次。
-- `IndexedDB/openchamber-ui_app_0.indexeddb.leveldb/` 是界面存在浏览器里的数据,名字来自界面内部的协议,属于 GeoCode,不是用户装的 OpenChamber 的。
+- `Crashpad/` 放崩溃报告:应用异常退出时,Electron 在这里存一份崩溃转储(`.dmp`),其中可能有当时进程内存的片段。它不会上传,应用里也没有发送它的入口;报告问题时可以自己附上。删除不影响使用。
+- `IndexedDB/openchamber-ui_app_0.indexeddb.leveldb/` 是界面存在浏览器里的数据,名字来自界面内部的协议,属于 GeoCode,不是用户装的 OpenChamber 的。其中有最近打开的 30 个会话的对话副本,打开应用时先显示它们,再换成内核里的最新内容。
 - `SingletonLock`、`SingletonCookie`、`SingletonSocket`(Windows 上是 `lockfile`)保证只运行一个 GeoCode,只在运行期间存在。
 
 应用日志 `main.log` 记录窗口与进程的运行,超过 5 MB 时换成 `main.old.log`,日志目录里 7 天前的文件自动删除;会话与工具执行记在数据目录的 `log/geocode.log`。排查问题时两份一起看。
@@ -213,7 +214,7 @@ GeoCode 在 `.git/config` 里写入的:
 - 从贡献者的拉取请求建立工作树时,那个贡献者仓库的 `remote.<名字>.*`。
 - 经应用推送并设置上游时,以及 agent 把会话挪进远程已有分支的工作树时的 `branch.<分支>.remote` 与 `branch.<分支>.merge`。
 - 在应用里建立工作树、从一个分支开出新分支时,记下它从哪个分支开出的 `branch.<新分支>.gh-merge-base`(GitHub CLI 的约定,`gh pr create` 也拿它作拉取请求的默认目标);叠放的拉取请求与改动对比靠它找到上一层分支。
-- 工作树的任务名:用户在侧栏改名或 agent 给任务起名时写进 `branch.<分支>.description`(git 自己的键);agent 起的名字另记在 `branch.<分支>.geocodeAgentTitle`,用来分辨用户改过没有。
+- 工作树的任务名:用户在侧栏改名或 agent 给任务起名时写进 `branch.<分支>.description`(git 自己的键);agent 起的名字另记在 `branch.<分支>.geocodeAgentTitle`,用来分辨用户改过没有。任务名取自会话标题时,那个会话与当时的标题记在 `branch.<分支>.geocodeTitleSession`,会话改名时任务名跟着改,直到任务名被别的方式改过。
 - 新建工作树时自动生成的分支名,记在 `branch.<分支>.geocodeGeneratedName`(为议题建立时,要保留的前缀记在 `geocodeGeneratedPrefix`)。这样的分支还没推送时,agent 给任务起名会用 `git branch -m` 把它改成按任务取的名字;改名后记录不再对应,分支不会再被改。
 - 在侧栏置顶的工作树,置顶的时刻记在 `branch.<分支>.geocodePinned`,取消置顶时删去。
 
