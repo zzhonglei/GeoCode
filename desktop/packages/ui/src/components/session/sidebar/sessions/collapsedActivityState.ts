@@ -3,7 +3,7 @@ import type { SessionNode } from '../types';
 import { anySessionOrDescendantIn, useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
 import { useBackgroundShellsStore } from '@/sync/background-shells';
-import { useAnyGeeRun } from '@/geocode/backgroundGeeRuns'; // GeoCode: an Earth Engine run in the background keeps a collapsed group active, as a command does
+import { useBackgroundGeeRuns } from '@/geocode/backgroundGeeRuns'; // GeoCode: an Earth Engine run in the background keeps a collapsed group active, as a command does
 import { useBackgroundImagesStore } from '@/sync/background-images';
 import { useWorkflowActivityStore } from '@/sync/workflow-activity';
 import { usePrWatchStore } from '@/sync/pr-watch';
@@ -98,7 +98,9 @@ export const useCollapsedSessionActivityState = ({
   const waitingOnImage = useBackgroundImagesStore(React.useCallback((state): CollapsedActivityState => (
     enabled && !active && !waitingOnWorkflow && !waitingOnShell && anySessionOrDescendantIn(ids.active, state.sessionIds) ? 'active' : null
   ), [active, enabled, ids.active, waitingOnShell, waitingOnWorkflow]));
-  const waitingOnGee: CollapsedActivityState = useAnyGeeRun(enabled, ids.active) ? 'active' : null; // GeoCode: see the import
+  const waitingOnGee = useBackgroundGeeRuns(React.useCallback((state): CollapsedActivityState => ( // GeoCode: see the import
+    enabled && !active && !waitingOnWorkflow && !waitingOnShell && !waitingOnImage && anySessionOrDescendantIn(ids.active, state.sessionIds) ? 'active' : null
+  ), [active, enabled, ids.active, waitingOnImage, waitingOnShell, waitingOnWorkflow]));
   const waitingOnPullRequest = usePrWatchStore(React.useCallback((state): CollapsedActivityState => (
     enabled && !active && !waitingOnWorkflow && !waitingOnShell && !waitingOnImage && anySessionOrDescendantIn(ids.active, state.bySession) ? 'active' : null
   ), [active, enabled, ids.active, waitingOnImage, waitingOnShell, waitingOnWorkflow]));

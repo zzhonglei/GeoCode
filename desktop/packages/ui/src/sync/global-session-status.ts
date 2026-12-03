@@ -270,17 +270,20 @@ export const useBackgroundWorkSessionIds = (sessionIds: readonly string[]): Read
   const withExtension = useExtensionWaitsStore((state) => (
     joinMatching(sessionIds, (id) => hasSelfOrDescendant(id, state.bySession))
   ));
+  const withGee = useBackgroundGeeRuns((state) => ( // GeoCode: see the import; a subagent's Earth Engine run is background work too
+    joinMatching(sessionIds, (id) => hasSelfOrDescendant(id, state.sessionIds))
+  ));
   return useMemo(() => {
-    if (!withSubagent && !withWorkflow && !withShell && !withImage && !withPullRequest && !withExtension) {
+    if (!withSubagent && !withWorkflow && !withShell && !withImage && !withPullRequest && !withExtension && !withGee) { // GeoCode: withGee
       return EMPTY_BACKGROUND_WORK_IDS;
     }
     const ids = new Set<string>();
-    for (const joined of [withSubagent, withWorkflow, withShell, withImage, withPullRequest, withExtension]) {
+    for (const joined of [withSubagent, withWorkflow, withShell, withImage, withPullRequest, withExtension, withGee]) { // GeoCode: withGee
       if (!joined) continue;
       for (const id of joined.split('\n')) ids.add(id);
     }
     return ids;
-  }, [withExtension, withImage, withPullRequest, withShell, withSubagent, withWorkflow]);
+  }, [withExtension, withGee, withImage, withPullRequest, withShell, withSubagent, withWorkflow]); // GeoCode: withGee
 };
 
 export const collectOpenTurnSessionIds = (

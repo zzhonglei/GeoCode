@@ -17,6 +17,7 @@ import { isInvisibleText } from '@/lib/invisibleText';
 import { filterVisibleParts, isEmptyTextPart } from '../../message/partUtils';
 import { isStandaloneTool } from '../../message/parts/toolRenderUtils';
 import { isToolRowShown } from './activityRows';
+import { hasGeoRow } from '@/geocode/geoToolRuns'; // GeoCode: see isStandalonePart
 import type { ChatMessageEntry } from './types';
 
 export type ActivityPhase = 'explore' | 'edit' | 'run' | 'other';
@@ -37,6 +38,7 @@ const MAX_ABSORBED_LOOKUPS = 5;
 export const isStandalonePart = (part: ToolPart): boolean => (
     isSessionNoticePart(part)
     || isStandaloneTool(part.tool)
+    || hasGeoRow(part.tool.toLowerCase()) // GeoCode: a geo tool keeps its own row, name, icon and run state rather than joining a phase
     || isQuestionTool(part.tool)
     || isShownInPlace(part.tool, part.state)
     || (isShellTool(part.tool) && readBackgroundShellID(part) !== undefined)
