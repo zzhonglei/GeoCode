@@ -629,7 +629,7 @@ function refuseReadOnlyConfig(filePath: string) {
     fs.accessSync(filePath, fs.constants.W_OK);
   } catch (error) {
     if (!isRecord(error) || !isString(error.code) || !READ_ONLY_CODES.has(error.code)) throw error;
-    throw Object.assign(new Error(`OpenCode configuration at ${filePath} is read-only`), { code: CONFIG_READ_ONLY, path: filePath });
+    throw Object.assign(new Error(`GeoCode configuration at ${filePath} is read-only`), { code: CONFIG_READ_ONLY, path: filePath }); // GeoCode: product name
   }
 }
 
