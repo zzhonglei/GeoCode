@@ -380,7 +380,7 @@ const RENDER_SHARE_PARAMETER = {
 };
 
 const USAGE_PARAMETER_PROPERTIES = {
-  providerId: { type: 'string', description: 'One provider, such as claude or codex, from an earlier read; omit for every configured provider' },
+  providerId: { type: 'string', description: 'One provider id from an earlier read; omit for every configured provider' }, // GeoCode: no example, as some providers are closed
 };
 
 const TERMINAL_PARAMETER_PROPERTIES = {

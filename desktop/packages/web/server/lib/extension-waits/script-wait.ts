@@ -23,7 +23,7 @@ export const SCRIPT = {
     'Runs a Code Mode script every few minutes without a model and wakes the session when it says so.',
     'The script may call tools.<ns>.<tool>(...) and fetch, and reads `state`: what it returned as { state } last time, null at first.',
     'Return a non-empty string, or { wake: "..." }, to wake this session with that text; return nothing, or { state }, to keep waiting.',
-    'A run that throws ends the wait with its error, so catch the errors you expect. Tools whose permission asks the user cannot run in a script.',
+    'A run that throws ends the wait with its error, so catch the errors you expect. Starting it can ask the user to approve the script and the tools it calls.', // GeoCode: as the kernel asks when the automation is made
   ].join(' '),
   params: {
     code: { type: 'string', description: `The script, at most ${SCRIPT_CODE_MAX} characters`, required: true },
@@ -103,8 +103,8 @@ export const readOpenCodeVersion = async (request: ScriptAutomationRequest) => i
 export const supportsScripts = (version: string | null) => version !== null && !isOpenCodeOlderThan(version, SCRIPT_MINIMUM_OPENCODE);
 
 export const scriptsUnsupported = (version: string | null) => (version
-  ? `Script waits need OpenCode ${SCRIPT_MINIMUM_OPENCODE} or newer; this one is ${version}`
-  : 'Script waits need OpenCode, which could not be asked its version');
+  ? `Script waits need kernel ${SCRIPT_MINIMUM_OPENCODE} or newer; this one is ${version}` // GeoCode: the kernel, not OpenCode, in this file's errors
+  : 'Script waits need the kernel, which could not be asked its version');
 
 export const createScriptAutomation = async (request: ScriptAutomationRequest, input: { sessionID: string; args: ScriptArgs; owner: string }) => {
   const created = await request('/api/experimental/automation', {
@@ -118,7 +118,7 @@ export const createScriptAutomation = async (request: ScriptAutomationRequest, i
     },
   });
   const parsed = createdSchema.safeParse(created);
-  if (!parsed.success) throw new Error('OpenCode created the script\'s automation but did not name it');
+  if (!parsed.success) throw new Error('The kernel created the script\'s automation but did not name it');
   return parsed.data.id;
 };
 
@@ -131,11 +131,11 @@ export const checkScriptAutomation = async (request: ScriptAutomationRequest, au
   try {
     answer = await request(`/api/experimental/automation/${encodeURIComponent(automationID)}`, { method: 'GET' });
   } catch (error) {
-    if (failureStatusOf(error) === 404) return { kind: 'ended', reason: 'its automation was deleted in OpenCode' };
+    if (failureStatusOf(error) === 404) return { kind: 'ended', reason: 'its automation was deleted in the kernel' };
     throw error;
   }
   const automation = automationSchema.safeParse(answer);
-  if (!automation.success) throw new Error('OpenCode answered the script\'s automation with something OpenChamber could not read');
+  if (!automation.success) throw new Error('The kernel answered the script\'s automation with something GeoCode could not read');
   const { status, lastOutcome, lastOutput, state } = automation.data;
   if (state?.error !== undefined) return { kind: 'ended', reason: failedReason(state.error) };
   if (lastOutcome === 'failed') return { kind: 'ended', reason: failedReason(lastOutput) };
@@ -154,6 +154,6 @@ export const removeScriptAutomation = async (request: ScriptAutomationRequest, a
 
 export const listScriptAutomations = async (request: ScriptAutomationRequest, owner: string) => {
   const listed = listedSchema.safeParse(await request('/api/experimental/automation', { method: 'GET' }));
-  if (!listed.success) throw new Error('OpenCode listed its automations in a shape OpenChamber could not read');
+  if (!listed.success) throw new Error('The kernel listed its automations in a shape GeoCode could not read');
   return listed.data.filter((automation) => automation.name === scriptAutomationName(owner));
 };

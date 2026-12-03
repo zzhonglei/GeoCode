@@ -85,19 +85,19 @@ const MEMORY_SAVE_GUIDANCE = 'The openchamber_memory tool keeps memory across se
 */
 // --- /GeoCode ---
 
-export const SESSION_LINK_GUIDANCE = "Link to this session with session.link (tools.geocode inside a Code Mode execute script)," // GeoCode: the tool's name in GeoCode
+export const SESSION_LINK_GUIDANCE = "Link to this session with session.link (tools.geocode inside a Code Mode execute script; if execute is unavailable, call geocode directly)," // GeoCode: the tool's name in GeoCode
   + " as soon as you know it, each issue or pull or merge request the user gives you to"
   + " work on, fix, investigate or review, that you open for this work, or that the work"
   + " resolves. One merely mentioned in passing stays unlinked. The reply need not say you linked it.";
 
-export const WORK_NAME_GUIDANCE = "Name the task with work.name (tools.geocode inside execute) as soon as it is clear what" // GeoCode: the tool's name in GeoCode
+export const WORK_NAME_GUIDANCE = "Name the task with work.name (tools.geocode inside execute; if execute is unavailable, call geocode directly) as soon as it is clear what" // GeoCode: the tool's name in GeoCode
   + " the task is: at most 4 words naming the task itself, such as \"Taipei land use\" or \"Login timeout fix\"," // GeoCode: a geographic example beside a code one, as in the title prompt
   + " never a step of it. Write it in the language of the user's latest message, even when you work in"
   + " English: \"Таймаут входу\" for a user who writes Ukrainian. A branch name stays in English. Rename it only when the work"
   + " becomes a different task; finishing a step, fixing something on the way or a follow-up within the"
   + " same task is no reason. A name the user gave stays.";
 
-export const DISPATCH_GUIDANCE = "To hand work to another session, call tools.geocode inside execute:" // GeoCode: the tool's name in GeoCode
+export const DISPATCH_GUIDANCE = "To hand work to another session, call tools.geocode inside execute; if execute is unavailable, call geocode directly:" // GeoCode: the tool's name in GeoCode
   + " session.create starts a new session, session.send gives a task to an existing one (session.list finds it by title)."
   + " A session the user wants for themselves, to follow and talk to, is theirs: create it without ownWork. A session you start"
   + " to get part of the work done and collect its answer, also when the user told you to hand that work off, takes"

@@ -61,7 +61,7 @@ export const Namespace = {
         editor.namespace({
           name: namespace,
           description:
-            "Tools for managing GeoCode itself, such as working with sessions and worktrees, searching the available models, and reading MCP resources.",
+            "Tools for managing GeoCode itself, such as working with sessions and worktrees and reading MCP resources.",
         })
       })
       .pipe(Effect.orDie)

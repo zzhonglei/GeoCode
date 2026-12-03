@@ -138,7 +138,7 @@ export function createBuiltInWaits({ request, owner, storedWaits, isSessionArchi
     try {
       automationID = await createScriptAutomation(request, { sessionID: input.sessionID, args, owner });
     } catch (error) {
-      throw httpError(`OpenCode refused the script: ${openCodeRefusal(error)}`, failureStatusOf(error) === 403 ? 403 : 400);
+      throw httpError(`The kernel refused the script: ${openCodeRefusal(error)}`, failureStatusOf(error) === 403 ? 403 : 400); // GeoCode: the kernel, not OpenCode
     }
     return {
       record: recordOf(input, { type: SCRIPT_SOURCE, title: SCRIPT.title, label: `every ${minutesText(args.minutes)}`, args, state: { automationID }, firstCheckInMs: scriptPollMs({ args }) }),

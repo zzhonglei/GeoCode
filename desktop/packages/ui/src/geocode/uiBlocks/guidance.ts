@@ -36,7 +36,7 @@ export function buildGuidance(): string {
     "Your reply's Markdown can hold charts, three-line tables, pipelines and the list of files the work produced: write a fenced openui-lang block where one goes, with the explanation around it. The fence: a line ```openui-lang, the program, a line ```. Several per reply are fine.",
     '',
     // As upstream's buildUiBlocksGuidance writes it.
-    'Syntax: one statement per line, name = Component(args); first line root = Stack([...]). Positional args in signature order, optional ones droppable from the end. Strings "...", arrays [...], objects {key: value}. Every name must be reachable from root.',
+    'Syntax: one statement per line, name = Component(args); first line root = Stack([...]). Positional args in signature order, optional ones droppable from the end. Strings "..." with \\" for a " inside, arrays [...], objects {key: value}. Every name must be reachable from root.',
     '',
     'Examples:',
     EXAMPLES[0],
