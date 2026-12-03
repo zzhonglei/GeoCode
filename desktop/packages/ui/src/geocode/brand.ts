@@ -45,6 +45,7 @@ export const toGeoCodeText = (text: string): string =>
 // or speaks of building features; and what it left untranslated.
 const MESSAGES = {
   en: {
+    'sessions.sidebar.session.status.waitingOnExtension': 'Waiting on a timer, a pull request or a check', // the app has no extensions
     'settings.voice.page.voiceList.remoteDisabled': 'GeoCode only uses speech servers on this computer.', // the variable upstream names is one the app drops
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': 'Kernel',
@@ -80,7 +81,7 @@ const MESSAGES = {
     'settings.projects.actions.info': 'Commands the run button starts.',
     'chat.chatInput.waitingForOpenCode': 'Waiting for the kernel…',
     'chat.chatInput.waitingForOpenCodeHint': 'The message goes out as soon as the kernel starts',
-    'settings.openchamber.sessionWork.info': 'A block in the sidebar, under Chats, for the sessions you\'re working in. A session goes there when you send a message in it, stays in its project as well, and leaves when you mark it done: hover it and use the check, or use the session menu.',
+    'settings.openchamber.sessionWork.info': 'A block in the sidebar, under Chats, for the sessions you\'re working in. A session moves there when you send a message in it, and leaves when you mark it done: hover it and use the check, or use the session menu. To list it under its project as well, turn on Also in projects for this block in the sidebar\'s sections.',
     'settings.openchamber.visual.field.openTrackerLinksOnBoardInfo': 'Links to GitHub issues and pull requests open in the Tracker beside the chat when their project is open here. Cmd+click or Ctrl+click opens the link itself.',
     'session.newWorktree.toast.startFolderMissing': 'This worktree has no "{folder}" folder, so the kernel started at the worktree root.',
     'session.newWorktree.toast.startFolderUnverified': 'Couldn\'t check the "{folder}" folder, so the kernel started at the worktree root.',
@@ -114,6 +115,7 @@ const MESSAGES = {
     'filesView.artifact.pdf.loadFailed': 'This PDF cannot be shown here. Choose "Open in default app" in its right-click menu.',
   },
   'zh-CN': {
+    'sessions.sidebar.session.status.waitingOnExtension': '正在等待计时器、拉取请求或检查脚本', // the app has no extensions
     'settings.voice.page.voiceList.remoteDisabled': 'GeoCode 只使用本机上的语音服务器。', // the variable upstream names is one the app drops
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '内核',
@@ -149,7 +151,7 @@ const MESSAGES = {
     'settings.projects.actions.info': '运行按钮启动的命令。',
     'chat.chatInput.waitingForOpenCode': '正在等待内核…',
     'chat.chatInput.waitingForOpenCodeHint': '内核启动后会立即发送消息',
-    'settings.openchamber.sessionWork.info': '侧边栏中位于聊天下方的一个区块，用于放置你正在处理的会话。你在会话中发送消息后，它就会进入这里，同时仍留在所属项目中；标记为完成后才会离开：悬停在会话上点对勾，或使用会话菜单。',
+    'settings.openchamber.sessionWork.info': '侧边栏中位于聊天下方的一个区块，用于放置你正在处理的会话。你在会话中发送消息后，它就会移到这里；标记为完成后才会离开：悬停在会话上点对勾，或使用会话菜单。若想让它同时列在所属项目下，在侧边栏的分区设置里为这个区块打开「也在项目中」。',
     'settings.openchamber.visual.field.openTrackerLinksOnBoardInfo': 'GitHub 的 Issue 和拉取请求的链接，在其项目已在此打开时会在聊天旁的“跟踪”中打开。Cmd+点击或 Ctrl+点击会打开链接本身。',
     'session.newWorktree.toast.startFolderMissing': '此 worktree 中没有“{folder}”文件夹，因此内核在 worktree 根目录启动。',
     'session.newWorktree.toast.startFolderUnverified': '无法检查“{folder}”文件夹，因此内核在 worktree 根目录启动。',
@@ -182,6 +184,7 @@ const MESSAGES = {
     'filesView.artifact.pdf.loadFailed': '此 PDF 无法在这里显示。请在它的右键菜单里选「用默认应用打开」。',
   },
   'zh-TW': {
+    'sessions.sidebar.session.status.waitingOnExtension': '正在等待計時器、拉取請求或檢查腳本', // the app has no extensions
     'settings.voice.page.voiceList.remoteDisabled': 'GeoCode 只使用本機上的語音伺服器。', // the variable upstream names is one the app drops
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '核心',
@@ -217,7 +220,7 @@ const MESSAGES = {
     'settings.projects.actions.info': '執行按鈕啟動的命令。',
     'chat.chatInput.waitingForOpenCode': '正在等待核心…',
     'chat.chatInput.waitingForOpenCodeHint': '核心啟動後會立即傳送訊息',
-    'settings.openchamber.sessionWork.info': '側邊欄中位於聊天下方的一個區塊，用來放置你正在處理的工作階段。你在工作階段中傳送訊息後，它就會進入這裡，同時仍留在所屬專案中；標記為完成後才會離開：將游標移到工作階段上點勾號，或使用工作階段選單。',
+    'settings.openchamber.sessionWork.info': '側邊欄中位於聊天下方的一個區塊，用來放置你正在處理的工作階段。你在工作階段中傳送訊息後，它就會移到這裡；標記為完成後才會離開：將游標移到工作階段上點勾號，或使用工作階段選單。若想讓它同時列在所屬專案下，在側邊欄的分區設定裡為這個區塊開啟「也在專案中」。',
     'settings.openchamber.visual.field.openTrackerLinksOnBoardInfo': 'GitHub 的 Issue 與拉取請求的連結，在其專案已在此開啟時會在聊天旁的「追蹤」中開啟。Cmd+點擊或 Ctrl+點擊會開啟連結本身。',
     'session.newWorktree.toast.startFolderMissing': '此 worktree 中沒有「{folder}」資料夾，因此核心在 worktree 根目錄啟動。',
     'session.newWorktree.toast.startFolderUnverified': '無法檢查「{folder}」資料夾，因此核心在 worktree 根目錄啟動。',

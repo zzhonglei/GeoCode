@@ -46,6 +46,14 @@ export const CLOSED_SEARCH_ITEMS = new Set([
 
 type Gated = { isAvailable?: (ctx: never) => boolean };
 
+// Words that name closed features: on an open page or setting they would lead search and the palette somewhere that has
+// none of them.
+const CLOSED_KEYWORDS: ReadonlySet<string> = new Set(['gitlab', 'merge request', 'linear', 'jev', 'classification', 'safety net', 'passkey', 'telemetry', 'plugin', 'plugins', 'catalog', 'skills catalog']);
+
+const dropClosedKeywords = (entry: { keywords?: readonly string[] | undefined }) => {
+  if (entry.keywords) entry.keywords = entry.keywords.filter((keyword) => !CLOSED_KEYWORDS.has(keyword.toLowerCase()));
+};
+
 const hide = (entry: Gated) => {
   entry.isAvailable = () => false;
 };
@@ -55,8 +63,10 @@ export const isClosedSettingsPage = (slug: string) => CLOSED_PAGES.has(slug);
 export const adaptSettingsPages = (pages: readonly SettingsPageMeta[]) => {
   pages.filter((page) => CLOSED_PAGES.has(page.slug)).forEach(hide);
   for (const page of pages) page.group = MOVED_PAGES.get(page.slug) ?? page.group;
+  pages.forEach(dropClosedKeywords);
 };
 
-export const closeSettingsSearchItems = (items: readonly (Gated & { id: string })[]) => {
+export const closeSettingsSearchItems = (items: readonly (Gated & { id: string; keywords?: readonly string[] | undefined })[]) => {
   items.filter((item) => CLOSED_SEARCH_ITEMS.has(item.id)).forEach(hide);
+  items.forEach(dropClosedKeywords);
 };

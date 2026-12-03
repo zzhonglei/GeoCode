@@ -17,7 +17,7 @@ const REASON_MAX = 500;
 
 export const SCRIPT = {
   source: SCRIPT_SOURCE,
-  extension: 'OpenChamber',
+  extension: 'GeoCode', // GeoCode: see BUILT_IN_EXTENSION
   title: 'Script',
   description: [
     'Runs a Code Mode script every few minutes without a model and wakes the session when it says so.',

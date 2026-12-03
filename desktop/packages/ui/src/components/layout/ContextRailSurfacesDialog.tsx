@@ -1,4 +1,5 @@
 import React from 'react';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see surfaces
 import { useI18n } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';
 import { selectWorkflowsShown } from '@/lib/workflows/availability';
@@ -28,7 +29,8 @@ export const ContextRailSurfacesDialog: React.FC<{
   const guestSurfaces = useGuestSurfaces();
   const workflowsAvailable = useUIStore(selectWorkflowsShown);
   const surfaces = React.useMemo(
-    () => sortContextSurfaces(contextRailOrder, guestSurfaces).filter((surface) => workflowsAvailable || surface.id !== 'workflows'),
+    () => sortContextSurfaces(contextRailOrder, guestSurfaces).filter((surface) => workflowsAvailable || surface.id !== 'workflows')
+      .filter((surface) => !closedInGeoCode() || surface.id !== 'pages'), // GeoCode: shared pages, which are closed, never reach the rail
     [contextRailOrder, guestSurfaces, workflowsAvailable],
   );
 

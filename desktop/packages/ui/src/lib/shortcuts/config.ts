@@ -295,7 +295,7 @@ const SHORTCUT_GROUPS = {
     },
     {
       id: 'toggle_services_menu',
-      defaultBinding: 'mod+k i',
+      defaultBinding: UNASSIGNED_SHORTCUT, // GeoCode: see customizable; it keeps no key from the shortcuts a user records
       customizable: false, // GeoCode: the menu it opens is closed, so neither settings nor their search offer it
       /* --- GeoCode: one not offered has no label ---
       settingsLabelKey:
