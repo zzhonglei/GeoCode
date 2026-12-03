@@ -34,6 +34,14 @@ describe('GeoCode: agent tools', () => {
     expect(description).toContain('use the playwright tools in Code Mode');
   });
 
+  // Guards against the plugin hooking a lead's sleep summary or upstream's Plan-save note into every session: leads are
+  // closed, and GeoCode's own Plan instructions say where a plan goes.
+  it('hooks no lead compaction and no Plan-save note into a session', async () => {
+    const source = await pluginSource();
+    expect(source).not.toContain('/lead-compaction');
+    expect(source).not.toMatch(/hook\(name, notePlanSaves\)/);
+  });
+
   it('registers the tools under GeoCode names', async () => {
     const source = await pluginSource();
     expect([...source.matchAll(/tools\.add\(\{\s*name: "([^"]+)"/g)].map((match) => match[1])).toEqual(TOOLS);

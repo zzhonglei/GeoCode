@@ -1184,7 +1184,7 @@ configureIntegrateSessions({ client: () => openCodeSessionClient(), listProjects
 
 const guestInstructions = createGuestInstructions({ dataDir: OPENCHAMBER_DATA_DIR });
 const guestAgentContext = createGuestAgentContext({
-  persistPath: extensionsPersistPath(OPENCHAMBER_DATA_DIR),
+  ...(closedInGeoCode() ? { listGuests: async () => [] } : { persistPath: extensionsPersistPath(OPENCHAMBER_DATA_DIR) }), // GeoCode: the app runs no extensions, so their checkout lock is never taken either
   instructions: guestInstructions,
 });
 
@@ -1657,7 +1657,7 @@ const waitForOpenCodePort: typeof serverUtilsRuntime.waitForOpenCodePort = (...a
 const buildAugmentedPath: typeof serverUtilsRuntime.buildAugmentedPath = (...args) => serverUtilsRuntime.buildAugmentedPath(...args);
 const buildManagedOpenCodePath: typeof serverUtilsRuntime.buildManagedOpenCodePath = (...args) => serverUtilsRuntime.buildManagedOpenCodePath(...args);
 
-const savesSecrets = !process.env.OPENCHAMBER_SPACE_IDLE_STOP_FILE;
+const savesSecrets = !closedInGeoCode() && !process.env.OPENCHAMBER_SPACE_IDLE_STOP_FILE; // GeoCode: the secret tool is closed, so no saved secret is written or used
 const environmentStore = createEnvironmentStore({ filePath: path.join(OPENCHAMBER_USER_CONFIG_ROOT, 'environment.json'), savesSecrets });
 const listConfiguredProjects = async () => {
   const settings = await readSettingsFromDiskMigrated();

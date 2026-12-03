@@ -25,6 +25,7 @@ export const CLOSED_COMMANDS = new Set([
   'desktop_ssh_status',
   'desktop_ssh_logs',
   'desktop_ssh_logs_clear',
+  'desktop_open_in_app_over_ssh',
   'desktop_take_pending_extension_installs',
 ]);
 

@@ -47,11 +47,11 @@ describe('GeoCode: agent memory', () => {
   });
 });
 
-// Guards against a merge giving an agent the secret or the workflow tool again.
+// Guards against a merge giving an agent the secret, workflow, terminal or project actions tool again.
 describe('GeoCode: closed agent tools', () => {
-  it('gives the kernel neither the secret, the workflow nor the terminal tool, even when settings.json turns them on', async () => {
-    expect(await toolsGiven({ agentSecretToolEnabled: true, agentWorkflowToolEnabled: true, agentTerminalToolEnabled: true }))
-      .toEqual([expect.objectContaining({ includeSecret: false, includeWorkflow: false, includeTerminal: false })]);
+  it('gives the kernel neither the secret, the workflow, the terminal nor the project actions tool, even when settings.json turns them on', async () => {
+    expect(await toolsGiven({ agentSecretToolEnabled: true, agentWorkflowToolEnabled: true, agentTerminalToolEnabled: true, agentActionsToolEnabled: true }))
+      .toEqual([expect.objectContaining({ includeSecret: false, includeWorkflow: false, includeTerminal: false, includeActions: false })]);
   });
 });
 

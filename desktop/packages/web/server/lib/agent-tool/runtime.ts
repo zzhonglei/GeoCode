@@ -808,8 +808,8 @@ ${entries.join('')}    })${includeRender || includeSecret ? `
     if (ctx.event?.subscribe) {
       followUserPrompts(ctx.event.subscribe({ types: ["session.inbox.delivery.changed", "session.inbox.delivered", "session.inbox.cancelled", "session.deleted"] }))
         .catch((error) => console.warn("[openchamber-agent-tool] stopped following the user's prompts:", error?.message ?? error))
-    }` : ''}${includeKnowledge ? `
-    for (const name of ["context", "compaction", "generate"]) await ctx.session.hook(name, notePlanSaves)` : ''}${includeControl && !closedInGeoCode() ? LEAD_COMPACTION_HOOK : ''}
+    }` : ''}${/* GeoCode: GeoCode's own Plan instructions say where a plan goes */ includeKnowledge && !closedInGeoCode() ? `
+    for (const name of ["context", "compaction", "generate"]) await ctx.session.hook(name, notePlanSaves)` : ''}${/* GeoCode: leads are closed */ includeControl && !closedInGeoCode() ? LEAD_COMPACTION_HOOK : ''}
   },
 }
 `;
