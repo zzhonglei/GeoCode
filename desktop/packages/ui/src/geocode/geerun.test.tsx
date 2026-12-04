@@ -36,7 +36,7 @@ const noticeOf = (description: string): SyntheticMessage => ({
   role: 'synthetic',
   time: { created: 5000 },
   description,
-  text: `<geerun task="${INPUT.task}" state="completed" description="${description}">\nimages: 0\n\nThe script failed.\n</geerun>`,
+  text: `<background-result kind="geerun" task="${INPUT.task}" state="completed" description="${description}">\nimages: 0\n\nThe script failed.\n</background-result>`,
   metadata: { source: 'geerun', callID: 'call_gee', task: INPUT.task, state: 'completed', outcome: 'failed', ended: 4000 },
 });
 
@@ -70,7 +70,7 @@ describe("GeoCode: geerun's row", () => {
     const stop = 'The user stopped the run. Assets its exports already saved, or still save, stay in the task.';
     const notice: SyntheticMessage = {
       ...noticeOf(INPUT.description),
-      text: `<geerun task="${INPUT.task}" state="cancelled" description="${INPUT.description}">\n2019: NDVI 0.41\n\n${stop}\n</geerun>`,
+      text: `<background-result kind="geerun" task="${INPUT.task}" state="cancelled" description="${INPUT.description}">\n2019: NDVI 0.41\n\n${stop}\n</background-result>`,
       metadata: { source: 'geerun', callID: 'call_gee', task: INPUT.task, state: 'cancelled', outcome: 'stopped', ended: 4000, log: '2019: NDVI 0.41\n' },
     };
     const view = geeRunView(backgrounded(), notice, false, 'en');

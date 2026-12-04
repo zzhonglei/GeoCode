@@ -11,6 +11,7 @@ import type { Job } from "../job.js"
 import type { Location } from "../location.js"
 import type { Permission } from "../permission.js"
 import type { Session } from "../session.js"
+import { BackgroundResult } from "../session/background-result.js"
 import { SessionEvent } from "../session/event.js"
 import { ToolOutput } from "../tool-output.js"
 import { GeoAnswer } from "./answer.js"
@@ -319,8 +320,12 @@ export const notification = (
 ) => ({
   sessionID: recovery.sessionID,
   description: recovery.description,
-  // The interface rebuilds this opening tag from the fields below to take the answer out: change it there too.
-  text: `<geerun task="${recovery.task}" state="${state}" description="${recovery.description}">\n${text}\n</geerun>`,
+  // As upstream's background work reports, which the base prompt describes. The interface rebuilds this opening tag
+  // from the fields below to take the answer out: change it there too.
+  text: BackgroundResult.render(
+    `kind="geerun" task="${recovery.task}" state="${state}" description="${recovery.description}"`,
+    text,
+  ),
   // For the tool row of the call, which a run in the background left running: what it shows once the run ends.
   metadata: { ...final, source: name, task: recovery.task, state, callID: recovery.callID },
 })

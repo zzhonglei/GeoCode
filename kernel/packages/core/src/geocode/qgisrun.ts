@@ -112,7 +112,8 @@ const decodeProgress = Schema.decodeUnknownExit(
   ]),
 )
 
-type Outcome = "finished" | "failed" | "timeout" | "crashed" | "refused"
+// As desktop/packages/ui/src/geocode/qgisRun.ts reads them.
+type Outcome = "finished" | "failed" | "timeout" | "stopped" | "crashed" | "refused"
 
 interface Message {
   readonly level: string
@@ -276,7 +277,12 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
           { algorithm: plan.algorithm.id, parameters: plan.parameters, cwd: location.directory },
           heed,
         ).pipe(Effect.exit),
-        watch.pipe(Effect.as(undefined)),
+        // The user's stop, asked of a tool that waits for it, ends the run as going quiet does, and the answer says
+        // which outputs it may have left incomplete.
+        Effect.raceFirst(
+          watch.pipe(Effect.as("quiet" as const)),
+          (context.cancel ?? Effect.never).pipe(Effect.as("stopped" as const)),
+        ),
       )
 
       // An algorithm may warn once per feature, so only the end of what QGIS said is kept.
@@ -292,14 +298,15 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
         }
       }
       // GeoEngine removes what the stopped run made, once QGIS has exited, but for the GeoPackages it added a table to.
-      if (ran === undefined) {
+      if (ran === "quiet" || ran === "stopped") {
         const tables = plan.outputs.flatMap((output) =>
           typeof output.value === "string" && output.value.startsWith("ogr:") ? [`- ${output.value}`] : [],
         )
+        const why = ran === "quiet" ? `, with no message from QGIS for the last ${limit()} s` : " by the user"
         return answer(
-          "timeout",
+          ran === "quiet" ? "timeout" : "stopped",
           [
-            `Stopped after ${GeoAnswer.seconds(now() - started)}, with no message from QGIS for the last ${limit()} s; the output files and folders this run created are removed once QGIS has exited, except any that cannot be removed.`,
+            `Stopped after ${GeoAnswer.seconds(now() - started)}${why}; the output files and folders this run created are removed once QGIS has exited, except any that cannot be removed.`,
             ...(tables.length ? ["These outputs may be incomplete:", ...tables] : []),
           ].join("\n"),
         )

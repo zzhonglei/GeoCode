@@ -790,6 +790,34 @@ describe("GeoCode: qgisrun", () => {
     20000,
   )
 
+  // Guards against a user's stop leaving GeoAgent only "interrupted", unaware of the outputs it may have left half made.
+  it.live("answers a user's stop with what the run may have left, and stops the task", () =>
+    Effect.gen(function* () {
+      reset()
+      const table = "ogr:dbname='roads.gpkg' table=\"buffered\""
+      engine({
+        prepare: { plan: plan({ outputs: [{ name: "OUTPUT", value: table, files: [], folder: false }] }) },
+        run: () =>
+          new ReadableStream({
+            start: (controller) => controller.enqueue(new TextEncoder().encode(`${progress({ begun: true })}\n`)),
+          }),
+      })
+      const started = Date.now()
+      const stopped = yield* executeTool(yield* Tool.Service, {
+        ...runs({ algorithm: "native:buffer", parameters: {} }),
+        cancel: Effect.sleep("300 millis"),
+      })
+      expect(Date.now() - started).toBeLessThan(5000)
+      expect(stopped).toMatchObject({
+        status: "completed",
+        content: [{ text: expect.stringContaining(table) }],
+        metadata: { outcome: "stopped" },
+      })
+      for (let turn = 0; turn < 100 && !aborted.includes("qgis.run"); turn++) yield* Effect.sleep("10 millis")
+      expect(aborted).toContain("qgis.run")
+    }),
+  )
+
   // Guards against stopping a run for the silence of QGIS starting, which reports nothing until the algorithm begins.
   it.live(
     "counts the silence from when the algorithm begins, not while QGIS starts",
@@ -1144,7 +1172,7 @@ describe("GeoCode: geerun", () => {
           // The interface takes the answer out of this envelope, by an opening tag it rebuilds from the same fields.
           text: expect.stringMatching(
             new RegExp(
-              `^<geerun task="${TASK}" state="completed" description="统计影像">\\n(?![\\s\\S]*composite)[\\s\\S]*images: 73[\\s\\S]*\\n</geerun>$`,
+              `^<background-result kind="geerun" task="${TASK}" state="completed" description="统计影像">\\n(?![\\s\\S]*composite)[\\s\\S]*images: 73[\\s\\S]*\\n</background-result>$`,
             ),
           ),
           metadata: {
@@ -1305,7 +1333,7 @@ describe("GeoCode: geerun", () => {
         {
           sessionID,
           description: "统计影像",
-          text: `<geerun task="${TASK}" state="cancelled" description="统计影像">\n${printed}\n\n${GeeRunTool.STOPPED}\n</geerun>`,
+          text: `<background-result kind="geerun" task="${TASK}" state="cancelled" description="统计影像">\n${printed}\n\n${GeeRunTool.STOPPED}\n</background-result>`,
           metadata: {
             source: "geerun",
             state: "cancelled",

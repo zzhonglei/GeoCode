@@ -73,6 +73,7 @@ import { controlErrorFields } from '../openchamber-control/error.js';
 import type { ControlInput } from '../openchamber-control/contracts.js';
 import type { ControlOptions, createOpenChamberControlService } from '../openchamber-control/service.js';
 import type { Application, ExpressFactory, Request } from '../shared/http-contracts.js';
+import { withoutLeadParameters } from '../../geocode/closed.js'; // GeoCode: see CONTROL_PARAMETER_PROPERTIES
 
 interface ParameterSchema {
   type: string | string[];
@@ -281,7 +282,7 @@ const CONTROL_PARAMETER_PROPERTIES = {
       && !SCHEDULE_ONLY_PARAMETER_NAMES.includes(name)
     )),
   ),
-  ...CONTROL_ONLY_PARAMETER_PROPERTIES,
+  ...withoutLeadParameters(CONTROL_ONLY_PARAMETER_PROPERTIES), // GeoCode: see withoutLeadParameters
 };
 const SCHEDULE_PARAMETER_PROPERTIES = {
   ...pickParameters(SCHEDULE_PARAMETER_NAMES),

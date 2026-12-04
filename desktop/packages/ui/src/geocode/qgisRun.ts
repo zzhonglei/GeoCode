@@ -18,7 +18,7 @@ const runMetadata = z.object({
   notes: z.array(z.string()).catch([]),
   messages: z.array(z.object({ level, text: z.string() })).catch([]),
   percent: z.number().optional().catch(undefined),
-  outcome: z.enum(['finished', 'failed', 'timeout', 'crashed', 'refused']).optional().catch(undefined),
+  outcome: z.enum(['finished', 'failed', 'timeout', 'stopped', 'crashed', 'refused']).optional().catch(undefined), // As Outcome in kernel/packages/core/src/geocode/qgisrun.ts
   ending: z.string().optional().catch(undefined),
 });
 

@@ -47,8 +47,8 @@ const TRACEBACK = 'Traceback (most recent call last):';
  */
 const noticeAnswer = (notice: SyntheticMessage, { task, state }: z.infer<typeof noticeMetadata>) =>
   notice.text.slice(
-    `<geerun task="${task}" state="${state}" description="${notice.description}">\n`.length,
-    -'\n</geerun>'.length,
+    `<background-result kind="geerun" task="${task}" state="${state}" description="${notice.description}">\n`.length,
+    -'\n</background-result>'.length,
   );
 
 /**
