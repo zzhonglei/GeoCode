@@ -215,6 +215,11 @@ describe("GeoCode: Plan mode", () => {
         expect(instructions).toEqual(GeoPlan.instructions(directory))
         expect(path.basename(directory)).toBe("plan")
         expect(directory).not.toContain(".opencode")
+        // Guards against the text and the permission naming different directories: a merge that restores upstream's
+        // edit rule leaves GeoCode's text in place while plans can be written only under ~/.opencode.
+        expect(Permission.evaluate("edit", path.join(directory, "roads.md"), plan?.permissions ?? []).effect).toBe(
+          "allow",
+        )
         const { selected, unselected } = GeoPlan.instructions("/plans")
         expect(selected.startsWith("You are in Plan mode.")).toBe(true)
         expect(selected).toContain("save it as a plan with geocode_knowledge")
