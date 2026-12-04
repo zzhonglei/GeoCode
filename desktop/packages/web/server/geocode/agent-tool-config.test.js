@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createInitialUIState } from '@openchamber/ui/stores/ui/initialState';
 import { createManagedConfigRuntime } from '../lib/opencode/managed-config-file.js';
 
 const packages = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -38,12 +39,14 @@ describe('GeoCode: agent memory', () => {
     expect(await toolsGiven({})).toEqual([expect.objectContaining({ includeMemory: true })]);
   });
 
-  // Both read the setting where no test can reach them: the server's composition and the interface's store.
-  it('defaults the setting to on where sessions are told about memory and in the interface', () => {
+  it('defaults the setting to on in the interface', () => {
+    expect(createInitialUIState().agentMemoryToolEnabled).toBe(true);
+  });
+
+  // Read as text: the server's composition is where no test can reach it.
+  it('defaults the setting to on where sessions are told about memory', () => {
     const server = fs.readFileSync(path.join(packages, 'web/server/runtime.ts'), 'utf8');
     expect(server).toContain('return settings?.agentMemoryToolEnabled !== false;');
-    const store = fs.readFileSync(path.join(packages, 'ui/src/stores/ui/initialState.ts'), 'utf8');
-    expect(store).toMatch(/^\s*agentMemoryToolEnabled: true,/m);
   });
 });
 

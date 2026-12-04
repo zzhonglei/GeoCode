@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { archiveWorktree, getWorktrees, isWorktreeDirectoryPinned, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } from '../lib/git/service.js';
 import { setLinkedTaskTitle } from '../lib/git/task-title-session.js';
+import { runSnapshotRef } from '@openchamber/ui/lib/multirun/keep';
 
 // Guards against a merge bringing OpenChamber's name back to what the app leaves in a user's repository.
 const roots = [];
@@ -33,6 +34,15 @@ describe('GeoCode: git names', () => {
     const result = await snapshotWorktree(repo, { ref });
     expect(git(repo, ['rev-parse', ref]).trim()).toBe(result.commit);
     expect(git(repo, ['log', '-1', '--format=%an %ae %cn %ce %s', result.commit])).not.toMatch(/openchamber/i);
+  });
+
+  // Guards against the interface naming a run's snapshot in a way the server refuses, which fails every snapshot of a run.
+  it('takes a snapshot under the ref the interface names for a run', async () => {
+    const repo = repository();
+    fs.writeFileSync(path.join(repo, 'README.md'), '# Changed\n');
+    const ref = runSnapshotRef({ key: 'run', groupSlug: 'Taipei NDVI, 2026', lanes: [], fusions: [] }, 'ses_01K/abc');
+    const result = await snapshotWorktree(repo, { ref });
+    expect(git(repo, ['rev-parse', ref]).trim()).toBe(result.commit);
   });
 
   it('keeps archived worktrees under refs/geocode, with no upstream name on them', async () => {

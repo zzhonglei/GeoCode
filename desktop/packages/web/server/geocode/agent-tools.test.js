@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 import { createAgentToolRuntime } from '../lib/agent-tool/runtime.js';
 import { resolveAgentToolAction } from '../lib/openchamber-control/actions.js';
+import { registerMarkdownImageGrantRoutes } from '../lib/markdown-image-grants/routes.js';
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 
 // Guards against the tool names drifting apart: the plugin registers them, the control service resolves
 // actions by them, and the interface matches them by name to render calls and list permission rules.
@@ -74,10 +79,42 @@ describe('GeoCode: agent tools', () => {
   });
 
   // The server lets the chat read a file only when a call of these tools in the message made it.
-  it('lets the chat show what the render and image tools made', () => {
-    const source = fs.readFileSync(path.join(packages, 'web/server/lib/markdown-image-grants/routes.ts'), 'utf8');
-    expect(source).toContain("part.name !== 'geocode_render'");
-    expect(source).toContain("['geocode_image', generatedImagePaths]");
-    expect(source).not.toMatch(/['"]openchamber_(?:render|image)['"]/);
+  it('lets the chat show what the render and image tools made, under their names in GeoCode', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-image-grants-'));
+    const files = Object.fromEntries(['page', 'made', 'upstreamPage', 'upstreamMade'].map((name) => [name, path.join(directory, `${name}.png`)]));
+    try {
+      for (const file of Object.values(files)) fs.writeFileSync(file, PNG);
+      const made = (file) => [{ type: 'text', text: JSON.stringify({ schemaVersion: 1, ok: true, action: 'image.generate', data: { images: [{ path: file }] } }) }];
+      const message = {
+        id: 'msg_1',
+        type: 'assistant',
+        content: [
+          { type: 'tool', name: 'geocode_render', id: 'call_1', state: { status: 'completed', input: { html: `<img src="${files.page}">` } } },
+          { type: 'tool', name: 'geocode_image', id: 'call_2', state: { status: 'completed', input: {}, content: made(files.made) } },
+          { type: 'tool', name: 'openchamber_render', id: 'call_3', state: { status: 'completed', input: { html: `<img src="${files.upstreamPage}">` } } },
+          { type: 'tool', name: 'openchamber_image', id: 'call_4', state: { status: 'completed', input: {}, content: made(files.upstreamMade) } },
+        ],
+      };
+      vi.stubGlobal('fetch', async () => Response.json(message));
+      const app = express();
+      registerMarkdownImageGrantRoutes(app, {
+        fsPromises: fs.promises,
+        path,
+        os,
+        crypto,
+        validateDirectoryPath: async (candidate) => (candidate === directory ? { ok: true, directory } : { ok: false, error: 'Invalid directory' }),
+        buildOpenCodeUrl: (route) => `http://kernel.test${route}`,
+        getOpenCodeAuthHeaders: () => ({}),
+      });
+      const sources = Object.values(files);
+      const response = await request(app)
+        .post('/api/openchamber/sessions/ses_1/markdown-image-grants')
+        .send({ directory, messageId: 'msg_1', sources })
+        .expect(200);
+      expect(response.body.results.map((result) => result.status)).toEqual(['ready', 'ready', 'error', 'error']);
+    } finally {
+      vi.unstubAllGlobals();
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

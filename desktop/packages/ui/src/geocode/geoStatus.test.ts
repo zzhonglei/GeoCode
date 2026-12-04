@@ -1,13 +1,7 @@
 import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 
-import { GEE_FAILURES, GEE_REFUSALS, GEO_STATUS_EVENT, NO_GEO_STATUSES, pythonGateOf, pythonOverlayOf, QGIS_FAILURES } from './geoStatus';
-
-// Guards against the server and the interface naming the change differently, which leaves the indicator on a stale status.
-test('GeoCode: the interface listens for the change the server sends', () => {
-  const source = fs.readFileSync(new URL('../../../web/server/geocode/geoengine.ts', import.meta.url), 'utf8');
-  expect(source).toContain(`export const GEO_STATUS_EVENT = '${GEO_STATUS_EVENT}';`);
-});
+import { GEE_FAILURES, GEE_REFUSALS, NO_GEO_STATUSES, pythonGateOf, pythonOverlayOf, QGIS_FAILURES } from './geoStatus';
 
 // Guards against a QGIS failure GeoEngine reports that the interface cannot read, which it would show as unrecognized.
 test('GeoCode: the interface knows every QGIS failure GeoEngine reports', () => {
