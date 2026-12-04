@@ -183,6 +183,28 @@ test("a working environment whose making was cut short is made again", { skip: !
   }
 })
 
+test("a working environment that cannot be read fails the start and stays", { skip: !python3 }, async () => {
+  const directory = await temporary()
+  try {
+    const where = Environment.layout(path.join(directory, "data"))
+    const bundled = await bundle(directory, "one")
+    await settle(directory, bundled)
+    const own = path.join(where.env, "installed-by-the-user.txt")
+    await fs.writeFile(own, "")
+    // A file that cannot be read, as one held open is on Windows: here a folder in its place.
+    const config = path.join(where.env, "pyvenv.cfg")
+    await fs.rm(config)
+    await fs.mkdir(config)
+
+    const { last } = await settle(directory, bundled)
+    // Guards against deleting the packages the user installed when the file only could not be read.
+    assert.equal(last.status, "failed")
+    assert.ok(await exists(own))
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true })
+  }
+})
+
 test("a new bundle replaces the base environment and the working one made from it", { skip: !python3 }, async () => {
   const directory = await temporary()
   try {

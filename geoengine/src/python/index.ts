@@ -167,7 +167,8 @@ def _arrange_proxy():
         return
     bypass = environ.get("no_proxy", environ.get("NO_PROXY", ""))
     hosts = [host.strip() for host in bypass.split(",") if host.strip()]
-    # "*" stands for every host only alone.
+    # "*" stands for every host only alone, as withEngineProxy in desktop/packages/electron/geocode/engine-proxy.mjs
+    # keeps it.
     if hosts == ["*"]:
         return
     hosts += [host for host in _LOOPBACK if host not in hosts]
@@ -502,11 +503,11 @@ export const capability = (places: Places): Engine.Capability =>
         }
       }
 
-      const installing = !(yield* Effect.promise(() => installed(where, bundle.id)))
+      const installing = !(yield* attempt("install", () => installed(where, bundle.id)))
       if (installing) yield* install(bundle)
       // At every start, installed now or before; a base without them is not one this GeoCode can use.
       yield* attempt("files", () => update(where, bundle.python))
-      const creating = !(yield* Effect.promise(() => made(where)))
+      const creating = !(yield* attempt("environment", () => made(where)))
       if (creating) yield* create()
       // At every start, as the startup file: GeoEngine's own text, and the packages of the base installed now.
       const described = yield* describe(bundle.python)
@@ -605,9 +606,18 @@ async function prune(base: string) {
   }
 }
 
+/**
+ * A file that is not there reads as undefined. Any other failure to read it, as of one another program holds open on
+ * Windows, fails the start: taken for a missing file, it would have the user's environment deleted and made again.
+ */
+const missing = (error: NodeJS.ErrnoException) => {
+  if (error.code === "ENOENT") return undefined
+  throw error
+}
+
 /** The base environment of this bundle is in place: its marker says so, and its interpreter is there. */
 async function installed(where: ReturnType<typeof layout>, id: string) {
-  const text = await fsp.readFile(where.marker, "utf-8").catch(() => undefined)
+  const text = await fsp.readFile(where.marker, "utf-8").catch(missing)
   const marker = text === undefined ? undefined : decodeMarker(text)
   if (marker === undefined || Exit.isFailure(marker)) return false
   return marker.value.id === id && fs.existsSync(where.basePython)
@@ -619,7 +629,7 @@ async function installed(where: ReturnType<typeof layout>, id: string) {
  * own is made again.
  */
 async function made(where: ReturnType<typeof layout>) {
-  const config = await fsp.readFile(path.join(where.env, "pyvenv.cfg"), "utf-8").catch(() => "")
+  const config = (await fsp.readFile(path.join(where.env, "pyvenv.cfg"), "utf-8").catch(missing)) ?? ""
   return (
     /^include-system-site-packages = true\r?$/m.test(config) &&
     fs.existsSync(where.envPython) &&
