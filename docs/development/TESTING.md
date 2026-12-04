@@ -133,7 +133,7 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另加 GEE,用�
 
 ### 不确定会不会写真实目录的命令
 
-不确定一条命令会不会写真实的数据目录时,把 `HOME`、`XDG_*`、`TMPDIR` 指到临时目录再跑。写入检测只能事后发现,防不住。
+不确定一条命令会不会写真实的数据目录时,把 `HOME`、`XDG_*`、`TMPDIR` 指到临时目录再跑,Windows 上还有 `USERPROFILE`、`APPDATA`、`LOCALAPPDATA`、`TMP` 与 `TEMP`(`scripts/test.mjs` 的 `sandboxed`)。写入检测只能事后发现,防不住。
 
 ### 时间、进程与替身
 

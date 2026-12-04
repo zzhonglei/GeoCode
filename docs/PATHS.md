@@ -50,7 +50,7 @@
 ├── tool-output/          过长的工具输出的完整内容(地理工具的不存这里),7 天后清理
 ├── snapshot/             每个项目的检查点仓库,用于撤销 agent 的修改;只保存差异,复用项目自己的 git 对象
 ├── worktree/             为并行任务建立的 git 工作树,在应用里新建的(项目配置里另指了位置的除外)与 agent 建立的都在这里
-├── repos/                配置的 references 列出的仓库,由内核克隆
+├── repos/                全局配置的 references 列出的仓库,由内核克隆
 ├── plan/                 计划模式在项目知识工具关掉时写下的计划
 ├── artifacts/            agent 发布的页面与文件,只在配置里打开 experimental.artifacts 后出现
 ├── blobs/                生成视频的工具从服务商取回的视频,复制到项目或临时目录之前先存在这里,一周后删除
@@ -265,7 +265,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 ## 9. 删除与重置
 
 - 回到默认配置:删除 `~/.config/geocode/`。
-- 清空会话、登录与应用设置:退出 GeoCode 后删除 `~/.local/share/geocode/`。
+- 清空会话、登录与应用设置:退出 GeoCode 后删除 `~/.local/share/geocode/`。最近会话的对话副本另在窗口数据目录的 `IndexedDB/`(第 5 节),一并删除才不留在电脑上。
 - 释放空间:删除 `~/.cache/geocode/`。
 - 重建 Python 环境:退出 GeoCode 后删除数据目录里的 `python/envs/default/`(只重建可写环境,GeoAgent 装的包随之清空)或整个 `python/`(重新安装),下次启动时自动准备。
 - 重置界面:删除窗口数据目录。
