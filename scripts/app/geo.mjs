@@ -202,7 +202,7 @@ await check({ app, box, model, keep, credentials, reaches, ms: 600000 }, async (
     // Its text as it stands in a message, however the message holds it: the notice opens with the task and the state
     // and holds what the script printed.
     const inside = (text) => JSON.stringify(text).slice(1, -1)
-    const opening = inside(`<geerun task="${TASK}" state="completed"`)
+    const opening = inside(`<background-result kind="geerun" task="${TASK}" state="completed"`)
     let notice = ''
     for (let waited = 0; waited < 180000 && !notice; waited += 5000) {
       await sleep(5000)
