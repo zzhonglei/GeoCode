@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon/Icon';
 import { Text } from '@/components/ui/text';
 import { useI18nStore, type Locale } from '@/lib/i18n';
 import type { ToolPart } from '@/lib/opencode/model';
+import { afterDelay } from '@/lib/timing/afterDelay';
 import { cn } from '@/lib/utils';
 
 import { EarthIcon } from './EarthIcon';
@@ -85,8 +86,7 @@ const useHeld = (key: string, value: string | undefined, drawn: boolean) => {
       show();
       return;
     }
-    const timer = setTimeout(show, wait);
-    return () => clearTimeout(timer);
+    return afterDelay(wait, show);
   }, [key, value, shown, drawn]);
   return shown;
 };

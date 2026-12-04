@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { IconName } from '@/components/icon/icons';
 import { ToolbarTooltipButton } from '@/components/ui/action-toolbar';
+import { onEachFrame } from '@/lib/timing/onEachFrame';
 import { cn } from '@/lib/utils';
 import { useRem } from '../interfaceRem';
 import type { PreviewText } from './previewText';
@@ -60,8 +61,10 @@ export const GeoPanel: React.FC<{
   React.useEffect(() => {
     if (!arriving) return;
     // A frame after it was drawn unseen, so that it fades from there.
-    const frame = requestAnimationFrame(() => setArriving(false));
-    return () => cancelAnimationFrame(frame);
+    return onEachFrame(() => {
+      setArriving(false);
+      return false;
+    });
   }, [arriving]);
   const shown = tabs.find((tab) => tab.id === active) ?? tabs[0];
   if (!shown) return null;

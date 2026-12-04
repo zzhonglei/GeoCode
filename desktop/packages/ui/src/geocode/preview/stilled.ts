@@ -1,3 +1,5 @@
+import { afterDelay } from '@/lib/timing/afterDelay';
+
 // Milliseconds without a call after which the calls are taken to have stopped: longer than a frame of a slide, so
 // that a slide's frames count as one run of calls, and too short to be felt as a wait after a single change.
 const STILL = 90;
@@ -9,18 +11,18 @@ const STILL = 90;
  * not say.
  */
 export const stilled = (task: () => void) => {
-  let waiting: ReturnType<typeof setTimeout> | null = null;
+  let cancel: (() => void) | null = null;
   const drop = () => {
-    if (waiting !== null) clearTimeout(waiting);
-    waiting = null;
+    cancel?.();
+    cancel = null;
   };
   return {
     ask: () => {
       drop();
-      waiting = setTimeout(() => {
-        waiting = null;
+      cancel = afterDelay(STILL, () => {
+        cancel = null;
         task();
-      }, STILL);
+      });
     },
     drop,
   };

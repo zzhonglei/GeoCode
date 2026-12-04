@@ -4,6 +4,7 @@ import { useToolContentCompletion } from '@/components/chat/message/parts/useToo
 import { Button } from '@/components/ui/button';
 import { useI18n, useI18nStore } from '@/lib/i18n';
 import type { ToolPart } from '@/lib/opencode/model';
+import { afterDelay } from '@/lib/timing/afterDelay';
 import { useDirectorySync } from '@/sync/sync-context';
 
 import {
@@ -39,8 +40,7 @@ const useRowStatus = (
   const due = running ? movesOnAt(shown.current, now) : undefined;
   React.useEffect(() => {
     if (due === undefined) return;
-    const timer = setTimeout(moveOn, Math.max(0, due - Date.now()));
-    return () => clearTimeout(timer);
+    return afterDelay(Math.max(0, due - Date.now()), moveOn);
   }, [due, moves]);
   return running ? rowStatus(shown.current, now, run) : { doing: undefined, percent: undefined };
 };

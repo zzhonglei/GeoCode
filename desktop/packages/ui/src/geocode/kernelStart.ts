@@ -3,7 +3,10 @@ import { z } from 'zod';
 
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { fetchStartupDiagnostics, type StartupDiagnostics } from '@/lib/startupDiagnostics';
+import { withAbortDeadline } from '@/lib/timing/withAbortDeadline';
 import type { InitFailure } from '@/stores/useConfigStore';
+
+import { repeatEvery } from './repeatEvery';
 
 export type StartupCause = 'kernel' | 'settings' | 'service' | 'install' | 'geoengine' | 'python';
 
@@ -19,17 +22,10 @@ export const startupCause = (step: InitFailure['step'] | undefined, reported: St
 const DIAGNOSTICS_REQUEST_MS = 5000;
 
 export const readStartupDiagnostics = async (signal: AbortSignal): Promise<StartupDiagnostics | null> => {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  signal.addEventListener('abort', abort);
-  const timeout = setTimeout(abort, DIAGNOSTICS_REQUEST_MS);
   try {
-    return await fetchStartupDiagnostics(controller.signal);
+    return await withAbortDeadline(DIAGNOSTICS_REQUEST_MS, (deadline) => fetchStartupDiagnostics(AbortSignal.any([signal, deadline])));
   } catch {
     return null;
-  } finally {
-    clearTimeout(timeout);
-    signal.removeEventListener('abort', abort);
   }
 };
 
@@ -62,10 +58,10 @@ export const useKernelStartFailed = (watching: boolean): boolean => {
       const reported = await fetchKernelStartFailed(controller.signal).catch(() => false);
       if (reported && !controller.signal.aborted) setFailed(true);
     };
-    const timer = setInterval(() => { void poll(); }, START_FAILURE_POLL_MS);
+    const stopPolling = repeatEvery(START_FAILURE_POLL_MS, () => { void poll(); });
     return () => {
       controller.abort();
-      clearInterval(timer);
+      stopPolling();
     };
   }, [watching]);
 

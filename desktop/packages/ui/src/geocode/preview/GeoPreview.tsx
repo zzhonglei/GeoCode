@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioG
 import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
 import { getCurrentIntlLocale, useI18n } from '@/lib/i18n';
 import { cancelWhenLayoutSettled, runWhenLayoutSettled } from '@/lib/layoutAnimation';
+import { afterDelay } from '@/lib/timing/afterDelay';
 import { cn } from '@/lib/utils';
 import { useRem } from '../interfaceRem';
 import type { MapView } from './GeoMap';
@@ -168,7 +169,7 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   React.useEffect(() => {
     if (!visible) return;
     const leaving = new AbortController();
-    let retry: number | undefined;
+    let cancelRetry = () => {};
     void describeGeoData(target, leaving.signal).then((outcome) => {
       if (leaving.signal.aborted) return;
       if (!outcome.ok) {
@@ -178,7 +179,7 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
         // gone is said to be at once.
         if (drawn && outcome.code !== 'missing' && !retrying.current) {
           retrying.current = true;
-          retry = window.setTimeout(() => setChanges((count) => count + 1), RETRY_MS);
+          cancelRetry = afterDelay(RETRY_MS, () => setChanges((count) => count + 1));
           return;
         }
         retrying.current = false;
@@ -204,7 +205,7 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
     });
     return () => {
       leaving.abort();
-      window.clearTimeout(retry);
+      cancelRetry();
     };
   }, [target, revision, changes, visible]);
 

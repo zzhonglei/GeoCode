@@ -4,6 +4,8 @@ import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
 import { getNormalizedParentDirectory } from '@/lib/pathNormalization';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
+import { repeatEvery } from '../repeatEvery';
+
 const FOLDER_WATCH_PATH = '/api/geocode/folder-watch';
 
 /** Well inside the server's lease (LEASE_MS in web/server/geocode/folder-watch.ts), after which it forgets a tree. */
@@ -81,7 +83,7 @@ export const useGeoFolderWatch = ({ root, directories, active, onChanges }: Opti
 
   React.useEffect(() => {
     if (!active || !root) return;
-    const renew = setInterval(() => register(client, root, shownRef.current), RENEW_MS);
+    const stopRenewing = repeatEvery(RENEW_MS, () => register(client, root, shownRef.current));
     const unsubscribe = subscribeOpenchamberEvents((event) => {
       if (event.type === 'folder-changed' && event.client === client) {
         onChangesRef.current({ directories: event.directories });
@@ -94,7 +96,7 @@ export const useGeoFolderWatch = ({ root, directories, active, onChanges }: Opti
       }
     });
     return () => {
-      clearInterval(renew);
+      stopRenewing();
       unsubscribe();
       register(client, root, []);
     };

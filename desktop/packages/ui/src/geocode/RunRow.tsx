@@ -5,6 +5,7 @@ import { MinDurationShineText } from '@/components/chat/message/parts/MinDuratio
 import { Icon } from '@/components/icon/Icon';
 import { Text } from '@/components/ui/text';
 import { useDurationTickerNow } from '@/hooks/useDurationTicker';
+import { onEachFrame } from '@/lib/timing/onEachFrame';
 import { cn } from '@/lib/utils';
 
 import type { Line, Tone } from './runLines';
@@ -49,17 +50,14 @@ const useCounted = (target: number | undefined, doing: string | undefined) => {
       return;
     }
     const started = performance.now();
-    let frame = 0;
-    const step = () => {
+    return onEachFrame(() => {
       const done = Math.min(1, (performance.now() - started) / COUNT_MS);
       // Fast, then settling: as a count-up eases into its value.
       const value = Math.round(begin + (target - begin) * (1 - (1 - done) ** 3));
       from.current.value = value;
       setShown(value);
-      if (done < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+      return done < 1;
+    });
   }, [target, doing]);
   return shown;
 };
