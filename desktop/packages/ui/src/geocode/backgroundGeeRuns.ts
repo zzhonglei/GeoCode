@@ -1,7 +1,5 @@
 import { create } from 'zustand';
 
-import { applySessionActivityTimingMutations } from '@/sync/session-activity-timing';
-
 import type { GeeRunsSnapshot } from './geeRunsRpc';
 
 export type BackgroundGeeRun = GeeRunsSnapshot['runs'][number];
@@ -48,19 +46,3 @@ export const hasRunningGeeRun = (sessionId: string): boolean => useBackgroundGee
 /** Whether a run goes on in a directory `held` names, as a background command holds the directory it runs in. */
 export const hasGeeRunIn = (held: (directory: string) => boolean): boolean =>
   useBackgroundGeeRuns.getState().runs.some((run) => held(run.directory));
-
-/** Whether any of the sessions has a run in the background, as a collapsed group of them asks of a command. */
-/**
- * As the last background command of an idle session ending closes its turn: the last run in the background ending
- * does, unless `busy` says the session has other work.
- */
-export const settleEndedGeeRuns = (busy: (sessionId: string) => boolean): void => {
-  useBackgroundGeeRuns.subscribe((state, previous) => {
-    if (state.sessionIds === previous.sessionIds) return;
-    applySessionActivityTimingMutations(
-      [...previous.sessionIds]
-        .filter((sessionId) => !state.sessionIds.has(sessionId) && !busy(sessionId))
-        .map((sessionId) => ({ type: 'observe' as const, sessionId, phase: 'settled' as const })),
-    );
-  });
-};

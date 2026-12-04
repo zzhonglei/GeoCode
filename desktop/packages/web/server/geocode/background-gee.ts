@@ -2,7 +2,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { unwrapOpenCodeResponse } from '../lib/opencode/response-envelope.js';
-import type { RunningSessionShell, SessionReadFetch } from '../lib/opencode/session-activity.js';
+import type { RunningSessionJob, RunningSessionShell, SessionReadFetch } from '../lib/opencode/session-activity.js';
 
 // As kernel/packages/core/src/geocode/geerun-rpc.ts lists them; ui/src/geocode/geeRunsRpc.ts reads the same.
 const runsSchema = z.object({
@@ -47,4 +47,19 @@ export const withRunningGeeRuns = (
   const runs = parsed.data.output.runs.filter((run) => path.relative(path.resolve(run.directory), path.resolve(directory)) === '');
   const now = Date.now();
   return [...shells, ...runs.map((run) => ({ sessionID: run.sessionID, command: run.description, startedAt: now }))];
+};
+
+// As kernel/packages/core/src/geocode/geerun-background.ts names a run in asShell, which the kernel's job list reports.
+const GEE_JOB_COMMAND = 'geerun ';
+
+/**
+ * The kernel's background jobs, with its Earth Engine runs, which it lists as shells, read as started now for the same
+ * reason as in withRunningGeeRuns: a goal and the end-of-turn notice wait on a shell only for its first minutes.
+ */
+export const withGeeJobsStartedNow = (
+  fetchJobs: (sessionId: string) => Promise<RunningSessionJob[] | null | undefined>,
+) => async (sessionId: string): Promise<RunningSessionJob[] | null | undefined> => {
+  const jobs = await fetchJobs(sessionId);
+  const now = Date.now();
+  return jobs?.map((job) => (job.kind === 'shell' && job.command?.startsWith(GEE_JOB_COMMAND) ? { ...job, startedAt: now } : job)) ?? jobs;
 };

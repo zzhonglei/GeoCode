@@ -10,5 +10,6 @@ export const asShell = (recovery: Extract<Job.Recovery, { kind: "geerun" }>) => 
   kind: "shell" as const,
   sessionID: recovery.sessionID,
   shellID: recovery.callID,
+  // desktop/packages/web/server/geocode/background-gee.ts knows a run in the job list by this command's first word.
   command: `geerun ${recovery.task}: ${recovery.description}`,
 })

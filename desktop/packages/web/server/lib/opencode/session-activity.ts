@@ -1,6 +1,6 @@
 
 import { z } from 'zod';
-import { withRunningGeeRuns } from '../../geocode/background-gee.js'; // GeoCode: see withRunningGeeRuns
+import { withGeeJobsStartedNow, withRunningGeeRuns } from '../../geocode/background-gee.js'; // GeoCode: see withRunningGeeRuns and withGeeJobsStartedNow
 
 import { sessionParentId } from '../session-lineage.js';
 import { unwrapOpenCodeResponse } from './response-envelope.js';
@@ -171,7 +171,7 @@ export const createSessionActivityProbe = ({ buildOpenCodeUrl, getOpenCodeAuthHe
     hasWorkingChildren: (sessionId: string, statuses: NonNullable<Awaited<ReturnType<typeof fetchActiveSessionStatuses>>>) => hasWorkingWithinDepth(sessionId, statuses, MAX_SUBAGENT_DEPTH, true),
     hasWorkingDescendants: (sessionId: string, statuses: NonNullable<Awaited<ReturnType<typeof fetchActiveSessionStatuses>>>) => hasWorkingWithinDepth(sessionId, statuses, MAX_SUBAGENT_DEPTH),
     fetchRunningShells: withRunningGeeRuns(fetchRunningShells, { buildOpenCodeUrl, getOpenCodeAuthHeaders, fetchImpl, requestSignal }), // GeoCode: see withRunningGeeRuns
-    fetchRunningBackgroundJobs,
+    fetchRunningBackgroundJobs: withGeeJobsStartedNow(fetchRunningBackgroundJobs), // GeoCode: see withGeeJobsStartedNow
     fetchAllRunningBackgroundJobs,
   };
 };

@@ -24,6 +24,12 @@ const kernel = async (url, init) => {
       },
     });
   }
+  if (String(url).includes('/api/experimental/job')) {
+    return json([
+      { kind: 'shell', sessionID: 'ses_gee', status: 'running', command: 'geerun task_1: NDVI composite', time: { started: 1 } },
+      { kind: 'shell', sessionID: 'ses_gee', status: 'running', command: 'make', time: { started: 1 } },
+    ]);
+  }
   return new Response('', { status: 404 });
 };
 
@@ -43,5 +49,15 @@ describe('GeoCode: background Earth Engine runs', () => {
     const asked = Date.now();
     const gee = (await probe.fetchRunningShells(rivers))?.find((entry) => entry.sessionID === 'ses_gee');
     expect(gee?.startedAt).toBeGreaterThanOrEqual(asked);
+  });
+
+  // Guards against a goal or the end-of-turn notice that reads the kernel's job list, where a run is a shell started
+  // long ago, and stops waiting on a long export.
+  it('read as started now among the kernel\'s background jobs', async () => {
+    const probe = createSessionActivityProbe({ buildOpenCodeUrl: (route) => `http://kernel${route}`, getOpenCodeAuthHeaders: () => ({}), fetchImpl: kernel });
+    const asked = Date.now();
+    const jobs = await probe.fetchRunningBackgroundJobs('ses_gee');
+    expect(jobs?.find((job) => job.command?.startsWith('geerun'))?.startedAt).toBeGreaterThanOrEqual(asked);
+    expect(jobs?.find((job) => job.command === 'make')?.startedAt).toBe(1);
   });
 });

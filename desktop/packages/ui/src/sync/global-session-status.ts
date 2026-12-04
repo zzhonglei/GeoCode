@@ -15,7 +15,7 @@ import {
 } from './session-activity-timing';
 import { countSyncPerformance } from './performance-diagnostics';
 import { useBackgroundShellsStore } from './background-shells';
-import { settleEndedGeeRuns, useBackgroundGeeRuns } from '@/geocode/backgroundGeeRuns'; // GeoCode: an Earth Engine run in the background keeps its session's turn open, as a command does
+import { useBackgroundGeeRuns } from '@/geocode/backgroundGeeRuns'; // GeoCode: an Earth Engine run in the background keeps its session's turn open, as a command does
 import { useBackgroundImagesStore } from './background-images';
 import { useWorkflowActivityStore } from './workflow-activity';
 import { usePrWatchStore } from './pr-watch';
@@ -332,9 +332,9 @@ usePrWatchStore.subscribe((state, previous) => {
   settleSessionsWithoutBackgroundWork(previous.bySession.keys(), (sessionId) => state.bySession.has(sessionId));
 });
 // --- GeoCode: and as it does, the last Earth Engine run in the background ending closes an idle session's turn ---
-settleEndedGeeRuns((sessionId) => {
-  const { activeSessionIds } = useGlobalSessionStatusStore.getState();
-  return activeSessionIds.has(sessionId) || hasBackgroundWork(sessionId, activeSessionIds);
+useBackgroundGeeRuns.subscribe((state, previous) => {
+  if (state.sessionIds === previous.sessionIds) return;
+  settleSessionsWithoutBackgroundWork(previous.sessionIds, (sessionId) => state.sessionIds.has(sessionId));
 });
 // --- /GeoCode ---
 
