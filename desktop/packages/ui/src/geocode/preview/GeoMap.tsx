@@ -54,7 +54,8 @@ const drawRaster = (map: MapLibreMap, order: number, tiles: string, resolution: 
   map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, map.getLayer('pixel-edge') ? 'pixel-edge' : undefined);
   map.once('idle', () => {
     for (const layer of map.getStyle().layers) {
-      if (layer.type !== 'raster' || layer.id === `raster-${latest()}`) continue;
+      // Only the data's own: a raster basemap's layers stay.
+      if (layer.type !== 'raster' || !layer.id.startsWith('raster-') || layer.id === `raster-${latest()}`) continue;
       map.removeLayer(layer.id);
       map.removeSource(layer.id);
     }

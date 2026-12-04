@@ -161,7 +161,8 @@ function Marks({ series, xs, x, y, color, style, mode, along, baseline }: {
       {segments.map((segment, index) => (
         <path key={`line-${index}`} d={path(segment)} pathLength={1} fill="none" stroke={color} strokeWidth={1.6} className={line.className} style={line.style} />
       ))}
-      {dots && segments.flat().map((point, index) => {
+      {/* A point alone between gaps draws no line, so it takes its dot however many points there are. */}
+      {(dots ? segments.flat() : segments.filter((segment) => segment.length === 1).flat()).map((point, index) => {
         const motion = entrance(mode, 'gc-pop', along(point.x));
         return <circle key={`dot-${index}`} cx={x(point.x)} cy={y(point.y)} r={2.8} fill={color} className={motion.className} style={motion.style} />;
       })}

@@ -66,11 +66,12 @@ function later(map,handler){var timer=setTimeout(function(){handler.call(map,{ty
 // or folded behind an (i) button, so it shows nothing, and its customAttribution with it: a credit of the agent's own
 // goes in the page's text.
 self.maplibregl.AttributionControl=class AttributionControl{onAdd(){this.element=document.createElement("div");this.element.hidden=true;return this.element;}onRemove(){if(this.element)this.element.remove();}};
+// Within the class Map names the class itself: a plain map is globalThis.Map.
 self.maplibregl.Map=class Map extends Base{constructor(options){super(Object.assign({},options,{attributionControl:{compact:false},scrollZoom:false,locale:Object.assign({},T.gestures,(options||{}).locale)}));
 var map=this;super.once("load",function(){loaded.add(map);});
 this.on("error",function(e){var m=e&&e.error&&e.error.message||"error";if(m.indexOf(${inScript(BASEMAP_UNREAD)})<0)report("map",m);});}
 setStyle(style,o){var mark=markOf(style);if(mark&&handed.has(mark))under.set(this,handed.get(mark));else under.delete(this);return super.setStyle(style,o);}
-addImage(id,image,o){var kept=images.get(this)||new Map();images.set(this,kept);kept.set(id,[image,o]);return super.addImage(id,image,o);}
+addImage(id,image,o){var kept=images.get(this)||new globalThis.Map();images.set(this,kept);kept.set(id,[image,o]);return super.addImage(id,image,o);}
 removeImage(id){var kept=images.get(this);if(kept)kept.delete(id);return super.removeImage(id);}
 on(type,a,b){return type==="load"&&loaded.has(this)&&typeof a==="function"&&b===undefined?later(this,a):super.on(type,a,b);}
 once(type,a,b){if(type!=="load"||!loaded.has(this))return super.once(type,a,b);

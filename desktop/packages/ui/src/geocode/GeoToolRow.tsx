@@ -3,9 +3,11 @@ import { create } from 'zustand';
 
 import { dispatchRowExpand } from '@/components/chat/lib/scroll/timelineScrollIntent';
 import { MinDurationShineText } from '@/components/chat/message/parts/MinDurationShineText';
+import { toolDisplayName } from '@/components/chat/message/parts/toolRow/toolDescriptions';
+import { ToolPartErrorBoundary } from '@/components/chat/message/parts/toolRow/ToolPartErrorBoundary';
 import { Icon } from '@/components/icon/Icon';
 import { Text } from '@/components/ui/text';
-import { useI18nStore, type Locale } from '@/lib/i18n';
+import { useI18n, useI18nStore, type Locale } from '@/lib/i18n';
 import type { ToolPart } from '@/lib/opencode/model';
 import { afterDelay } from '@/lib/timing/afterDelay';
 import { cn } from '@/lib/utils';
@@ -243,13 +245,20 @@ export const GeoToolRow: React.FC<{ part: ToolPart }> = ({ part }) => {
 };
 
 /** A geo tool call's own row. */
-export const GeoRow: React.FC<{ part: ToolPart }> = ({ part }) =>
-  part.tool === 'qgisrun' ? (
-    <QgisRunRow part={part} />
-  ) : part.tool === 'geerun' ? (
-    <GeeRunRow part={part} />
-  ) : isOsmTool(part.tool) ? (
-    <OsmRow part={part} />
-  ) : (
-    <GeoToolRow part={part} />
+export const GeoRow: React.FC<{ part: ToolPart }> = ({ part }) => {
+  const { t } = useI18n();
+  // As upstream's ToolPart wraps its rows: a row that fails to render breaks itself, not the whole conversation.
+  return (
+    <ToolPartErrorBoundary displayName={toolDisplayName(part.tool, t)} errorLabel={t('chat.toolPart.error')} resetKey={part} toolName={part.tool}>
+      {part.tool === 'qgisrun' ? (
+        <QgisRunRow part={part} />
+      ) : part.tool === 'geerun' ? (
+        <GeeRunRow part={part} />
+      ) : isOsmTool(part.tool) ? (
+        <OsmRow part={part} />
+      ) : (
+        <GeoToolRow part={part} />
+      )}
+    </ToolPartErrorBoundary>
   );
+};
