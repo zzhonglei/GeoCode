@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PERMISSION_MODES, isAutoAnsweringMode, isPermissionMode, toPermissionMode } from './modes.js';
 import { sessionParentId } from '../session-lineage.js';
 import { isJsonObject, isString } from '../event-stream/guards.js';
+import { isBrowserRequest } from '../../geocode/geo-permissions.js'; // GeoCode: see replyOnce
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { GlobalStreamEvent } from '../event-stream/global-hub.js';
@@ -225,6 +226,7 @@ export function createPermissionAutoAcceptRuntime({
     if (!permission?.id || !permission?.sessionID) return 'ignored';
     const mode = await resolveLineageMode(permission.sessionID, directory);
     if (mode === 'ask') return 'ignored';
+    if (isString(permission.action) && isBrowserRequest(permission.action)) return 'held'; // GeoCode: the kernel takes a first yes to the browser as the whole project's consent, which a session's permission mode does not give
     if (mode === 'safety') {
       const verdict = evaluatePermission ? await evaluatePermission(permission, directory) : null;
       if (verdict?.action !== 'accept') return 'held';

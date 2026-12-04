@@ -13,4 +13,7 @@ test('GeoCode: GeoEngine downloads through the proxy, and from this computer dir
   const own = withEngineProxy({ no_proxy: 'intranet.example, localhost' });
   assert.equal(own.no_proxy, 'intranet.example,localhost,127.0.0.1,::1');
   assert.ok(!('NO_PROXY' in own), 'the spelling the user wrote');
+
+  const none = withEngineProxy({ HTTPS_PROXY: 'http://proxy:7890', NO_PROXY: '*' });
+  assert.equal(none.NO_PROXY, '*', 'no proxy for any host, as the bundled Python reads it');
 });

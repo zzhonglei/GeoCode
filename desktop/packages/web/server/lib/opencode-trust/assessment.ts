@@ -218,7 +218,7 @@ const documentSchema = z.object({
   plugin: listOf(pluginSpecSchema).optional(),
   plugins: listOf(pluginSpecSchema).optional(),
   --- /GeoCode --- */
-  mcp: namedOf(commandSchema).optional(),
+  mcp: z.preprocess((mcp) => ({ ...recordSchema.parse(mcp), ...recordSchema.parse(recordSchema.parse(mcp).servers) }), namedOf(commandSchema)).optional(), // GeoCode: also the servers under mcp.servers, which the settings page writes and the kernel runs; an entry named servers or timeout stays, as the kernel runs one that has a type
   lsp: namedOf(commandSchema).optional(),
   formatter: namedOf(commandSchema).optional(),
   shell: z.string().trim().min(1).optional().catch(undefined),

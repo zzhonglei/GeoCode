@@ -5,6 +5,7 @@ import type { FilesAPI } from '@/lib/api/types';
 import {
   deleteDataset,
   heldWithDatasets,
+  largestFirst,
   refusesDatasetRename,
   refusesHiddenSidecarName,
   renameDataset,
@@ -218,5 +219,23 @@ describe('GeoCode: a geographic dataset renamed, moved and deleted as one', () =
     const disk = makeDisk({ '/d': ['dem.tif', 'dem.tif.ovr'] });
     await upload(disk, '/d', ['dem.tif'], { replace: true, failing: ['dem.tif'] });
     expect(disk.ls('/d')).toEqual(['dem.tif', 'dem.tif.ovr']);
+  });
+
+  // Guards against a replace that writes the new .dbf and .shx over the old data before the server refuses the .shp
+  // as too large, which leaves neither the old dataset nor the new one whole.
+  test('a dataset whose largest file is refused writes none of its parts', async () => {
+    const written: string[] = [];
+    const server = async (path: string, file: Blob) => {
+      if (file.size > 8) throw new FilesystemError('too large', { reason: 'too-large', maxBytes: 8 });
+      written.push(path);
+      return { success: true, path };
+    };
+    const drop = [new File(['1'], 'a.dbf'), new File(['1'], 'a.shx'), new File(['123456789'], 'a.shp'), new File(['1'], 'notes.txt')];
+    const send = largestFirst(drop, server);
+    // The file tree sends three at a time, in the order given.
+    const sent = async (files: File[]) => Promise.allSettled(files.map((file) => send(`/d/${file.name}`, file)));
+    await sent(drop.slice(0, 3));
+    await sent(drop.slice(3));
+    expect(written).toEqual(['/d/notes.txt']);
   });
 });

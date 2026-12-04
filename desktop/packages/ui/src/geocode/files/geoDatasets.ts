@@ -211,6 +211,37 @@ export const heldWithDatasets = async (
  */
 export const replacesExisting = (file: File): boolean => !addedWithDataset.has(file);
 
+type Upload = NonNullable<FilesAPI['uploadFile']>;
+
+/**
+ * An upload's `files.uploadFile` that sends each dataset's largest file before the rest of it, and the rest only once
+ * it is written. The server refuses a file over its size limit only when it is sent: refused beside parts already
+ * written, it leaves the old data with the new data's parts, broken; refused first, it leaves the old data whole and
+ * each other part fails as it did. The files of an upload all go to one folder.
+ */
+export const largestFirst = (uploads: readonly File[], upload: Upload): Upload => {
+  const owners = claimSidecars(uploads.map((file) => ({ name: file.name, isDirectory: false })), 'folded');
+  const largestOf = new Map<Blob, File>();
+  for (const main of uploads.filter((file) => geoDataFormat(file.name))) {
+    const dataset = [main, ...uploads.filter((file) => owners.get(file.name)?.includes(main.name))];
+    const largest = dataset.reduce((most, file) => (file.size > most.size ? file : most));
+    for (const file of dataset) largestOf.set(file, largest);
+  }
+  const sent = new Map<Blob, ReturnType<Upload>>();
+  const once: Upload = (path, file, options) => {
+    const sending = sent.get(file) ?? upload(path, file, options);
+    sent.set(file, sending);
+    return sending;
+  };
+  return async (path, file, options) => {
+    const largest = largestOf.get(file);
+    if (!largest || largest === file) return once(path, file, options);
+    const first = await once(`${path.slice(0, path.lastIndexOf('/') + 1)}${largest.name}`, largest, options);
+    if (!first.success) return first;
+    return once(path, file, options);
+  };
+};
+
 /**
  * Deletes a file as `files.delete` does; a dataset's main file takes its sidecars along. The main file goes first, so
  * one that cannot be deleted leaves the dataset whole; a sidecar that cannot be deleted is named and stays listed.

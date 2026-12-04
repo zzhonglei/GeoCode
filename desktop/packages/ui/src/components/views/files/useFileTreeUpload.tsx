@@ -17,7 +17,7 @@ import { notifyFileContentInvalidated } from '@/lib/fileContentInvalidation';
 import { formatFileSize } from '@/lib/fileSize';
 import { useI18n } from '@/lib/i18n';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { heldWithDatasets, replacesExisting, staleAfterUpload, staleBeforeUpload } from '@/geocode/files/geoDatasets'; // GeoCode: see uploadFiles and the replace dialog
+import { heldWithDatasets, largestFirst, replacesExisting, staleAfterUpload, staleBeforeUpload } from '@/geocode/files/geoDatasets'; // GeoCode: see uploadFiles and the replace dialog
 import { ReplacedPartsNote } from '@/geocode/files/DatasetPartsNote'; // GeoCode: see the replace dialog
 
 import { uploadFailureOf, type UploadFailure } from './uploadFailure';
@@ -100,6 +100,7 @@ export const useFileTreeUpload = ({ root, refreshDirectory }: FileTreeUploadOpti
     if (overwrite) setUploadConflicts(null);
     const staleParts = await staleBeforeUpload(directory, selectedFiles, overwrite); // GeoCode: the old data's sidecars, read before anything is written
     const heldBack = await heldWithDatasets(directory, selectedFiles, overwrite); // GeoCode: see the loop
+    const send = largestFirst(selectedFiles, uploadFile); // GeoCode: see largestFirst
 
     const outcomes: UploadOutcome[] = [];
     const failures: UploadFailure[] = [];
@@ -114,7 +115,7 @@ export const useFileTreeUpload = ({ root, refreshDirectory }: FileTreeUploadOpti
         if (heldBack.has(file)) return 'conflict'; // GeoCode: a dataset with a taken name waits whole for the replace question
 
         try {
-          const result = await uploadFile(joinPath(directory, name), file, {
+          const result = await send(joinPath(directory, name), file, { // GeoCode: see send
             directory: operationRoot,
             overwrite,
           });

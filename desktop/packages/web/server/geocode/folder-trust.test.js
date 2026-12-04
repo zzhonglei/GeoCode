@@ -30,6 +30,14 @@ describe('GeoCode: folder trust', () => {
       .toEqual(['formatter .geocode/geocode.jsonc', 'mcp geocode.json']);
   });
 
+  // Guards against a server added on the settings page, which writes it under mcp.servers, running unasked.
+  it('asks for a server written under mcp.servers', async () => {
+    const servers = JSON.stringify({ mcp: { servers: { tiles: { type: 'local', command: ['node', 'tiles.js'] } } } });
+    expect(await kinds(folder('servers', { 'geocode.json': servers }))).toEqual(['mcp geocode.json']);
+    const named = JSON.stringify({ mcp: { servers: { type: 'local', command: ['node', 'tiles.js'] } } });
+    expect(await kinds(folder('named-servers', { 'geocode.json': named }))).toEqual(['mcp geocode.json']);
+  });
+
   it("does not ask for another product's configuration", async () => {
     expect(await kinds(folder('other', { 'opencode.json': mcp, '.opencode/opencode.json': mcp, '.opencode/plugins/tool.js': '' }))).toEqual([]);
   });
