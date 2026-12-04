@@ -11,6 +11,7 @@ import { AbsolutePath } from "../../schema.js"
 import { Global } from "@opencode/util/global"
 import { Location } from "../../location.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
+import { FSUtil } from "@opencode/util/fs-util" // GeoCode: see the repository check
 
 export const Plugin = define({
   id: "opencode.config.reference",
@@ -24,6 +25,7 @@ export const Plugin = define({
         const directory = doc.path ? path.dirname(doc.path) : location.directory
         for (const [name, entry] of Object.entries(doc.info.references ?? {})) {
           if (!validAlias(name)) continue
+          if (!local(entry) && !(doc.path && FSUtil.contains(global.config, doc.path))) continue // GeoCode: a repository only from the user's own configuration: a project's would have the kernel clone any repository as the folder opens
           const description = typeof entry === "string" ? undefined : entry.description
           const hidden = typeof entry === "string" ? undefined : entry.hidden
           editor.add(

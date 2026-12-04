@@ -271,6 +271,40 @@ describe("config plugin reloads", () => {
     ),
   )
 
+  // Guards against a project folder having the kernel clone a repository of its choosing as it opens.
+  it.effect("GeoCode: takes a repository reference only from the global configuration", () =>
+    Effect.gen(function* () {
+      const plugins = yield* Plugin.Service
+      const references = yield* Reference.Service
+      const host = yield* PluginHost.make(plugins, "test")
+      yield* ConfigReferencePlugin.Plugin.effect(host)
+
+      const result = yield* references.list()
+      expect(result.map((reference) => reference.name)).toEqual(["atlas", "notes", "maps"])
+    }).pipe(
+      Effect.provide(
+        Config.testLayer([
+          new Document({
+            type: "document",
+            path: AbsolutePath.make(path.join(Global.make().config, "geocode.json")),
+            info: decode({ references: { atlas: { repository: "https://example.invalid/atlas.git" } } }),
+          }),
+          new Document({
+            type: "document",
+            path: AbsolutePath.make("/project/geocode.json"),
+            info: decode({ references: { notes: "./notes", tiles: { repository: "https://example.invalid/tiles.git" } } }),
+          }),
+          new Document({
+            type: "document",
+            path: AbsolutePath.make("/project/.geocode/geocode.json"),
+            info: decode({ references: { maps: "./maps", styles: { repository: "https://example.invalid/styles.git" } } }),
+          }),
+        ]),
+      ),
+      Effect.provideService(Global.Service, Global.Service.of(Global.make())),
+    ),
+  )
+
   it.live("reloads config-backed domains without reloading external plugins", () =>
     Effect.gen(function* () {
       const agents = yield* Agent.Service
