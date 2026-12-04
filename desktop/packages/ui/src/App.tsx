@@ -248,6 +248,7 @@ function App({ apis }: AppProps) {
   const [isVSCodeRuntime, setIsVSCodeRuntime] = React.useState<boolean>(() => apis.runtime.isVSCode);
   const [initRetryExhausted, setInitRetryExhausted] = React.useState(false);
   const kernelStartFailed = useKernelStartFailed(!isInitialized); // GeoCode: a kernel that failed to start is reported before the retries run out
+  const connectedOnce = useConfigStore((state) => state.hasEverConnected); // GeoCode: ServerUnavailableScreen waits for a first connection, and this page reports the failures before it
   const geoEngineFailure = useGeoEngineFailure(); // GeoCode: GeoEngine stopping means the app itself is broken, so the whole window says so
   const pythonGate = usePythonGate(); // GeoCode: the loading screen stays until the bundled Python environment is ready
   const [initRetryEpoch, setInitRetryEpoch] = React.useState(0);
@@ -863,7 +864,7 @@ function App({ apis }: AppProps) {
     );
   }
 
-  if ((initRetryExhausted || kernelStartFailed) && !isInitialized && !isVSCodeRuntime && !serverUnavailable) { // GeoCode: see kernelStartFailed
+  if ((initRetryExhausted || kernelStartFailed) && !isInitialized && !isVSCodeRuntime && !(serverUnavailable && connectedOnce)) { // GeoCode: see kernelStartFailed and connectedOnce
     return (
       <ErrorBoundary>
         {/* --- GeoCode: its own failure page in place of upstream's --- */}

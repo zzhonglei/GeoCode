@@ -50,6 +50,8 @@ const MESSAGES = {
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': 'Kernel',
     'commandPalette.item.restartOpenCode': 'Restart kernel',
+    'settings.openchamber.keyboardShortcuts.action.restart_opencode.label': 'Restart kernel',
+    'settings.providers.page.custom.tls.description': 'Only for a gateway that requires mutual TLS. The certificate is presented on every model request.', // the version is the kernel's, which the app bundles
     'connection.unavailable.opencode.title': "The kernel isn't answering",
     'connection.unavailable.opencode.description': 'GeoCode is running, but its kernel stopped responding. Restarting the kernel usually brings it back.',
     'connection.unavailable.restartOpenCode': 'Restart kernel',
@@ -126,6 +128,8 @@ const MESSAGES = {
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '内核',
     'commandPalette.item.restartOpenCode': '重启内核',
+    'settings.openchamber.keyboardShortcuts.action.restart_opencode.label': '重启内核',
+    'settings.providers.page.custom.tls.description': '仅用于要求双向 TLS 的网关。每个模型请求都会出示该证书。',
     'connection.unavailable.opencode.title': '内核没有响应',
     'connection.unavailable.opencode.description': 'GeoCode 仍在运行，但内核没有响应。重启内核通常就能恢复。',
     'connection.unavailable.restartOpenCode': '重启内核',
@@ -201,6 +205,8 @@ const MESSAGES = {
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '核心',
     'commandPalette.item.restartOpenCode': '重新啟動核心',
+    'settings.openchamber.keyboardShortcuts.action.restart_opencode.label': '重新啟動核心',
+    'settings.providers.page.custom.tls.description': '僅用於要求雙向 TLS 的閘道。每個模型請求都會出示此憑證。',
     'connection.unavailable.opencode.title': '核心沒有回應',
     'connection.unavailable.opencode.description': 'GeoCode 仍在執行，但核心沒有回應。重新啟動核心通常就能恢復。',
     'connection.unavailable.restartOpenCode': '重新啟動核心',

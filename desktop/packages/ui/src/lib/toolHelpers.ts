@@ -231,7 +231,7 @@ function formatUnknownToolDisplayName(toolName: string): string {
 }
 
 const OPENCODE_NAMESPACE_METADATA: ToolMetadata = {
-  displayName: 'OpenCode',
+  displayName: 'GeoCode', // GeoCode: the kernel's tools are GeoCode's to the user
   category: 'system',
   outputLanguage: 'json',
   inputFields: []

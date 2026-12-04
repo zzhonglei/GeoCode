@@ -30,7 +30,7 @@ const textLength = (content: unknown[]) => {
   return chars;
 };
 
-const isEnvelopeTool = <Name>(name: Name) => name === 'execute' || String(name).startsWith('openchamber');
+const isEnvelopeTool = <Name>(name: Name) => name === 'execute' || String(name).startsWith('openchamber') || String(name).startsWith('geocode'); // GeoCode: its tools' names
 const MAX_ENVELOPE_CHARS = 256 * 1024;
 const ACTIONS_THE_CHAT_DRAWS_FROM_THEIR_RESULT = new Set(['workflow.run', 'image.generate']);
 

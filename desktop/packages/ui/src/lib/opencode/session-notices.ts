@@ -88,11 +88,11 @@ const readMove = (message: Extract<Message, { role: "system" }>): SessionNotice 
 }
 
 const pullRequestWakeSchema = pullRequestNoticeSchema.pick({ url: true, events: true, queueRemovalReason: true }).extend({
-  source: z.literal("openchamber-pr-watch"),
+  source: z.literal("geocode-pr-watch"), // GeoCode: the name pr-watch writes in GeoCode
   failedChecks: z.array(z.string()).default([]),
   authors: z.array(z.string()).default([]),
 })
-const PULL_REQUEST_NUMBER = /^\s*<openchamber-pull-request\b[^>]*\bnumber="(\d+)"/
+const PULL_REQUEST_NUMBER = /^\s*<geocode-pull-request\b[^>]*\bnumber="(\d+)"/ // GeoCode: see source
 
 const readPullRequestWake = (text: string, metadata: Metadata): PullRequestNotice | undefined => {
   const parsed = pullRequestWakeSchema.safeParse(metadata)

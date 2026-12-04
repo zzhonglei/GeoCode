@@ -17,7 +17,7 @@ export const getToolIcon = (toolName: string, presentation?: GuestToolRule | nul
     }
     const tool = toolName.toLowerCase();
     if (tool === 'opencode' || opencodeNamespaceTool(tool)) {
-        return <Icon name="opencode" className={iconClass} />;
+        return <GeoCodeLogo className={iconClass} />; // GeoCode: the kernel's tools are GeoCode's to the user
     }
 
     if (tool === 'reasoning') {

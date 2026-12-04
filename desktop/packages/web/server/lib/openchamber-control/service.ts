@@ -51,6 +51,7 @@ import type { createLeadActions } from '../session-lead/actions.js';
 import type { SessionFoldersStore } from '../session-folders/store.js';
 import { createSessionFolderActions, type FolderRef, type SessionFolderActionsDependencies } from './session-folders.js';
 import { buildScheduledTask, patchScheduledTask, type ControlTask } from './schedule-input.js';
+import { kernelTmpDir } from '../../geocode/kernel-paths.js'; // GeoCode: see browser.upload
 
 interface ControlSettings {
   projects?: unknown;
@@ -956,7 +957,7 @@ export const createOpenChamberControlService = (dependencies: ControlDependencie
       if (!browserUploads) throw new OpenChamberControlError('Uploads are not available on this server', 503);
       let files;
       try {
-        files = await resolveUploadFiles({ paths: input.paths, directory: asNonEmptyString(contextDirectory) });
+        files = await resolveUploadFiles({ paths: input.paths, directory: asNonEmptyString(contextDirectory), tempDirectory: kernelTmpDir() }); // GeoCode: the kernel's own temporary folder, not the opencode one
       } catch (error) {
         if (error instanceof UploadRefusedError) throw new OpenChamberControlError(error.message, 400);
         throw error;
