@@ -7,8 +7,7 @@ import { geoStatus } from './geoStatusText';
 import { GEO_TOOLS } from './geoTools';
 
 const loaded = async (locale: Locale) => {
-  useI18nStore.getState().setLocale(locale);
-  while (useI18nStore.getState().loadingLocale) await new Promise((resolve) => setTimeout(resolve, 5));
+  await useI18nStore.getState().setLocale(locale);
   return useI18nStore.getState().dictionary;
 };
 

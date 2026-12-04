@@ -38,14 +38,16 @@ class FakeEngine extends EventEmitter {
 
 const quiet = { error() {}, warn() {} };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-const until = async (predicate) => {
-  for (let waited = 0; waited < 2000 && !predicate(); waited += 10) await new Promise((resolve) => setTimeout(resolve, 10));
-};
+// Long enough for a busy machine; a test that waits on a failure that never comes ends here rather than hanging.
+const FAILURE_WAIT = { timeout: 2000 };
 
 const supervise = (options = {}) => {
   const engine = new FakeEngine();
   const kills = [];
   const failures = [];
+  let reported = () => {};
+  // Settles at the first failure the supervisor reports.
+  const failed = new Promise((resolve) => { reported = resolve; });
   const supervisor = createSupervisor({
     fork: () => engine,
     // A graceful kill hands back what forces it, as the real one does on POSIX.
@@ -53,11 +55,14 @@ const supervise = (options = {}) => {
       kills.push({ pid, force });
       return force ? undefined : () => kills.push({ pid, force: true });
     },
-    onFailure: (failure) => failures.push(failure),
+    onFailure: (failure) => {
+      failures.push(failure);
+      reported();
+    },
     log: quiet,
     ...options,
   });
-  return { engine, kills, failures, supervisor };
+  return { engine, kills, failures, failed, supervisor };
 };
 
 test('requests made before the engine is ready wait for it and go out in order', async () => {
@@ -128,8 +133,8 @@ test('an engine that dies on its own fails what was pending, ends its tasks and 
   await assert.rejects(supervisor.request('probe.echo'));
 });
 
-test('error output that arrives after the exit still reaches the failure, characters intact', async () => {
-  const { engine, failures, supervisor } = supervise();
+test('error output that arrives after the exit still reaches the failure, characters intact', FAILURE_WAIT, async () => {
+  const { engine, failures, failed, supervisor } = supervise();
   supervisor.start();
   engine.answer({ type: 'ready' });
   engine.emit('exit', 1);
@@ -138,29 +143,29 @@ test('error output that arrives after the exit still reaches the failure, charac
   engine.stderr.write(words.subarray(0, 4));
   engine.stderr.write(words.subarray(4));
   engine.stderr.end();
-  await until(() => failures.length > 0);
+  await failed;
   assert.equal(failures[0].output, '路径不存在');
 });
 
-test('a task given a grace period after a crash is forced when the app quits', async () => {
-  const { engine, kills, failures, supervisor } = supervise();
+test('a task given a grace period after a crash is forced when the app quits', FAILURE_WAIT, async () => {
+  const { engine, kills, failed, supervisor } = supervise();
   supervisor.start();
   engine.answer({ type: 'ready' });
   engine.answer({ type: 'task', event: 'start', pid: 501 });
   engine.die(1);
-  await until(() => failures.length > 0);
+  await failed;
   assert.deepEqual(kills, [{ pid: 501, force: false }]);
   await supervisor.shutdown();
   assert.deepEqual(kills, [{ pid: 501, force: false }, { pid: 501, force: true }]);
 });
 
-test('messages that arrive after the exit are ignored', async () => {
-  const { engine, kills, failures, supervisor } = supervise();
+test('messages that arrive after the exit are ignored', FAILURE_WAIT, async () => {
+  const { engine, kills, failed, supervisor } = supervise();
   supervisor.start();
   engine.answer({ type: 'ready' });
   engine.die(1);
   engine.answer({ type: 'task', event: 'start', pid: 601 });
-  await until(() => failures.length > 0);
+  await failed;
   await supervisor.shutdown();
   assert.deepEqual(kills, []);
 });

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -28,15 +28,11 @@ const daemonBinary = () => {
   return path.join(store, folder, 'node_modules', '@opencode', name, 'bin', 'opencode-pty');
 };
 
-const until = async (check, ms = 10000) => {
-  const started = Date.now();
-  while (Date.now() - started < ms) {
-    const value = check();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error('timed out');
-};
+const until = (check, ms = 10000) => vi.waitFor(() => {
+  const value = check();
+  if (!value) throw new Error('not yet');
+  return value;
+}, { timeout: ms, interval: 100 });
 
 describe.skipIf(process.platform === 'win32')('the kernel daemon socket folder', () => {
   // Guards against the folder being left open to other users of the machine.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -156,8 +156,7 @@ describe('GeoCode: what the server tells a model', () => {
   it('names neither upstream when it wakes an agent waiting on a pull request', async () => {
     const { runtime, admitted } = await prWatch({ status: 'ok', pulls: [pull] });
     move({ ...pull, checks: { state: 'success' } });
-    for (let tries = 0; admitted.length === 0 && tries < 400; tries += 1) await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(admitted).toHaveLength(1);
+    await vi.waitFor(() => expect(admitted).toHaveLength(1), { timeout: 2000, interval: 5 });
     // The message and its metadata stay in the kernel's session.
     const [{ text, description, metadata }] = admitted;
     expect(text).toContain('Pull request #7');

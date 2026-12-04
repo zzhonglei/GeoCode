@@ -164,12 +164,12 @@ describe('GeoCode: a folder watch on the real disk', () => {
   // Changes until one is reported: a watch may still be starting, or FSEvents may drop an event, and a lost one is
   // only found by the 30-second safety check.
   const untilReported = async (sent, change) => {
-    const end = Date.now() + 10_000;
-    for (let attempt = 0; sent.length === 0 && Date.now() < end; attempt++) {
-      change(attempt);
-      const next = Date.now() + 500;
-      while (sent.length === 0 && Date.now() < next) await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    let attempt = 0;
+    await vi.waitFor(() => {
+      if (sent.length > 0) return;
+      change(attempt++);
+      throw new Error('no change reported yet');
+    }, { timeout: 10_000, interval: 500 }).catch(() => {});
     return sent;
   };
 
