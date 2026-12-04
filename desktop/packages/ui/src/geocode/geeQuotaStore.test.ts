@@ -1,20 +1,17 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { beforeEach, expect, test } from 'bun:test';
 import fs from 'node:fs';
 
 import type { GeeQuota } from './geoEngineClient';
+import { createGeeQuotaStore, quotaRows } from './geeQuotaStore';
+import { geeText } from './geeText';
 
 // Stands in for the request to GeoEngine: each call is counted and answers as the test sets it.
 let calls = 0;
 let answer: { ok: true; value: GeeQuota } | { ok: false; reason: string; code?: string } = { ok: false, reason: 'unset' };
-mock.module('./geoEngineClient', () => ({
-  fetchGeeQuota: async () => {
-    calls += 1;
-    return answer;
-  },
-}));
-
-const { quotaRows, useGeeQuota } = await import('./geeQuotaStore');
-const { geeText } = await import('./geeText');
+const useGeeQuota = createGeeQuotaStore(async () => {
+  calls += 1;
+  return answer;
+});
 
 const TEXT = geeText('zh-CN').quota;
 const HOUR = 3600;
@@ -35,8 +32,6 @@ const entry = (
   ...fields,
 });
 const rows = (shown: ReturnType<typeof entry> | null) => quotaRows(shown, TEXT, '24h', NOW);
-/** Until the stand-in's answer has reached the store. */
-const answered = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   calls = 0;
@@ -89,11 +84,9 @@ test('GeoCode: unknown usage is not zero, and no limit is not an empty bar', () 
 // nothing to the user, or the words lost; and against the quota kept beside a failure counting as fresh.
 test('GeoCode: a refresh that cannot reach Google keeps the quota found and is asked again as a view opens', async () => {
   answer = { ok: true, value: QUOTA };
-  useGeeQuota.getState().refresh('majestic');
-  await answered();
+  await useGeeQuota.getState().refresh('majestic');
   answer = { ok: false, reason: 'ReadTimeout: Read timed out. (read timeout=10)', code: 'unreachable' };
-  useGeeQuota.getState().refresh('majestic');
-  await answered();
+  await useGeeQuota.getState().refresh('majestic');
   const shown = rows(useGeeQuota.getState().entry);
   expect(shown.value).toBe('17%');
   expect(shown.first).toEqual({ text: TEXT.unreachable, tone: 'error', detail: answer.reason });
@@ -105,28 +98,26 @@ test('GeoCode: a refresh that cannot reach Google keeps the quota found and is a
 // Guards against the numbers vanishing while a refresh runs, and the page jumping back when they return.
 test('GeoCode: a refresh keeps the quota shown until the new one comes', async () => {
   answer = { ok: true, value: QUOTA };
-  useGeeQuota.getState().refresh('majestic');
-  await answered();
+  await useGeeQuota.getState().refresh('majestic');
   answer = { ok: true, value: { ...QUOTA, usedSeconds: 30 * HOUR } };
-  useGeeQuota.getState().refresh('majestic');
+  const refreshed = useGeeQuota.getState().refresh('majestic');
   const during = useGeeQuota.getState().entry;
   expect(rows(during).first.text).toBe(TEXT.used('25.2', '150'));
   expect(rows(during).busy).toBe(true);
-  await answered();
+  await refreshed;
   expect(rows(useGeeQuota.getState().entry).first.text).toBe(TEXT.used('30', '150'));
 });
 
 // Guards against every opening of the status card asking Google again, and against showing another project's quota.
 test('GeoCode: the quota is asked once in five minutes for a project, and again for another', async () => {
   answer = { ok: true, value: QUOTA };
-  useGeeQuota.getState().ensure('majestic');
-  await answered();
+  await useGeeQuota.getState().ensure('majestic');
   useGeeQuota.getState().ensure('majestic');
   expect(calls).toBe(1);
   useGeeQuota.setState((state) => ({ entry: state.entry && { ...state.entry, at: Date.now() - 6 * 60 * 1000 } }));
-  useGeeQuota.getState().ensure('majestic');
+  const askedAgain = useGeeQuota.getState().ensure('majestic');
   expect(calls).toBe(2);
-  await answered();
+  await askedAgain;
   useGeeQuota.getState().ensure('other');
   expect(calls).toBe(3);
   expect(useGeeQuota.getState().entry?.quota).toBeUndefined();
@@ -136,11 +127,10 @@ test('GeoCode: the quota is asked once in five minutes for a project, and again 
 // one project's quota filed as another's when GeoEngine was configured anew meanwhile.
 test('GeoCode: a failure is asked again as a view opens, and an answer goes under the project it is for', async () => {
   answer = { ok: false, reason: 'Cloud Monitoring API is disabled' };
-  useGeeQuota.getState().ensure('majestic');
-  await answered();
+  await useGeeQuota.getState().ensure('majestic');
   answer = { ok: true, value: { ...QUOTA, project: 'other' } };
-  useGeeQuota.getState().ensure('majestic');
+  const askedAgain = useGeeQuota.getState().ensure('majestic');
   expect(calls).toBe(2);
-  await answered();
+  await askedAgain;
   expect(useGeeQuota.getState().entry?.project).toBe('other');
 });

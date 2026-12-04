@@ -22,11 +22,16 @@ export const BASEMAP_UNREAD = 'the basemap could not be read';
 const NAME = '[a-z0-9][a-z0-9._-]*';
 const RESOURCE = new RegExp(`^${BASEMAP_SCHEME}://(tile/${NAME}/\\d+/\\d+/\\d+|sprite/${NAME}?(?:@2x)?\\.(?:json|png))$`);
 
+/** The shell server's path for a tile or an icon file the style names, or null for any other address. */
+export const basemapResourcePath = (url: string): string | null => {
+  const named = RESOURCE.exec(url);
+  return named ? `${BASEMAP_PATH}/${named[1]}` : null;
+};
+
 /** The bytes of a tile or an icon file the style names; empty where the basemap has nothing. */
 export const readBasemapResource = async (url: string, signal?: AbortSignal): Promise<ArrayBuffer> => {
-  const named = RESOURCE.exec(url);
-  if (!named) throw new Error(`${url} is no part of the basemap`);
-  const asked = `${BASEMAP_PATH}/${named[1]}`;
+  const asked = basemapResourcePath(url);
+  if (asked === null) throw new Error(`${url} is no part of the basemap`);
   const response = await runtimeFetch(asked, { signal });
   if (response.status === 204) return new ArrayBuffer(0);
   if (!response.ok) throw new Error(`The basemap could not be read (${response.status})`);

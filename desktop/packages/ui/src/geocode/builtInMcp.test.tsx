@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,8 +14,6 @@ Object.assign(globalThis, { window: browser, document: browser.document, navigat
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 
 const DIRECTORY = '/study';
-// The chat's session gives the section its directory; these tests have no chat around it.
-mock.module('@/components/mcp/useMcpDirectory', () => ({ useMcpDirectory: () => DIRECTORY }));
 const { WorkStatusMcpSection } = await import('@/components/chat/work-status/WorkStatusMcpSection');
 const { I18nProvider } = await import('@/lib/i18n');
 const { useMcpStore } = await import('@/stores/useMcpStore');
@@ -33,6 +31,9 @@ afterAll(async () => {
 
 /** Whether each read of the config was asked past its cache, in order. */
 const loads: boolean[] = [];
+let loaded = () => {};
+/** Settles at the next read of the config, which the section asks for in the background. */
+const nextLoad = () => new Promise<void>((resolve) => { loaded = resolve; });
 const statusOf = (running: string[]) =>
   Object.fromEntries(running.map((name) => [name, { name, status: { status: 'connected' as const } }]));
 
@@ -50,6 +51,7 @@ const show = async (running: string[], configured: string[] | 'unread') => {
       : { [DIRECTORY]: configured.map((name) => ({ name, type: 'local' as const, command: ['npx', name] })) },
     loadMcpConfigs: async (options) => {
       loads.push(options?.force === true);
+      loaded();
       return true;
     },
   });
@@ -59,12 +61,6 @@ const show = async (running: string[], configured: string[] | 'unread') => {
       <WorkStatusMcpSection sessionId="ses_built_in" directory={DIRECTORY} />
     </I18nProvider>,
   ));
-};
-/** Waits until `holds` does, as the config is read in the background. */
-const until = async (holds: () => boolean) => {
-  for (let tries = 0; tries < 50 && !holds(); tries += 1) {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
-  }
 };
 /** Each server's switch, by its label, and whether it can be switched. */
 const switches = () =>
@@ -96,12 +92,14 @@ describe('GeoCode: the MCP servers in the work status', () => {
   // Guards against a server the user adds to the config by hand, while the panel is open, left with a switch that does
   // nothing until the panel is drawn again.
   test('read the config again past its cache when a server comes or goes', async () => {
+    const first = nextLoad();
     await show(['playwright'], []);
-    await until(() => loads.length > 0);
+    await act(() => first);
     expect(loads).toEqual([false]);
+    const again = nextLoad();
     const status = statusOf(['my-server', 'playwright']);
     await act(async () => useMcpStore.setState({ getStatusForDirectory: () => status }));
-    await until(() => loads.length > 1);
+    await act(() => again);
     expect(loads).toEqual([false, true]);
   });
 });

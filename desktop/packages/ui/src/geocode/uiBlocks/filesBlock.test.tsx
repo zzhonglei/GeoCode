@@ -1,11 +1,20 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { act } from 'react';
 
-// The chat's session gives the block its directory; these tests have no chat around it.
-mock.module('@/hooks/useEffectiveDirectory', () => ({ useEffectiveDirectory: () => '/p', resolveEffectiveDirectory: () => '/p' }));
-const { draw, host, invalid } = await import('./testDom');
+const { draw: drawBlock, host, invalid } = await import('./testDom');
 const { fileIsMissing, folderLabel, groupFiles } = await import('./fileGroups');
 const { uiBlockText } = await import('./text');
+const { useContextWindowStore } = await import('@/lib/contextWindow/store');
+const { SyncProvider } = await import('@/sync/sync-context');
+const { OpenCode } = await import('@opencode/client');
+
+// The chat's session gives the block its directory; these tests have no chat around it, and the directory a context
+// window follows is the first one the block's hook reads. The hook reads the session through the sync context, whose
+// server here never answers.
+useContextWindowStore.setState({ followedDirectory: '/p' });
+const sdk = OpenCode.make({ baseUrl: 'http://blocks.test', fetch: () => new Promise<Response>(() => undefined) });
+const draw = (source: string, complete = true) =>
+  drawBlock(source, complete, (block) => <SyncProvider sdk={sdk} directory="/p">{block}</SyncProvider>);
 
 const files = (...paths: string[]) => paths.map((path) => ({ path, note: `about ${path}` }));
 const listing = (groups: ReturnType<typeof groupFiles>) => groups.map((group) => [group.folder, group.files.map((file) => file.name)]);
@@ -27,11 +36,12 @@ const serve = (answer: (path: string) => Response | Promise<Response>) => {
 type StatAnswer = { path: string; isFile: true; size: number } | { path: string; exists: false } | { error: string };
 const json = (value: StatAnswer, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 
-/** Waits until `holds` does, as the block's lookups answer in their own time. */
-const until = async (holds: () => boolean) => {
-  for (let tries = 0; tries < 50 && !holds(); tries += 1) {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
-  }
+/**
+ * Lets React finish what the block's lookups queued, turn by turn, until `holds` does. The stand-in server answers at
+ * once, so the lookups need turns of the queue, not time.
+ */
+const settle = async (holds: () => boolean = () => false, turns = 50) => {
+  for (let turn = 0; turn < turns && !holds(); turn += 1) await act(async () => {});
 };
 
 const block = (...paths: string[]) => `root = Stack([f])\nf = Files([${paths.map((path) => `{path: "${path}", note: "about ${path}"}`).join(', ')}])`;
@@ -96,7 +106,7 @@ describe('GeoCode: the files a piece of work produced', () => {
     const server = serve((path) => json({ path, isFile: true, size: 1 }));
     try {
       await draw(block('/p/data/a.gpkg', '/p/results/b.csv'), false);
-      await until(() => false);
+      await settle();
       // Guards against drawing, and asking about, paths still being written.
       expect(opened()).toEqual([]);
       expect(server.asked).toEqual([]);
@@ -113,7 +123,7 @@ describe('GeoCode: the files a piece of work produced', () => {
     const missing = uiBlockText('en').fileMissing;
     try {
       await draw(block('/p/out/kept.gpkg', '/p/out/gone.gpkg'));
-      await until(() => host.textContent?.includes(missing) ?? false);
+      await settle(() => host.textContent?.includes(missing) ?? false);
       // Guards against a card the user clicks for a file the agent only claimed.
       expect(opened()).toEqual(['about /p/out/kept.gpkg']);
       expect(host.textContent).toContain(`gone.gpkg${missing}`);

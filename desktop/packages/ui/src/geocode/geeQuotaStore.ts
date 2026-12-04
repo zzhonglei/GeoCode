@@ -23,22 +23,22 @@ type QuotaEntry = {
 type QuotaState = {
   entry: QuotaEntry | null;
   /** Asks unless a quota of the project was found recently: the status card and the settings page, as they open. */
-  ensure: (project: string) => void;
+  ensure: (project: string) => Promise<void>;
   /** Asks again now, as the settings page's refresh button does. */
-  refresh: (project: string) => void;
+  refresh: (project: string) => Promise<void>;
 };
 
 // Numbers each query: only the latest one's answer counts, and an answer to one asked before it is dropped.
 let asked = 0;
 
-// Outside both views, so the status card and the settings page show the same quota and ask once between them.
-export const useGeeQuota = create<QuotaState>()((set, get) => {
+/** The store, asking GeoEngine through `fetchQuota`; both promises settle once the answer is in the store. */
+export const createGeeQuotaStore = (fetchQuota: () => ReturnType<typeof fetchGeeQuota> = fetchGeeQuota) => create<QuotaState>()((set, get) => {
   const load = (project: string) => {
     const mine = ++asked;
     const before = get().entry;
     const kept = before?.project === project ? before.quota : undefined;
     set({ entry: { project, quota: kept, loading: true, at: before?.project === project ? before.at : 0 } });
-    void fetchGeeQuota().then((outcome) => {
+    return fetchQuota().then((outcome) => {
       if (mine !== asked) return;
       set({
         // Under the project GeoEngine asked about, which may be one configured since the view asked.
@@ -54,16 +54,19 @@ export const useGeeQuota = create<QuotaState>()((set, get) => {
       const entry = get().entry;
       // A failure is asked again at once: what failed, as a service not yet enabled, may be put right in a minute.
       const fresh = entry?.quota !== undefined && entry.failure === undefined && Date.now() - entry.at < FRESH_MS;
-      if (entry?.project === project && (entry.loading || fresh)) return;
-      load(project);
+      if (entry?.project === project && (entry.loading || fresh)) return Promise.resolve();
+      return load(project);
     },
     refresh: (project) => {
       const entry = get().entry;
-      if (entry?.project === project && entry.loading) return;
-      load(project);
+      if (entry?.project === project && entry.loading) return Promise.resolve();
+      return load(project);
     },
   };
 });
+
+// Outside both views, so the status card and the settings page show the same quota and ask once between them.
+export const useGeeQuota = createGeeQuotaStore();
 
 type Tone = 'plain' | 'muted' | 'error';
 

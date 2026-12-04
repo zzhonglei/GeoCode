@@ -19,7 +19,7 @@ const useQuotaRows = (project: string, text: GeeText['quota']) => {
   const entry = useGeeQuota((state) => state.entry);
   const ensure = useGeeQuota((state) => state.ensure);
   const preference = useUIStore((state) => state.timeFormatPreference);
-  React.useEffect(() => ensure(project), [ensure, project]);
+  React.useEffect(() => { void ensure(project); }, [ensure, project]);
   return quotaRows(entry?.project === project ? entry : null, text, preference);
 };
 
@@ -119,7 +119,7 @@ const LiveStrip: React.FC<{ project: string; text: GeeText['quota'] }> = ({ proj
           variant="ghost"
           className="size-6 shrink-0 text-muted-foreground"
           // Not disabled while it runs, which would drop the keyboard's focus; a press then is ignored.
-          onClick={() => refresh(project)}
+          onClick={() => { void refresh(project); }}
           aria-label={text.refresh}
           aria-busy={rows.busy}
           title={text.refreshTitle}

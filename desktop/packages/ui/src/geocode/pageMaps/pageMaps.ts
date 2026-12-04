@@ -294,10 +294,10 @@ const basemapChanged = () => {
  * From the first page that draws the basemap on: what changes it is the settings' choice, which GeoEngine reports once
  * written, the interface's theme and its language, as basemap.ts reads them for the preview.
  */
-const watchBasemap = () => {
+const watchBasemap = (subscribe: PageServices['subscribe']) => {
   if (watching) return;
   watching = true;
-  subscribeOpenchamberEvents((event) => {
+  subscribe((event) => {
     if (event.type === 'geo-status' && event.domain === 'basemap') basemapChanged();
   });
   new MutationObserver((records) => {
@@ -314,7 +314,18 @@ const watchBasemap = () => {
  * page comes to it: what it reads goes to the user's eyes alone, never to the agent, and a page may name in full any
  * file it could build a path to.
  */
-export const answerGeoPage = (event: MessageEvent, frame: PageFrame, partId: string): boolean => {
+/** What answerGeoPage reads with and listens to; a test hands it stand-ins. */
+export type PageServices = {
+  readGeoFeatures: typeof readGeoFeatures;
+  readGeoGrid: typeof readGeoGrid;
+  readBasemapStyle: typeof readBasemapStyle;
+  readBasemapResource: typeof readBasemapResource;
+  subscribe: typeof subscribeOpenchamberEvents;
+};
+
+const SERVICES: PageServices = { readGeoFeatures, readGeoGrid, readBasemapStyle, readBasemapResource, subscribe: subscribeOpenchamberEvents };
+
+export const answerGeoPage = (event: MessageEvent, frame: PageFrame, partId: string, services: PageServices = SERVICES): boolean => {
   if (answerDrawing(event, frame, partId)) return true;
   const replyTo = (id: number) => (answer: Answer) =>
     frame.contentWindow?.postMessage({ type: 'geocode/result', id, ...answer }, '*', 'bytes' in answer ? [answer.bytes] : []);
@@ -324,12 +335,12 @@ export const answerGeoPage = (event: MessageEvent, frame: PageFrame, partId: str
     // The basemap is the app's own, so any page may read it: as the interface is drawn now, and again as it changes.
     if (request.type === 'geocode/basemap') {
       basemapPages.add(frame);
-      watchBasemap();
+      watchBasemap(services.subscribe);
     }
     const answer: Promise<Answer> =
       request.type === 'geocode/basemap'
-        ? readBasemapStyle(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', toGeoCodeLocale(useI18nStore.getState().locale)).then((style) => ({ style }))
-        : readBasemapResource(request.url).then((bytes) => ({ bytes }));
+        ? services.readBasemapStyle(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', toGeoCodeLocale(useI18nStore.getState().locale)).then((style) => ({ style }))
+        : services.readBasemapResource(request.url).then((bytes) => ({ bytes }));
     void answer.catch(() => ({ error: BASEMAP_UNREAD })).then(replyTo(request.id));
     return true;
   }
@@ -340,8 +351,8 @@ export const answerGeoPage = (event: MessageEvent, frame: PageFrame, partId: str
   const reply = replyTo(id);
   const answer: Promise<Answer> =
     request.type === 'geocode/vector'
-      ? readGeoFeatures({ path, layer }, request.fields).then((read) => (read.ok ? { bytes: read.body } : refused(read)))
-      : readGeoGrid({ path, layer }, request.bands).then((read) => (read.ok ? { bytes: read.bytes, grid: read.grid } : refused(read)));
+      ? services.readGeoFeatures({ path, layer }, request.fields).then((read) => (read.ok ? { bytes: read.body } : refused(read)))
+      : services.readGeoGrid({ path, layer }, request.bands).then((read) => (read.ok ? { bytes: read.bytes, grid: read.grid } : refused(read)));
   // Every request is answered: a page left waiting would show neither its map nor what went wrong.
   void answer.catch(() => ({ error: 'the data could not be read' })).then(reply);
   return true;
