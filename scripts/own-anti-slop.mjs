@@ -10,14 +10,27 @@ import path from 'node:path'
 // Errors kept on purpose, each with its reason. An entry must match exactly `count` errors.
 const ACCEPTED = [
   // The stubs make a broken guard fail the test instead of reading this machine's Keychain.
-  { file: 'packages/web/server/geocode/closed-quota.test.js', rule: 'no-module-mocking', count: 1 },
+  { file: 'packages/web/server/geocode/closed-quota.test.js', rule: 'anti-slop(no-module-mocking)', count: 1 },
   // geocode.draw's option the agent is taught (agent-tool/runtime.js): to it, the user draws shapes.
-  { file: 'packages/ui/src/geocode/pageMaps/drawKit.js', rule: 'no-shape-in-symbol-names', count: 1 },
+  { file: 'packages/ui/src/geocode/pageMaps/drawKit.js', rule: 'anti-slop(no-shape-in-symbol-names)', count: 1 },
+  // A script the map page runs in its own frame, sent there as text (pageMapKit.ts): the window's timing helpers are
+  // not there to import.
+  { file: 'packages/ui/src/geocode/pageMaps/drawKit.js', rule: 'openchamber(no-timers)', count: 2 },
+  // Read as text where no test can run the code. The main process loads only inside Electron: a closed command still
+  // needs its case there, or upstream renaming it reopens it under the new name.
+  { file: 'packages/electron/geocode/closed-commands.test.mjs', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
+  // What the modules loaded before early-startup.mjs import: an order of loading, which only starting Electron runs.
+  { file: 'packages/electron/geocode/data-dir.test.mjs', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
+  // The server's composition turns the untouched memory setting on; nothing a test can build reaches that line.
+  { file: 'packages/web/server/geocode/agent-tool-config.test.js', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
+  // The upstream log's wording toGeoCodeDiagnosticLog rewrites: a local log is built from the machine's own files
+  // and processes, which a test cannot stand in for; and the environment page's restart, which needs the whole page.
+  { file: 'packages/ui/src/geocode/brand.test.ts', rule: 'openchamber(no-source-text-in-tests)', count: 4 },
 ]
 
-// Rules upstream added in v2.7.3, not yet applied to GeoCode's own files: their comments and the 42 places the
-// other four find are reviewed once the upgrade is done.
-const NOT_YET = new Set(['no-comments', 'no-source-text-in-tests', 'no-timers', 'no-real-waits-in-tests', 'no-module-mocks-in-tests'].map((rule) => `openchamber(${rule})`))
+// A rule upstream added in v2.7.3, not yet applied to GeoCode's own files: their comments are reviewed once the
+// upgrade is done.
+const NOT_YET = new Set(['no-comments'].map((rule) => `openchamber(${rule})`))
 
 const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 const desktop = path.join(top, 'desktop')
@@ -55,7 +68,7 @@ for (let i = 0; i < own.length; i += 200) {
 }
 
 // Parse errors and plugin crashes carry no anti-slop code and are reported too.
-const matches = (a, d) => d.filename === a.file && d.code === `anti-slop(${a.rule})`
+const matches = (a, d) => d.filename === a.file && d.code === a.rule
 const kept = ACCEPTED.filter((a) => diagnostics.filter((d) => matches(a, d)).length === a.count)
 const reported = diagnostics.filter((d) => !kept.some((a) => matches(a, d)))
 for (const d of reported) {
