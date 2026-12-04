@@ -16,21 +16,15 @@ type BuiltInStarter = {
 };
 
 export const BUILTIN_STARTERS: readonly BuiltInStarter[] = [
-    /* --- GeoCode: their commands are closed (see slashCommands) ---
     { name: 'explore', icon: 'compass-3', labelKey: 'chat.draftPresets.explore.label', command: '/explore' },
     { name: 'debug', icon: 'bug', labelKey: 'chat.draftPresets.debug.label', command: '/debug' },
     { name: 'review', icon: 'search-eye', labelKey: 'chat.draftPresets.review.label', command: '/workspace-review' },
-    --- /GeoCode --- */
     { name: 'plan-feature', icon: 'survey', labelKey: 'chat.draftPresets.plan.label', command: '/plan-feature' },
-    /* --- GeoCode: their commands are closed (see slashCommands) ---
     { name: 'catch-up', icon: 'history', labelKey: 'chat.draftPresets.catchup.label', command: '/catch-up' },
     { name: 'weigh', icon: 'scales-3', labelKey: 'chat.draftPresets.weigh.label', command: '/weigh' },
-    --- /GeoCode --- */
     { name: 'craft-goal', icon: 'target', labelKey: 'chat.draftPresets.craftGoal.label', command: '/craft-goal' },
-    /* --- GeoCode: their commands are closed (see slashCommands), and the app runs no extensions ---
     { name: 'schedule-task', icon: 'calendar-schedule', labelKey: 'chat.draftPresets.scheduleTask.label', command: '/schedule-task' },
     { name: 'new-extension', icon: 'puzzle', labelKey: 'chat.draftPresets.newExtension.label', command: '/new-extension' },
-    --- /GeoCode --- */
 ];
 
 const BUILTIN_BY_NAME = new Map<string, BuiltInStarter>(BUILTIN_STARTERS.map((s) => [s.name, s]));

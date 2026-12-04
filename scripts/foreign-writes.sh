@@ -6,12 +6,13 @@ set -e
 # `.claude` is narrowed to the paths the kernel or the shell can reach: Claude
 # Code itself writes elsewhere under it continuously. The list is split on
 # spaces, so `?` stands for the one in "Application Support"; the loop expands it.
+# OpenCode's terminal daemon keeps its socket in /tmp, not TMPDIR, by user id.
 ROOTS="$HOME/.config/opencode $HOME/.local/share/opencode $HOME/.cache/opencode
        $HOME/.local/state/opencode $HOME/Library/Caches/opencode
        $HOME/.opencode $HOME/.config/openchamber $HOME/.agents
        $HOME/Library/Application?Support/OpenChamber $HOME/Library/Logs/OpenChamber
        $HOME/.claude/skills $HOME/.claude/CLAUDE.md $HOME/.claude/.credentials.json
-       ${TMPDIR:-/tmp}/opencode"
+       ${TMPDIR:-/tmp}/opencode /tmp/opencode-pty-$(id -u)"
 
 # Claude Code rewrites the manifests under `skills/synced/<bucket>/` on its own
 # schedule. Only those children are skipped; `synced` itself is still watched.
@@ -30,7 +31,7 @@ openchamber_pid() {
 THEIRS="$HOME/.config/openchamber $HOME/.config/opencode $HOME/.local/share/opencode
         $HOME/.cache/opencode $HOME/.local/state/opencode $HOME/Library/Caches/opencode
         $HOME/Library/Application?Support/OpenChamber $HOME/Library/Logs/OpenChamber
-        ${TMPDIR:-/tmp}/opencode"
+        ${TMPDIR:-/tmp}/opencode /tmp/opencode-pty-$(id -u)"
 
 # pgrep at `before` and `after` misses an OpenChamber opened and closed in
 # between; its log being newer than the snapshot does not.

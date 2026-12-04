@@ -1003,7 +1003,7 @@ export function createNetworkOperations({
       && args.length === 3
       && args[0] === 'update-ref'
       && args[1] === '-d'
-      && args[2] === `refs/geocode/network/${plan.operationId}`;
+      && args[2] === `refs/geocode/network/${plan.operationId}`; // GeoCode: its own name in the user's repository, as temporaryRef writes it
     const result = await run({
       cwd: options.cwd ?? plan.directory,
       args: [...occupied(context).configArgs, ...args],
@@ -1872,7 +1872,7 @@ export function createNetworkOperations({
           await controls.markStepCompleted('transferred');
           result = { state: 'succeeded' };
         } else {
-          temporaryRef = plan.target.operation === 'pull' ? `refs/geocode/network/${plan.operationId}` : plan.target.destinationRef;
+          temporaryRef = plan.target.operation === 'pull' ? `refs/geocode/network/${plan.operationId}` : plan.target.destinationRef; // GeoCode: its own name in the user's repository; the cleanup above knows it
           await commandResult(plan, controls, [
             'fetch', '--no-tags', '--no-recurse-submodules',
             '--', occupied(plan.rawEndpoint), singleRefFetchRefspec(occupied(plan.target.sourceRef), occupied(temporaryRef)),
