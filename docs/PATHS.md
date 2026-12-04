@@ -131,7 +131,7 @@
 └── tmp/                       合并分支时的临时工作树
 ```
 
-从 `settings.json` 到 `bin/git-credential-geocode` 每次启动就写,其余的用到对应功能时才出现,在没用过的电脑上不存在。
+从 `settings.json` 到 `bin/git-credential-geocode`(`remote-clients.json` 除外)每次启动就写,其余的用到对应功能时才出现,在没用过的电脑上不存在。
 
 ## 4. 缓存、状态与临时文件
 
@@ -230,7 +230,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 |---|---|---|
 | 配置目录、项目的 `.geocode/`、`desktop/` 与它的子目录 | 原名后接 `.tmp`、`.<进程号>.tmp`、`.<随机串>.tmp` 或 `.tmp-<进程号>-…` | 保存设置、配置、agent 与命令文件、各种存储时的临时副本。下次启动只清掉 `settings.json` 与 `preferences.json` 的 |
 | 同上 | 原名后接 `.lock`、`.lock.guard`、`.renew.lock`、`.execution-<摘要>.lock` | git、代码托管与项目设置的存储的锁 |
-| `desktop/` | 原名后接 `.corrupt-<时间>` | 排队的消息、会话的归档、等待交回的子会话结果、保持提示缓存的会话读不出时,原文件改名留下 |
+| `desktop/` | 原名后接 `.corrupt-<时间>` | 壳的存储(排队的消息、会话的归档、等待交回的子会话结果、保持提示缓存的会话、等待与 PR 的盯梢、延后作答的页面等)读不出时,原文件改名留下 |
 | `desktop/speech-models/` | `.downloads/`、`.staging-*` | 下载语音模型的中间文件 |
 | 数据目录的 `log/` | `geocode.log.trim/` | 截短日志时的锁,每次启动与每小时建立又删掉 |
 | 数据目录的 `snapshot/` | `*.init-*`、`index.geocode-*`、`geocode-pack.lock`、`geocode.gitconfig.*` | 建立与更新检查点仓库时的中间文件,过时的下次自动清掉 |
