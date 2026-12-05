@@ -50,6 +50,10 @@ const managedPlugins = (file: string | undefined) => {
   })
 }
 
+// Off whatever a config or the environment says: machines pairs other computers with the kernel, which serves only
+// the app on this one.
+const OFF = ["machines"]
+
 // Upstream's flags, read from the global config and the app's managed config alone: a project's `experimental` turns
 // no flag on or off, so a downloaded folder cannot switch on a feature the app keeps off.
 const globalFlags = (file: string | undefined) => {
@@ -73,6 +77,12 @@ const globalFlags = (file: string | undefined) => {
               entries: () => config.entries().pipe(Effect.map((entries) => entries.filter(own))),
             })
           }),
+        ),
+      ),
+      Layer.provide(
+        Layer.succeed(
+          Flag.Overrides,
+          [process.env.OPENCODE_FLAGS, ...OFF.map((key) => `-${key}`)].filter(Boolean).join(","),
         ),
       ),
     ),

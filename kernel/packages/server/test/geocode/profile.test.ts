@@ -172,6 +172,34 @@ it.live("GeoCode: takes flags from the global config, not the project's", () =>
   }),
 )
 
+// Guards against the user's global config pairing other computers with the kernel.
+it.live("GeoCode: keeps machines off, even switched on in the global config", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir()))
+    const paths = yield* Effect.promise(() => seed(tmp.path))
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(paths.global, "geocode.json"),
+        JSON.stringify({ experimental: { machines: true, artifacts: true } }),
+      ),
+    )
+    const flags = yield* Effect.gen(function* () {
+      return yield* (yield* Flag.Service).all
+    }).pipe(
+      Effect.provide(
+        AppNodeBuilder.build(LayerNode.group([Flag.node, Bus.node]), [
+          ...GeoCodeProfile.replacements({}),
+          ...surroundings(paths),
+          App.node.replace(App.layer({ channel: "latest" })),
+          Watcher.node.replace(Watcher.testLayer),
+        ]),
+      ),
+    )
+    expect(flags.machines.enabled).toBe(false)
+    expect(flags.artifacts.enabled).toBe(true)
+  }),
+)
+
 // Guards against routes.ts giving Config an option the copy here lacks, which the replacement would then drop.
 test("GeoCode: gives Config every option the standard routes do", async () => {
   const options = async (file: string) => {

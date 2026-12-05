@@ -17,6 +17,8 @@ export const CLOSED_PATHS = Object.freeze([
   '/api/push/vapid-public-key',
   // The kernel's push to phones; its sender is replaced as well.
   '/api/experimental/push',
+  // The kernel's pairing with other computers; its flag is kept off as well.
+  '/api/experimental/machine',
   '/api/passkeys',
   '/auth/passkey',
   '/connect',
