@@ -202,7 +202,7 @@ describe("GeoCode: Plan mode", () => {
   )
 
   // Guards against a merge of OpenCode leaving Plan mode on its own texts, which GeoPlan replaces: GeoCode's keep plans
-  // in Project knowledge, keep the user's constraints on leaving, and open with the line the shell knows Plan by.
+  // in Project knowledge and keep the user's constraints on leaving.
   it.live("enters and leaves Plan mode with GeoCode's texts", () =>
     inKernel(
       {},
@@ -221,7 +221,6 @@ describe("GeoCode: Plan mode", () => {
           "allow",
         )
         const { selected, unselected } = GeoPlan.instructions("/plans")
-        expect(selected.startsWith("You are in Plan mode.")).toBe(true)
         expect(selected).toContain("save it as a plan with geocode_knowledge")
         expect(selected).toContain("\n/plans\n")
         expect(selected).not.toContain("system-reminder")

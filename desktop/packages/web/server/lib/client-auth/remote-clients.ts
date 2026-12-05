@@ -1,5 +1,6 @@
 import type { BearerRequest, ClientInput, ClientStore, CreatedClient, RemoteClient, StoreDependencies, StoredClient, StoredInput } from './contracts.js';
 import { hasRelayProvenance } from '../relay/provenance.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see authenticateBearerToken
 import { DESKTOP_LOCAL_CLIENT_ID, desktopLocalClient, isDesktopLocalClientRequest } from './desktop-local-token.js';
 import { hasChmod, isInputArray, isMissingFile, isStoreInput, isStoredInput, isString } from './inputs.js';
 
@@ -241,6 +242,7 @@ export const createRemoteClientAuthRuntime = ({ fsPromises, path, crypto, storeP
       return null;
     }
     if (isDesktopLocalClientRequest(token, req)) return { ok: true, clientId: DESKTOP_LOCAL_CLIENT_ID, sessionToken: DESKTOP_LOCAL_CLIENT_ID, client: desktopLocalClient() };
+    if (closedInGeoCode()) return null; // GeoCode: the window's token alone; remote clients are closed, and a record an older build left must not let one in
     const transport = hasRelayProvenance(req) ? 'relay' : 'direct';
     return withStoreMutation(async () => {
       const tokenHash = hashToken(token);

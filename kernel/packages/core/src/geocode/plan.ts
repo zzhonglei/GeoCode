@@ -19,7 +19,7 @@ export const directory = (global: { readonly data: string }) => path.join(global
 
 /**
  * Plan mode's instructions, in place of OpenCode's: `selected` while Plan is the session's agent, `unselected` once when
- * the session leaves it. The shell knows the first by its opening "You are in Plan mode."
+ * the session leaves it.
  */
 export const instructions = (directory: string) => ({
   selected: ENTER.trimEnd().replace("${directory}", directory),

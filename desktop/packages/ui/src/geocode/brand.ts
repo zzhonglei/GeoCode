@@ -121,6 +121,10 @@ const MESSAGES = {
     'filesView.artifact.binary.descriptionWithType': 'GeoCode does not decode {extension} files. Choose "Open in default app" in its right-click menu.',
     'filesView.artifact.media.unplayable': 'This file cannot be played here. Choose "Open in default app" in its right-click menu.',
     'filesView.artifact.pdf.loadFailed': 'This PDF cannot be shown here. Choose "Open in default app" in its right-click menu.',
+    // GeoCode's own folder, config file and themes folder (docs/PATHS.md), in each language.
+    'settings.skills.location.option.projectOpencode.description': 'Current project .geocode location',
+    'settings.mcp.page.env.plainTextWarning': '⚠ Values are stored as plain text in geocode.json',
+    'settings.openchamber.visual.field.themeImportInfoTooltip': 'Import custom themes from ~/.local/share/geocode/desktop/themes/',
   },
   'zh-CN': {
     'sessions.sidebar.session.status.waitingOnExtension': '正在等待计时器、拉取请求或检查脚本', // the app has no extensions
@@ -198,6 +202,9 @@ const MESSAGES = {
     'filesView.artifact.binary.descriptionWithType': 'GeoCode 不解码 {extension} 文件。请在它的右键菜单里选「用默认应用打开」。',
     'filesView.artifact.media.unplayable': '此文件无法在此播放。请在它的右键菜单里选「用默认应用打开」。',
     'filesView.artifact.pdf.loadFailed': '此 PDF 无法在这里显示。请在它的右键菜单里选「用默认应用打开」。',
+    'settings.skills.location.option.projectOpencode.description': '当前项目 .geocode 位置',
+    'settings.mcp.page.env.plainTextWarning': '⚠ 值将以明文存储在 geocode.json 中',
+    'settings.openchamber.visual.field.themeImportInfoTooltip': '从 ~/.local/share/geocode/desktop/themes/ 导入自定义主题',
   },
   'zh-TW': {
     'sessions.sidebar.session.status.waitingOnExtension': '正在等待計時器、拉取請求或檢查腳本', // the app has no extensions
@@ -287,6 +294,9 @@ const MESSAGES = {
     'diffView.reviewDialog.toast.noSessionDirectory': '工作階段目錄無法使用',
     'diffView.reviewDialog.toast.startFailed': '無法啟動審查流程',
     'sessions.scheduledTasks.editor.agent.label': '代理',
+    'settings.skills.location.option.projectOpencode.description': '目前專案 .geocode 位置',
+    'settings.mcp.page.env.plainTextWarning': '⚠ 值將以明文儲存在 geocode.json 中',
+    'settings.openchamber.visual.field.themeImportInfoTooltip': '從 ~/.local/share/geocode/desktop/themes/ 匯入自訂主題',
   },
 } satisfies Partial<Record<Locale, Messages>>;
 

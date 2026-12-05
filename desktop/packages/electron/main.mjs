@@ -3070,7 +3070,7 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   })) {
     log.warn(`[startup] ${line}`);
   }
-  startGeoEngine({ log, onFailure: () => emitToAllWindows('geocode:geoengine-failed') }); // GeoCode: after the login shell's environment is merged, in parallel with the kernel, and before spawnLocalServer sets NO_PROXY and the shell server its proxy, so GeoEngine's Python still finds the system proxy
+  startGeoEngine({ log, onFailure: () => emitToAllWindows('geocode:geoengine-failed') }); // GeoCode: after the login shell's environment is merged, in parallel with the kernel, and before spawnLocalServer loads the shell server, whose outbound proxy rewrites this process's NO_PROXY: a NO_PROXY of "*" alone reaches GeoEngine as the user wrote it (geocode/engine-proxy.mjs)
   const startupProbePlan = resolveStartupUrlProbePlan({
     development: isDev,
     packagedUi: usePackagedUi,
