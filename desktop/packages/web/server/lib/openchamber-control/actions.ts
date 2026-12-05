@@ -188,7 +188,7 @@ export const WORKFLOW_ANSWER_TOOL = 'openchamber_workflow_answer';
 export const CONTROL_ONLY_PARAMETER_PROPERTIES = Object.freeze({
   url: { type: 'string', description: 'session.unlink: the address of the link to remove' },
   identifier: { type: 'string', description: 'session.unlink: the identifier of the link to remove, when no url' },
-  source: { type: 'string', description: 'wait.start: "timer", "script", "pr", or <extension>/<wait> as wait.list names it' },
+  source: { type: 'string', description: 'wait.start: "timer", "script" or "pr"' }, // GeoCode: extensions are closed, so none names a wait
   args: { type: 'object', description: 'wait.start: the arguments the source\'s params list, such as { "minutes": 10 } or { "url": "https://github.com/o/r/pull/1" }' },
   waitId: { type: 'string', description: 'wait.stop: the wait to stop; without it every wait of this session' },
   brief: { type: 'string', description: "lead.brief: the brief's free text as markdown: the user's goal and agreed outcomes in their words, and rules. The strands stay; together at most 12000 characters" },

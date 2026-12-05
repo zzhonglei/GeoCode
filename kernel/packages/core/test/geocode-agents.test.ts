@@ -233,14 +233,20 @@ describe("GeoCode: Plan mode", () => {
 
 describe("GeoCode: skills", () => {
   // Guards against OpenCode's built-in report skill, which files an issue on OpenCode's repository with OpenCode's
-  // diagnostics, coming back as upstream changes how its built-in skills are added; the opencode skill stays.
-  it.live("has no built-in report skill", () =>
+  // diagnostics, coming back as upstream changes how its built-in skills are added; and against the opencode skill
+  // coming back under OpenCode's name, as it would if upstream renamed it.
+  it.live("has no built-in report skill, and the opencode skill under GeoCode's name", () =>
     inKernel(
       {},
       Effect.gen(function* () {
-        const ids: string[] = (yield* (yield* Skill.Service).list()).map((skill) => skill.id)
-        expect(ids).toContain("opencode")
+        const skills = yield* (yield* Skill.Service).list()
+        const ids: string[] = skills.map((skill) => skill.id)
         expect(ids).not.toContain("report")
+        expect(ids).not.toContain("opencode")
+        const builtIn = skills.find((skill) => skill.id === "geocode")
+        expect(String(builtIn?.name)).toBe("GeoCode")
+        expect(String(builtIn?.path)).toBe("skill://geocode/SKILL.md")
+        expect(builtIn?.content.length).toBeGreaterThan(0)
       }),
     ),
   )

@@ -119,7 +119,7 @@ const buildLaterAnswerMessage = (page: LaterPage) => {
     close,
   ];
   return {
-    text: `<openchamber-page-answer call="${escapeAttribute(page.callId)}" outcome="${outcome}">\n${lines.join('\n')}\n</openchamber-page-answer>`,
+    text: `<geocode-page-answer call="${escapeAttribute(page.callId)}" outcome="${outcome}">\n${lines.join('\n')}\n</geocode-page-answer>`, // GeoCode: product name
     description: answer.answered ? `${title}: ${answer.summary.split('\n')[0]?.slice(0, 160)}` : `${title}: ${outcome === 'declined' ? 'declined' : 'could not be drawn'}`,
     metadata: { source: LATER_PAGE_ANSWER_SOURCE, callId: page.callId, title, outcome },
   };
@@ -260,7 +260,7 @@ export function createLaterPages({
       }, [sessionId]);
     } catch (error) {
       if (error instanceof OpenChamberControlError) throw error;
-      throw new OpenChamberControlError(`OpenChamber could not save the page, so it cannot take a later answer: ${controlErrorFields(error)?.message ?? error}`, 500);
+      throw new OpenChamberControlError(`GeoCode could not save the page, so it cannot take a later answer: ${controlErrorFields(error)?.message ?? error}`, 500); // GeoCode: product name
     }
   };
 
@@ -283,7 +283,7 @@ export function createLaterPages({
         };
       }, [sessionId]);
     } catch (error) {
-      throw new OpenChamberControlError(`OpenChamber could not save the answer, so the page stays open: ${controlErrorFields(error)?.message ?? error}`, 500);
+      throw new OpenChamberControlError(`GeoCode could not save the answer, so the page stays open: ${controlErrorFields(error)?.message ?? error}`, 500); // GeoCode: product name
     }
     if (!changed) throw new OpenChamberControlError('This page is no longer waiting for an answer', 404);
     arm(key, 0);

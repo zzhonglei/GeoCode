@@ -53,7 +53,7 @@ export const buildWakeMessage = (wait: WakingWait, source: string, builtIn: stri
     ];
   const firstLine = (summary.split('\n')[0] ?? '').slice(0, 160);
   return {
-    text: `<openchamber-wait source="${escapeAttribute(source)}" wait="${escapeAttribute(wait.id)}" outcome="${wait.wake.outcome}">\n${lines.join('\n')}\n</openchamber-wait>`,
+    text: `<geocode-wait source="${escapeAttribute(source)}" wait="${escapeAttribute(wait.id)}" outcome="${wait.wake.outcome}">\n${lines.join('\n')}\n</geocode-wait>`, // GeoCode: product name
     description: fired ? `${subject}: ${firstLine}` : `${subject} ended: ${firstLine}`,
     metadata: {
       source: EXTENSION_WAIT_SOURCE,

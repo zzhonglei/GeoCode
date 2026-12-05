@@ -10,6 +10,7 @@ import { createImageGenerationAction } from '../lib/openchamber-control/generate
 import { createWorkNamer } from '../lib/openchamber-sessions/work-naming.js';
 import { createPrWatchRuntime, parsePullRequestUrl } from '../lib/pr-watch/runtime.js';
 import { buildKnowledgeEntries } from '../lib/session-knowledge/runtime.js';
+import { buildWakeMessage } from '../lib/extension-waits/wake-message.js';
 import { CHATS_SCOPE_PUBLIC_ID } from '../lib/scheduled-tasks/chats-scope.js';
 import { trackedItemKey } from '../lib/tracked-items/items.js';
 
@@ -162,6 +163,13 @@ describe('GeoCode: what the server tells a model', () => {
     expect(text).toContain('Pull request #7');
     expect(JSON.stringify({ text, description, metadata })).not.toMatch(UPSTREAM);
     await stop(runtime);
+  });
+
+  it('names neither upstream when it wakes an agent waiting on a timer', () => {
+    const wait = { id: 'wait_1', guestId: null, type: 'timer', title: 'Timer', label: '8 s', args: { minutes: 1 }, wake: { outcome: 'fired', summary: '8 seconds passed' } };
+    const { text, description } = buildWakeMessage(wait, 'GeoCode/timer', 'timer');
+    expect(text).toContain('Timer (8 s) fired');
+    expect(JSON.stringify({ text, description })).not.toMatch(UPSTREAM);
   });
 
   it('names neither upstream when it cannot follow a pull request', async () => {

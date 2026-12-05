@@ -17,7 +17,7 @@ export const createModelCatalogReader = ({
 }: ModelCatalogDependencies) => async (directory = '') => {
   if (directory && isOpenCodeDirectoryTrusted && !(await isOpenCodeDirectoryTrusted(directory))) {
     throw new OpenChamberControlError(
-      `OpenCode is paused for ${directory}: its configuration runs plugins or commands the user has not trusted. Ask the user to open the folder in OpenChamber and trust it.`,
+      `The kernel is paused for ${directory}: its configuration runs commands the user has not trusted. Ask the user to open the folder in GeoCode and trust it.`, // GeoCode: as openchamber-control/service.ts words it
       403,
     );
   }

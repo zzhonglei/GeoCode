@@ -536,9 +536,9 @@ export function createExtensionWaitsRuntime({
     const response = await fetchImpl(buildOpenCodeUrl(fetchPath, ''), init);
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      throw Object.assign(httpError(`OpenCode ${method} ${fetchPath} failed with ${response.status}${detail ? `: ${detail.slice(0, 200)}` : ''}`, response.status), { detail });
+      throw Object.assign(httpError(`The kernel's ${method} ${fetchPath} failed with ${response.status}${detail ? `: ${detail.slice(0, 200)}` : ''}`, response.status), { detail }); // GeoCode: the kernel, as a script wait's refusal can carry this
     }
-    assertOpenCodeApiResponse(response, `OpenCode ${method} ${fetchPath}`);
+    assertOpenCodeApiResponse(response, `The kernel's ${method} ${fetchPath}`); // GeoCode: as above
     return unwrapOpenCodeResponse(await response.json().catch(() => null));
   };
 
@@ -746,7 +746,7 @@ export function createExtensionWaitsRuntime({
     if (waitsOf(sessionID).length + held >= MAX_WAITS_PER_SESSION) {
       throw httpError(`This session already waits on ${MAX_WAITS_PER_SESSION} things; stop one with wait.stop first`, 409);
     }
-    if (waits.size + reservedTotal >= MAX_WAITS) throw httpError(`OpenChamber already follows ${MAX_WAITS} waits; try again once some have ended`, 409);
+    if (waits.size + reservedTotal >= MAX_WAITS) throw httpError(`GeoCode already follows ${MAX_WAITS} waits; try again once some have ended`, 409); // GeoCode: product name
     reservations.set(sessionID, held + 1);
     reservedTotal += 1;
     let released = false;
@@ -804,7 +804,7 @@ export function createExtensionWaitsRuntime({
         };
       }, [record.sessionID]);
     } catch (error) {
-      throw httpError(`OpenChamber could not save the wait, so it is not waiting: ${failureMessage(error) ?? error}`, 500);
+      throw httpError(`GeoCode could not save the wait, so it is not waiting: ${failureMessage(error) ?? error}`, 500); // GeoCode: product name
     }
     scheduleChecks();
     return { waiting: toPublicWait(record), next };
@@ -819,7 +819,7 @@ export function createExtensionWaitsRuntime({
     try {
       await drop(...ending);
     } catch (error) {
-      throw httpError(`OpenChamber could not save the stop, so the wait goes on: ${failureMessage(error) ?? error}`, 500);
+      throw httpError(`GeoCode could not save the stop, so the wait goes on: ${failureMessage(error) ?? error}`, 500); // GeoCode: product name
     }
     return { waiting: waitsOf(sessionID).map(toPublicWait), stopped: ending.length };
   };
