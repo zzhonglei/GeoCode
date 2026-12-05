@@ -811,7 +811,7 @@ const layer = Layer.effect(
         return yield* new InvalidError({
           reason: "The session that authorized this watch moved or was deleted",
         })
-      const action = "opencode_watch_mcp_event"
+      const action = "geocode_app_watch_mcp_event" // GeoCode: a permission name the user sees, as GeoTools.Namespace's
       yield* Effect.gen(function* () {
         yield* Plugin.awaitActivation
         const agents = yield* Agent.Service
@@ -1138,7 +1138,7 @@ const layer = Layer.effect(
             const permission = yield* Permission.Service
             yield* permission.assert({
               ...invocation,
-              action: "opencode_watch_mcp_event",
+              action: "geocode_app_watch_mcp_event", // GeoCode: see checkWatch
               resources: [trigger.server],
               metadata: { automation: input.name, trigger },
             })

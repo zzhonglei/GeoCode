@@ -53,7 +53,9 @@ const description = (shell?: string, codeMode = false) =>
     "Commands still running after their timeout move to the background.",
     // Code Mode has no background parameter.
     ...(codeMode ? [] : ["Background commands return immediately, and you will be notified when they complete."]),
+    /* --- GeoCode: the variable keeps upstream's name, which the model is not told ---
     "The current session ID is available in the OPENCODE_SESSION_ID environment variable.",
+    --- /GeoCode --- */
   ].join(" ")
 
 const timeoutInput = (foreground: number) =>

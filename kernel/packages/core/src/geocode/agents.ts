@@ -76,7 +76,8 @@ export const Plugin = define({
 
 /**
  * Runs after AgentPlugin, whose explore subagent searches codebases. This one has it search geographic data in local
- * folders too, with readgeodata, which explore has since it asks as read.
+ * folders too, with readgeodata, which explore has since it asks as read. explore.txt is plugin/agent.ts's
+ * PROMPT_EXPLORE with geographic data added.
  */
 export const Explore = define({
   id: "geocode.agent.explore",

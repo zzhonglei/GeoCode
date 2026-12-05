@@ -15,6 +15,8 @@ export const CLOSED_PATHS = Object.freeze([
   '/api/push/subscribe',
   '/api/push/apns-token',
   '/api/push/vapid-public-key',
+  // The kernel's push to phones; its sender is replaced as well.
+  '/api/experimental/push',
   '/api/passkeys',
   '/auth/passkey',
   '/connect',

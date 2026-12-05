@@ -363,6 +363,7 @@ export const createNotificationTemplateRuntime = (deps: NotificationTemplateDepe
         : (isString(info.mode) ? info.mode.trim() : '');
       if (!mode) return 'Agent';
       if (mode === 'geoagent') return 'GeoAgent'; // GeoCode: its display name; capitalizing the id gave build's, but gives "Geoagent"
+      if (mode === 'osm-downloader') return 'OSM Downloader'; // GeoCode: see geoagent
       return mode.split(/[-_\s]+/).filter(Boolean)
         .map((token) => token.charAt(0).toUpperCase() + token.slice(1)).join(' ');
     })();
