@@ -236,8 +236,14 @@ const connect = async (port) => {
   }
 }
 
-/** Sends one prompt and waits for the turn to end, answering every permission request with `decision`. */
+/**
+ * Sends one prompt and waits for the turn to end, answering every permission request with `decision`. Like the
+ * interface, it first syncs the session's knowledge (memory, pinned notes and the app tools' guidance) into the kernel.
+ */
 export const runTurn = async (api, session, text, { decision = 'once', ms = 300000, extra = {} } = {}) => {
+  const directory = (await api(`/api/session/${session}`)).body?.data?.location?.directory
+  const synced = await api('/api/session-knowledge/sync', { method: 'POST', body: JSON.stringify({ sessionId: session, directory }) })
+  if (synced.body?.synced !== true) return { error: `knowledge sync ${synced.status} ${JSON.stringify(synced.body).slice(0, 300)}` }
   const seen = new Set(((await api(`/api/session/${session}/message`)).body?.data ?? []).map((message) => message.id))
   const sent = await api(`/api/session/${session}/prompt`, { method: 'POST', body: JSON.stringify({ text, ...extra }) })
   if (sent.status !== 200) return { error: `prompt ${sent.status} ${JSON.stringify(sent.body).slice(0, 300)}` }
