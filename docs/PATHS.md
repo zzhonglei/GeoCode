@@ -193,7 +193,7 @@
 └── .git/
     ├── geocode         项目标识(根提交),在新建工作树的对话框里检查名字、建立或删除工作树时写入;壳用它给工作树的目录命名,仓库没有远程地址时内核也用它认出项目
     ├── config          见下
-    ├── worktrees/      git 为工作树记录的信息,建立工作树时由 git 写入;合并分支时的临时工作树也在这里登记,合并结束后删除
+    ├── worktrees/      git 为工作树记录的信息,建立工作树时由 git 写入;合并分支时的临时工作树也在这里登记,合并结束后删除;用项目设置里的「创建命令」建立的工作树,在它那一项里另有 `openchamber-created-by-command`,记下命令留下的指向它的链接,删除工作树时据此删掉那个链接
     ├── geocode-integrate.lock   合并分支进行中的锁,合并结束时删除;临时工作树自己的 git 目录里另有一个 `geocode-integrate`,记下合并到哪一步,合并停下(如遇冲突)时靠它续做或放弃
     ├── rebase-merge/geocode-parent.json, rebase-apply/geocode-parent.json   在应用里变基停下(如遇冲突)时记下的原分支,变基结束时随 git 的这两个目录一起删除
     └── refs/
