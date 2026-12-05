@@ -24,6 +24,8 @@ const backgroundResult = (sessionID: SessionSchema.ID) => ({
     "DO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.",
     "Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.",
     "To send it follow-ups or change its instructions while it runs, call subagent again with this sessionID.",
+    // GeoCode: models read, redid or answered from the work before the report came (upstream #63785)
+    "The subagent reports when it finishes its work. Until its report arrives, do not read, check or redo what it is doing, and do not answer anything that depends on it.",
   ].join("\n"),
 })
 
