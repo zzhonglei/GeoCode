@@ -85,6 +85,7 @@
 ├── managed-kernel/            正在运行的内核进程的登记,用来清理异常退出后留下的进程;每份安装与它的窗口数据各一个 `desktop-<编号>/` 子目录
 ├── remote-clients.json        早先的版本签发窗口令牌时留下的记录(只存摘要);现在窗口令牌只在内存里,不再写这个文件
 ├── git-credential-endpoint.json, bin/git-credential-geocode  git 凭据助手与它调用的接口地址和密钥
+├── settings.legacy-profile.json  早先的版本存在 `settings.json` 里、`preferences.json` 没有接过去的个人偏好,改写 `settings.json` 之前另存的一份,只供手动恢复
 ├── environment.json           设置里填的环境变量,以及各项目的环境变量与环境命令
 ├── projects/                  每个项目的设置、定时任务、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json;在设置里打开「整理记忆」后,还有记下每次整理的 memory-dream.json(用户本人的记忆的那份在本目录)
 ├── memory.json                agent 记下的关于用户本人的记忆,所有项目共用
@@ -231,6 +232,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 | 配置目录、项目的 `.geocode/`、`desktop/` 与它的子目录 | 原名后接 `.tmp`、`.<进程号>.tmp`、`.<随机串>.tmp` 或 `.tmp-<进程号>-…` | 保存设置、配置、agent 与命令文件、各种存储时的临时副本。下次启动只清掉 `settings.json` 与 `preferences.json` 的 |
 | 同上 | 原名后接 `.lock`、`.lock.guard`、`.renew.lock`、`.execution-<摘要>.lock` | git、代码托管与项目设置的存储的锁 |
 | `desktop/` | 原名后接 `.corrupt-<时间>` | 壳的存储(排队的消息、会话的归档、等待交回的子会话结果、保持提示缓存的会话、等待与 PR 的盯梢、延后作答的页面等)读不出时,原文件改名留下 |
+| `desktop/` | `settings.json` 或 `preferences.json` 后接 `.damaged-<时间>` | 这两个文件里只有空白或空字节时,原文件改名留下,换一份新的 |
 | `desktop/speech-models/` | `.downloads/`、`.staging-*` | 下载语音模型的中间文件 |
 | 数据目录的 `log/` | `geocode.log.trim/` | 截短日志时的锁,每次启动与每小时建立又删掉 |
 | 数据目录的 `snapshot/` | `*.init-*`、`index.geocode-*`、`geocode-pack.lock`、`geocode.gitconfig.*` | 建立与更新检查点仓库时的中间文件,过时的下次自动清掉 |
