@@ -15,6 +15,7 @@ export const CLOSED_PATHS = Object.freeze([
   '/api/push/subscribe',
   '/api/push/apns-token',
   '/api/push/vapid-public-key',
+  '/api/push/delivery',
   // The kernel's push to phones; its sender is replaced as well.
   '/api/experimental/push',
   // The kernel's pairing with other computers; its flag is kept off as well.
@@ -48,6 +49,8 @@ export const CLOSED_PATHS = Object.freeze([
   '/api/openchamber/release-notes',
   // For a browser on another machine, and unauthenticated; a sign-in here returns to the kernel's own loopback listener.
   '/api/mcp/oauth',
+  // Sends the caller's Authorization, with the audio, to an address the caller names; the interface never calls it.
+  '/api/stt',
 ]);
 
 // One method on the exact path only: other methods, and the paths below, address a skill of that name.
@@ -79,6 +82,8 @@ const decoded = (path: string) => {
 // read a path, so a variant such as `/api/pair;x` or `/api//pair` reaches no closed route.
 const isClosed = (req: Request) => {
   const path = decoded(req.path.split(';', 1)[0] ?? '').replace(/\/{2,}/g, '/').toLowerCase();
+  // The proxy resolves `.` and `..` when it rewrites a request's directory, after this check: `/api/x/../pair` reaches `/api/pair`.
+  if (req.path.split(/[/\\]/).some((segment) => ['.', '..'].includes(decoded(segment)))) return true;
   if (CLOSED_PATHS.some((closed) => path === closed || path.startsWith(`${closed}/`))) return true;
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   const route = path.replace(/\/+$/, '');

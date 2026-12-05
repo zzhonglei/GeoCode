@@ -31,7 +31,7 @@ describe('GeoCode: closedSurface', () => {
   const statusOf = async (path, method = 'GET') => (await fetch(`${baseUrl}${path}`, { method })).status;
 
   it('refuses closed endpoints in any case and with a trailing slash', async () => {
-    for (const path of ['/api/openchamber/update-check', '/API/OpenChamber/Update-Check', '/api/push/subscribe/', '/api/experimental/push/device/d1', '/api/experimental/machine/link', '/CONNECT', '/API/Client-Auth/Clients', '/API/Plugin/Check', '/API/Magic-Prompts/git.commit.generate.visible', '/API/Config/Snippets/Expand', '/API/OpenChamber/Spaces/Switch', '/API/Spaces/space-1/session', '/API/Config/Skills/Catalog/Source/', '/API/Guest-Files/grant_1/index.html']) {
+    for (const path of ['/api/openchamber/update-check', '/API/OpenChamber/Update-Check', '/api/push/subscribe/', '/api/experimental/push/device/d1', '/api/experimental/machine/link', '/api/push/delivery', '/api/stt/transcribe', '/CONNECT', '/API/Client-Auth/Clients', '/API/Plugin/Check', '/API/Magic-Prompts/git.commit.generate.visible', '/API/Config/Snippets/Expand', '/API/OpenChamber/Spaces/Switch', '/API/Spaces/space-1/session', '/API/Config/Skills/Catalog/Source/', '/API/Guest-Files/grant_1/index.html']) {
       expect(await statusOf(path)).toBe(404);
     }
   });
@@ -47,6 +47,18 @@ describe('GeoCode: closedSurface', () => {
       expect(await statusOf(path, method)).toBe(404);
     }
     expect(await statusOf('/api/plugin;x')).toBe(200);
+  });
+
+  // Guards against a closed route reached through `.` or `..`, which the proxy resolves after this check. fetch would
+  // resolve them before sending, so the path goes out as written.
+  it('refuses paths with dot segments, not names with dots in them', async () => {
+    const rawStatusOf = (path) => new Promise((resolve, reject) => {
+      http.request(`${baseUrl}/`, { path }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject).end();
+    });
+    for (const path of ['/api/x/../pair', '/api/x/%2E%2E/experimental/push', '/api/./pair']) {
+      expect(await rawStatusOf(path)).toBe(404);
+    }
+    expect(await rawStatusOf('/api/config/skills/geo.v2')).toBe(200);
   });
 
   it('refuses the skill catalog read and the scan and install posts, not a skill of those names', async () => {

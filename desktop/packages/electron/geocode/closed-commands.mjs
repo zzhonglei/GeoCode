@@ -17,6 +17,11 @@ export const CLOSED_COMMANDS = new Set([
   'desktop_download_and_install_update',
   'desktop_get_update_channel',
   'desktop_set_update_channel',
+  'desktop_get_auto_update',
+  'desktop_set_auto_update',
+  'desktop_queue_idle_update',
+  'desktop_cancel_idle_update',
+  // desktop_get_idle_update stays: every window reads it at start, and with the updater never started it only reports idle.
   'desktop_ssh_instances_get',
   'desktop_ssh_instances_set',
   'desktop_ssh_import_hosts',

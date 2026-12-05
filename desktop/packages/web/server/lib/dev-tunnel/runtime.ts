@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { isOpaqueOriginRequest, isPasswordlessSocketOriginAllowed } from '../security/request-security.js';
 import type { DevTunnelRuntimeOptions } from './contracts.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see createDevTunnelRuntime
 
 const DEV_TUNNEL_WS_PATH = '/api/dev-tunnel';
 const MAX_CONCURRENT_SOCKETS = 64;
@@ -41,6 +42,7 @@ export function createDevTunnelRuntime({
   rejectWebSocketUpgrade,
   logger = console,
 }: DevTunnelRuntimeOptions) {
+  if (closedInGeoCode()) return null; // GeoCode: the tunnel is for phones, relays and remote hosts, which the app does not support
   const wsServer = new WebSocketServer<Buffer>({ noServer: true });
   let openSockets = 0;
 
