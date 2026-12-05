@@ -60,7 +60,7 @@
 
 `geocode.db`、`log/` 与 `repos/` 每次启动就建立,其余的用到对应功能时才出现。
 
-全局配置里打开 `experimental.project_overlay` 后,内核还把配置目录的 `project/<项目 ID>/` 当作项目的一层配置来读;打开 `experimental.machines` 后,状态目录里有本机的密钥 `machine/home-key`。这几个实验开关默认关闭,项目配置打不开。
+全局配置里打开 `experimental.project_overlay` 后,内核还把配置目录的 `project/<项目 ID>/` 当作项目的一层配置来读。这几个实验开关默认关闭,项目配置打不开。
 
 ### 3.2 内置的 Python 环境
 
