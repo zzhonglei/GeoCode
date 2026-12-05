@@ -10,6 +10,7 @@ const BLOCKED_APP_LINK_SCHEMES: ReadonlySet<string> = new Set([
   'intent',
   'ms-msdt', 'search-ms', 'shell',
   'openchamber', 'openchamber-ui', 'capacitor',
+  'geocode', // GeoCode: the app's session links, opened in the app (lib/sessionLinks.ts), never by another program
 ]);
 
 const EDITOR_BLOCKED_APP_LINK_SCHEMES: ReadonlySet<string> = new Set(['command', 'vscode', 'vscode-insiders']);

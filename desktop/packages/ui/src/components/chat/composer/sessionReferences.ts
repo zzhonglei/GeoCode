@@ -52,7 +52,7 @@ export const sessionReferenceKey = (reference: { sessionId: string; messageId?: 
     messageId: reference.messageId ?? null,
 });
 
-export const sessionLinkText = (sessionId: string): string => `openchamber://session/${sessionId}`;
+export const sessionLinkText = (sessionId: string): string => `geocode://session/${sessionId}`; // GeoCode: the model reads the link in the text; lib/sessionLinks.ts and the markdown plugins read upstream's too, as older messages hold it, and a new reader after a merge needs both
 
 export const loadSessionLinkReference = async (target: SessionLinkTarget): Promise<SessionReference | null> => {
     const snapshot = await ensureGlobalSessionsLoaded();

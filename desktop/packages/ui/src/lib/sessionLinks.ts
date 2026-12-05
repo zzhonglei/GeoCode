@@ -53,7 +53,7 @@ export const parseSessionLink = (href: string, ownOrigins: readonly string[]): S
         return null;
     }
 
-    if (url.protocol === 'openchamber:') {
+    if (url.protocol === 'openchamber:' || url.protocol === 'geocode:') { // GeoCode: see sessionLinkText
         const segments = [url.host, ...url.pathname.split('/')].filter(Boolean);
         if (segments[0]?.toLowerCase() !== 'session' || segments.length !== 2) return null;
         return parseTarget(segments[1], url.searchParams.get('message'));
@@ -67,10 +67,10 @@ export const parseSessionLink = (href: string, ownOrigins: readonly string[]): S
 };
 
 export const isSessionDeepLink = (href: string): boolean => (
-    href.toLowerCase().startsWith(DEEP_LINK_PREFIX) && parseSessionLink(href, []) !== null
+    /^(?:openchamber|geocode):\/\/session\//i.test(href) && parseSessionLink(href, []) !== null // GeoCode: see sessionLinkText
 );
 
-const LINK_CANDIDATE = /openchamber:\/\/session\/[^\s<>()"'`]+|https?:\/\/[^\s<>()"'`]+/gi;
+const LINK_CANDIDATE = /(?:openchamber|geocode):\/\/session\/[^\s<>()"'`]+|https?:\/\/[^\s<>()"'`]+/gi; // GeoCode: see sessionLinkText
 
 interface SessionLinkRange {
     readonly start: number;

@@ -33,7 +33,6 @@ import {
     type PinnableItem,
 } from './useDraftStarters';
 import { StarterPickerList, type OverflowActions } from './DraftStarterPickerList';
-import { Closed } from '@/geocode/Closed'; // GeoCode: see the share button
 
 type DraftPresetChipsProps = {
     onSubmit: (starter: ResolvedStarter) => void;
@@ -88,8 +87,6 @@ const SortableChip: React.FC<{
                 </TooltipTrigger>
                 <TooltipContent side="top" sideOffset={6}>{t('chat.draftStarters.sharedTitle')}</TooltipContent>
             </Tooltip>
-            {/* --- GeoCode: no team-shared project setup, so a starter stays in the user's settings --- */}
-            <Closed>
             {onToggleShared && !hideRemove ? (
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -106,8 +103,6 @@ const SortableChip: React.FC<{
                     <TooltipContent side="top" sideOffset={6}>{t(item.shared ? 'chat.draftStarters.makePersonal' : 'chat.draftStarters.share')}</TooltipContent>
                 </Tooltip>
             ) : null}
-            </Closed>
-            {/* --- /GeoCode --- */}
             {hideRemove || item.shared ? null : (
                 <Tooltip>
                     <TooltipTrigger asChild>

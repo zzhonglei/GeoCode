@@ -4,6 +4,7 @@ const EXCLUDED_APP_SCHEMES = new Set([
   'chrome', 'chrome-extension', 'devtools', 'moz-extension', 'ms-browser-extension',
   'file', 'ws', 'wss', 'ftp', 'ftps', 'intent', 'ms-msdt', 'search-ms', 'shell',
   'openchamber', 'openchamber-ui', 'capacitor',
+  'geocode', // GeoCode: the app's session links, which an earlier GeoCode registered with the system
 ]);
 
 const EXPLICIT_HIERARCHICAL_HTTP_RE = /^https?:\/\/[^/?#\\]/i;
