@@ -592,6 +592,8 @@ export const make = (
           sessionID: context.sessionID,
           task: task.name,
           description: input.description,
+          // A plugin's context.tool.call would give its own id here; shell.ts takes CodeModeTool.Parent first for that.
+          // No plugin calls geerun so: the kernel loads only the managed config's.
           callID: context.id,
         }
         const job = yield* jobs.start({

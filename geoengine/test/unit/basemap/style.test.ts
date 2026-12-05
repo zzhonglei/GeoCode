@@ -31,7 +31,10 @@ test("every label that names a place shows the interface's language, from the bu
       )
       assert.ok(!("glyphs" in style), "no glyphs to fetch")
       const urls = [style.sprite, ...Object.values(style.sources).flatMap((source) => source.tiles)]
-      assert.ok(urls.every((url) => url.startsWith("geocode-basemap://")), urls.join(" "))
+      assert.ok(
+        urls.every((url) => url.startsWith("geocode-basemap://")),
+        urls.join(" "),
+      )
     }
   }
 })

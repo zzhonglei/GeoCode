@@ -96,5 +96,7 @@ export function of(url: string, contentType: string, html: string, source?: stri
   const section = anchor ? extract(html, (attributes) => attributes.id === anchor) : undefined
   if (section !== undefined) return `${from}${section}`
   const article = extract(html, (attributes) => attributes.role === "main") ?? html
-  return anchor ? `${from}<p>This page has no section "#${anchor}"; this is the whole page.</p>\n${article}` : `${from}${article}`
+  return anchor
+    ? `${from}<p>This page has no section "#${anchor}"; this is the whole page.</p>\n${article}`
+    : `${from}${article}`
 }

@@ -69,7 +69,8 @@ const webFetchToolNode = makeLocationNode({
 // As docs.qgis.org answers a release with no manual yet: sent on to the next one, which is not out either.
 const UNPUBLISHED = MANUAL.replace("/4.2/", "/5.0/")
 const respond = (url: string) => {
-  if (url.includes("/5.0/")) return new Response(null, { status: 302, headers: { location: url.replace("/5.0/", "/5.4/") } })
+  if (url.includes("/5.0/"))
+    return new Response(null, { status: 302, headers: { location: url.replace("/5.0/", "/5.4/") } })
   if (url.includes("/5.4/")) return new Response("Not Found", { status: 404 })
   return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } })
 }
