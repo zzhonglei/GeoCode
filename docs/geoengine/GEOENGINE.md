@@ -70,7 +70,7 @@ GeoEngine 与主进程之间只有一条消息通道。被中断的请求仍然�
 
 ### 2.7 给 GeoAgent 的文字
 
-工具的说明、参数说明、答复与报错,以及 `geocodekit` 公开函数的说明,都是交给 GeoAgent 的文字,写法见 `CONVENTIONS.md` 第 5 节。
+工具的说明、参数说明、答复与报错,以及 `geocodekit` 公开函数的说明,都是交给 GeoAgent 的文字,写法见 `CONVENTIONS.md` 第 4 章。
 
 ### 2.8 地理工具的共同做法
 

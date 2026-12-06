@@ -6,21 +6,20 @@ GeoCode is a desktop AI application for geographic work: `kernel/` is its kernel
 
 | When | Read |
 |---|---|
-| Every time, before starting | `docs/development/CONVENTIONS.md`; when `.artifacts/` exists, its `README.md`, `WORKFLOW.md` and `OPEN.md` |
-| Before changing any file under `kernel/` or `desktop/` | `.artifacts/UPSTREAM.md` when it exists, otherwise `CONVENTIONS.md` section 3 |
+| Every time, before starting | `docs/development/CONVENTIONS.md` |
+| Before changing any file under `kernel/` or `desktop/` | `CONVENTIONS.md` section 3.2 |
 | Before changing a part of GeoCode | its design document under `docs/` (listed in `README.md`) |
 | Writing code | the pitfalls in `docs/development/DEVELOPMENT.md` section 8, which tests and type checks do not catch |
-| Building, running or packaging the app | `docs/development/DEVELOPMENT.md`, and `.artifacts/METHOD.md` when it exists |
+| Building, running or packaging the app | `docs/development/DEVELOPMENT.md` |
 | Writing or running tests | `docs/development/TESTING.md` |
-| Upgrading upstream | `.artifacts/UPGRADE.md` and `.artifacts/CLOSED.md` |
 | Opening an issue or a pull request | `CONTRIBUTING.md` |
 
-`.artifacts/` holds the maintainer's private notes and is not tracked. When it exists, its rules add to the conventions. Never reference `.artifacts/` from source code or from `docs/`.
+When `.artifacts/` exists, it holds the maintainer's private notes, whose rules add to the ones above. Read its `README.md`, `WORKFLOW.md` and `OPEN.md` before starting; its `README.md` says which other note to read for which work. `.artifacts/` is not tracked: never reference it from source code or from `docs/`.
 
 ## Always
 
-- Never commit, push, or release unless explicitly asked.
+- Never commit, push, or release unless explicitly asked. Being asked to commit is not being asked to push.
 - Before deleting anything you did not create in this work, look at it and confirm with the maintainer. Files you created yourself, such as sandboxes, clones, downloads and temporary worktrees, may go once nothing is using them.
 - Ask before changing anything outside the repository.
-- Run tests only through `node scripts/test.mjs`; never run a package's test command directly: it does not swap the home directory, and some write the user's real one.
-- Report what you verified and what you did not: say failures, skipped checks, suites that did not run, and platforms not verified, each separately.
+- Run tests only through `node scripts/test.mjs`, never a package's own test command: it does not swap the home directory, and some write the user's real one.
+- Report what you verified and what you did not: failures, skipped checks, suites that did not run, and platforms not verified, each separately.

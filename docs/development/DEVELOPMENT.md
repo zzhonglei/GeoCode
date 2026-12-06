@@ -142,7 +142,7 @@ macOS 的应用图标不在打包时生成。`resources/icons/AppIcon.icon` 是�
 
 ### Windows
 
-代码按两个平台都会运行来写(`CONVENTIONS.md` 第 1 节)。开发中的检查在 macOS 上跑;CI 在 Windows 上跑类型检查与单元测试(`TESTING.md` 第 10 节),但以 shell 脚本假扮外部程序的测试在那里跳过,所以下面这些写错了未必会报。平台分支怎样测见 `TESTING.md` 第 9 节。
+代码按两个平台都会运行来写(`CONVENTIONS.md` 第 3.1 节)。开发中的检查在 macOS 上跑;CI 在 Windows 上跑类型检查与单元测试(`TESTING.md` 第 10 节),但以 shell 脚本假扮外部程序的测试在那里跳过,所以下面这些写错了未必会报。平台分支怎样测见 `TESTING.md` 第 9 节。
 
 - 路径:拼接与解析用 `path`,不手写 `/`;判断一个路径在不在另一个之下,`path.resolve` 之后用 `path.relative`,不比较字符串前缀。Windows 的路径不分大小写,盘符的大小写也不固定。文件网址与路径互转用 `fileURLToPath`、`pathToFileURL`,`new URL(...).pathname` 在 Windows 上得到 `/C:/…`。
 - 路径长度:超过 260 个字符的路径有的程序打不开,`snapshot`、`worktree` 与 `npm` 下容易超;套接字的路径也有约 100 字节的上限。

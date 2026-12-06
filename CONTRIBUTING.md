@@ -24,7 +24,7 @@ GeoCode 自己的代码在 `geoengine/`、`scripts/`,以及 `kernel/`、`desktop
 
 `kernel/` 与 `desktop/` 是 OpenCode 与 OpenChamber 的源码,GeoCode 持续合并它们的新版本。要改那里的功能时,把逻辑写进所在包的 `geocode/` 目录,上游的文件里只留调用它的一两行,并用 `GeoCode:` 注释标出来;不格式化、不重排上游的行。合并上游时怎样照顾这些改动,由维护者负责:拿不准怎样改上游文件时,在 PR 里说明,维护者会调整。
 
-写代码之前,通读 `CONVENTIONS.md`:每一节都是要守的规则。最常用到的是第 2 节的产品约束(输出不覆盖已有的文件,失败不当成空结果,路径与其他产品分开)、第 4 节各个目录的写法与第 9 节的提交信息。代码在 macOS 与 Windows 上都会运行,常见的坑在 `DEVELOPMENT.md` 第 8 节。
+写代码之前,通读 `CONVENTIONS.md`:每一章都是要守的规则。最常用到的是第 2 章的底线(输出不覆盖已有的文件,失败不当成空结果,路径与其他产品分开)、第 3 章各个目录的写法与第 7 章的提交。代码在 macOS 与 Windows 上都会运行,常见的坑在 `DEVELOPMENT.md` 第 8 节。
 
 ## 3. 准备环境
 
@@ -49,7 +49,7 @@ PR 的标题会写进 `main`:squash 合并时是那次提交的信息,用 merge 
 type(scope): summary
 ```
 
-用英文写,`type` 与 `scope` 怎样取见 `CONVENTIONS.md` 第 9 节。`summary` 写用户能感受到的变化,而不是改了哪个函数,例如 `fix(desktop): show the agent's name, not its id, under each answer`。
+用英文写,`type` 与 `scope` 怎样取见 `CONVENTIONS.md` 第 7 章。`summary` 写用户能感受到的变化,而不是改了哪个函数,例如 `fix(desktop): show the agent's name, not its id, under each answer`。
 
 一个 PR 只做一件事。顺手看到的别的问题另开 issue 或 PR,不混进这次的改动。描述照模板填,简短说明改了什么、为什么、怎样验证的,写 diff 本身说不出的事,不必逐个文件列改动;改了界面的附上改动前后的截图。在 fork 上提 PR 时勾选「Allow edits by maintainers」,小问题维护者可以直接在 PR 上改。
 
@@ -60,7 +60,7 @@ type(scope): summary
 合并的方式按分支上的提交定:
 
 - 只有一个或少数几个提交,或提交里有「fix typo」「address review」这类过程记录的,用 squash:整个 PR 在 `main` 上成为一个提交,维护者按需要整理它的信息。
-- 多个提交各自是完整的一步、信息照格式写、都能单独通过检查(`CONVENTIONS.md` 第 9 节)的,用 merge commit:每个提交原样进入 `main`,另加一个以 PR 标题为标题的合并提交。想让提交这样保留下来,合并前把过程记录并进它们所属的提交。
+- 多个提交各自是完整的一步、信息照格式写、都能单独通过检查(`CONVENTIONS.md` 第 7 章)的,用 merge commit:每个提交原样进入 `main`,另加一个以 PR 标题为标题的合并提交。想让提交这样保留下来,合并前把过程记录并进它们所属的提交。
 
 ## 7. 许可
 
