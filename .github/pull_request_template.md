@@ -1,5 +1,5 @@
 <!--
-Title it as a commit message, in English: type(scope): summary (CONTRIBUTING.md, section 5).
+Title it as a commit message, in English: type(scope): summary (CONTRIBUTING.md, section 4).
 New features, behavior changes and text for the model need an issue the maintainer agreed to first (section 1).
 The description may be written in English or Chinese.
 -->
@@ -17,7 +17,7 @@ Write Fixes #<number> for a bug. No file lists: the reviewer reads the diff.
 
 <!--
 The checks and tests you ran and their results; what you tried in the app, on which system, and what you saw.
-Say what you did not verify, especially on the other platform (macOS or Windows).
+Say what you did not run or verify, especially on the other platform (macOS or Windows).
 -->
 
 
@@ -29,5 +29,6 @@ Say what you did not verify, especially on the other platform (macOS or Windows)
 ## Checklist
 
 - [ ] This pull request does one thing
-- [ ] I ran the type checks and lint of what I changed, and its tests through `node scripts/test.mjs`: `changed` before committing, or its suites by name after
-- [ ] Upstream files under `kernel/` and `desktop/` are untouched, or only call into a `geocode/` folder and are marked `GeoCode:`
+- [ ] I ran the checks CONVENTIONS.md section 5.2 asks for this kind of change, with tests through `node scripts/test.mjs`
+- [ ] Upstream files under `kernel/` and `desktop/` are untouched, or changed as CONVENTIONS.md section 3.2 says
+- [ ] Documents this change makes wrong are updated in it
