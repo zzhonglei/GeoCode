@@ -137,7 +137,7 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另加 GEE,用�
 
 ### 时间、进程与替身
 
-- 测试里同步写进去的「晚到」输出并不晚,先 `await` 一轮 `setImmediate` 再写;两条管道之间没有先后,跨管道的顺序靠 `sleep` 拉开。
+- 测试里同步写进去的「晚到」输出并不晚,先 `await` 一轮 `setImmediate` 再写;两条管道之间没有先后,`geoengine/` 的测试里跨管道的顺序靠 `sleep` 拉开。`desktop/` 里 GeoCode 的测试不能真的等,见 `CONVENTIONS.md` 第 6 节。
 - `node --test` 没有默认超时,要带 `--test-timeout`;假对象要像真的一样回应,否则测的是超时那条路。
 - `Bun.serve` 的 `idleTimeout` 默认 10 秒,模拟长时间没有输出的应答要设为 0。
 - Effect 的测试里,`yieldNow` 不等真实的 I/O;`it.effect` 用测试时钟,`sleep` 不会醒。等真实的进展用 `it.live` 加按条件的轮询。
