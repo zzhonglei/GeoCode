@@ -1,7 +1,6 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, inject, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import { archiveWorktree, getWorktrees, isWorktreeDirectoryPinned, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } from '../lib/git/service.js';
@@ -9,12 +8,13 @@ import { setLinkedTaskTitle } from '../lib/git/task-title-session.js';
 import { runSnapshotRef } from '@openchamber/ui/lib/multirun/keep';
 
 // Guards against a merge bringing OpenChamber's name back to what the app leaves in a user's repository.
-const roots = [];
+// The repositories go in a folder of this file's own, which it removes itself, not in the per-file temporary folder
+// that the web suite's setup removes: on Windows that removal failed with them inside.
+const base = fs.mkdtempSync(path.join(inject('webTestTemporaryDirectory'), 'geocode-git-names-'));
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HOME: cwd } });
 
 const repository = () => {
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-git-names-'));
-  roots.push(repo);
+  const repo = fs.mkdtempSync(path.join(base, 'repo-'));
   git(repo, ['init', '-q', '-b', 'main']);
   fs.writeFileSync(path.join(repo, 'README.md'), '# Demo\n');
   git(repo, ['add', '.']);
@@ -23,7 +23,7 @@ const repository = () => {
 };
 
 afterAll(() => {
-  for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 describe('GeoCode: git names', () => {
@@ -48,7 +48,6 @@ describe('GeoCode: git names', () => {
   it('keeps archived worktrees under refs/geocode, with no upstream name on them', async () => {
     const repo = repository();
     const worktree = `${repo}-roads`;
-    roots.push(worktree);
     git(repo, ['worktree', 'add', '-q', '-b', 'agile-chipmunk', worktree]);
     fs.writeFileSync(path.join(worktree, 'roads.geojson'), '{}\n');
     await archiveWorktree(repo, { id: 'arch_1', directory: worktree });
@@ -74,7 +73,6 @@ describe('GeoCode: git names', () => {
   it("links a task title copied from a session under GeoCode's key", async () => {
     const repo = repository();
     const worktree = `${repo}-coast`;
-    roots.push(worktree);
     git(repo, ['worktree', 'add', '-q', '-b', 'agile-heron', worktree]);
     await setLinkedTaskTitle(worktree, { title: 'Coastline change', by: 'agent', session: 'ses_coast' });
     expect(git(repo, ['config', '--local', '--name-only', '--get-regexp', '^branch\\.']).trim().split('\n').sort()).toEqual([
@@ -87,7 +85,6 @@ describe('GeoCode: git names', () => {
   it("pins a worktree under GeoCode's key, and reads the pin back", async () => {
     const repo = repository();
     const worktree = `${repo}-rivers`;
-    roots.push(worktree);
     git(repo, ['worktree', 'add', '-q', '-b', 'agile-otter', worktree]);
     await setWorktreePinned(worktree, true, null, 1_700_000_000_000);
     expect(git(repo, ['config', '--local', '--get-regexp', '^branch\\.']).trim()).toBe('branch.agile-otter.geocodepinned 1700000000000');

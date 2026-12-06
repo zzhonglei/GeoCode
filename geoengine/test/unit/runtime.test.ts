@@ -412,11 +412,12 @@ test("a worker's answers arrive whole and in order, however its output is cut", 
 // Guards a request made just before the clock runs out: were only answers to refresh it, the worker would be ended
 // in the middle of that request.
 test("the idle clock ends a worker left alone, but not one that is still being asked", async () => {
-  const started = Date.now()
+  let lastAsked = 0
   const ended = await serve(
     async (worker) => {
       for (let n = 0; n < 8; n++) {
         worker.send("{}")
+        lastAsked = Date.now()
         await new Promise((resolve) => setTimeout(resolve, 150))
       }
     },
@@ -424,7 +425,9 @@ test("the idle clock ends a worker left alone, but not one that is still being a
   )
   assert.ok(Result.isSuccess(ended))
   assert.equal(ended.success.reason, "idle")
-  assert.ok(Date.now() - started >= 1600, `ended after ${Date.now() - started} ms`)
+  // The idle time runs from the last request; a little less than 500 ms allows for the runtime's clock being another.
+  const idleAfterLast = Date.now() - lastAsked
+  assert.ok(idleAfterLast >= 450, `ended ${idleAfterLast} ms after the last request`)
 })
 
 // Guards the requests waiting on a worker: skipping an output that is no answer would leave them waiting for good.
