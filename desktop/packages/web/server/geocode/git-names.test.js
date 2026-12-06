@@ -7,9 +7,9 @@ import { runSnapshotRef } from '@openchamber/ui/lib/multirun/keep';
 
 // Guards against a merge bringing OpenChamber's name back to what the app leaves in a user's repository.
 // The git modules launch git from the temporary folder they find when they load. On Windows the folder git ran in
-// stays locked for a while after it exits, longer than the web suite's setup retries removing its per-file folder; so
-// the temporary folder is one of this file's own before they load, and this file removes it with retries that outlast
-// the lock.
+// stays locked for a while after it exits, at times longer than any retry waits; the web suite's setup fails when it
+// cannot remove its per-file folder. So the temporary folder is one of this file's own before they load, and this file
+// removes it only as far as it can: what stays is in the home folder scripts/test.mjs makes for the run and removes.
 const base = fs.mkdtempSync(path.join(inject('webTestTemporaryDirectory'), 'geocode-git-names-'));
 for (const key of process.platform === 'win32' ? ['TMPDIR', 'TMP', 'TEMP'] : ['TMPDIR']) process.env[key] = base;
 const { archiveWorktree, getWorktrees, isWorktreeDirectoryPinned, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } = await import('../lib/git/service.js');
@@ -26,7 +26,11 @@ const repository = () => {
 };
 
 afterAll(() => {
-  fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  try {
+    fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Still locked on Windows; see above.
+  }
 });
 
 describe('GeoCode: git names', () => {
