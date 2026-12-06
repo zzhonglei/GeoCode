@@ -3,14 +3,17 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { archiveWorktree, getWorktrees, isWorktreeDirectoryPinned, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } from '../lib/git/service.js';
-import { setLinkedTaskTitle } from '../lib/git/task-title-session.js';
 import { runSnapshotRef } from '@openchamber/ui/lib/multirun/keep';
 
 // Guards against a merge bringing OpenChamber's name back to what the app leaves in a user's repository.
-// The repositories go in a folder of this file's own, which it removes itself, not in the per-file temporary folder
-// that the web suite's setup removes: on Windows that removal failed with them inside.
+// The git modules launch git from the temporary folder they find when they load. On Windows the folder git ran in
+// stays locked for a while after it exits, longer than the web suite's setup retries removing its per-file folder; so
+// the temporary folder is one of this file's own before they load, and this file removes it with retries that outlast
+// the lock.
 const base = fs.mkdtempSync(path.join(inject('webTestTemporaryDirectory'), 'geocode-git-names-'));
+for (const key of process.platform === 'win32' ? ['TMPDIR', 'TMP', 'TEMP'] : ['TMPDIR']) process.env[key] = base;
+const { archiveWorktree, getWorktrees, isWorktreeDirectoryPinned, markGeneratedBranchName, setWorktreePinned, setWorktreeTaskTitle, snapshotWorktree } = await import('../lib/git/service.js');
+const { setLinkedTaskTitle } = await import('../lib/git/task-title-session.js');
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HOME: cwd } });
 
 const repository = () => {
@@ -23,7 +26,7 @@ const repository = () => {
 };
 
 afterAll(() => {
-  fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('GeoCode: git names', () => {
