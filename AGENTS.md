@@ -9,7 +9,7 @@ GeoCode is a desktop AI application for geographic work: `kernel/` is its kernel
 | Every time, before starting | `docs/development/CONVENTIONS.md` |
 | Before changing any file under `kernel/` or `desktop/` | `CONVENTIONS.md` section 3.2 |
 | Before changing a part of GeoCode | its design document under `docs/` (listed in `README.md`) |
-| Writing code | the pitfalls in `docs/development/DEVELOPMENT.md` section 8, which tests and type checks do not catch |
+| Writing code | the subsection of `docs/development/DEVELOPMENT.md` section 1 for the part being changed, and the platform pitfalls in section 8, which tests and type checks do not catch |
 | Building, running or packaging the app | `docs/development/DEVELOPMENT.md` |
 | Writing or running tests | `docs/development/TESTING.md` |
 | Opening an issue or a pull request | `CONTRIBUTING.md` |
