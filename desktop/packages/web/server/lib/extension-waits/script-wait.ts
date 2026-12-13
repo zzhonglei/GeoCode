@@ -7,7 +7,7 @@ import type { JsonValue } from '../shared/json-values.js';
 
 export const SCRIPT_SOURCE = 'script';
 export const SCRIPT_CODE_MAX = 8_000;
-const SCRIPT_AUTOMATION_NAME = 'OpenChamber script wait';
+const SCRIPT_AUTOMATION_NAME = 'GeoCode script wait'; // GeoCode: the kernel's permission card shows it, among the asking's details
 export const scriptAutomationName = (owner: string) => `${SCRIPT_AUTOMATION_NAME} ${owner}`;
 const SCRIPT_MINIMUM_OPENCODE = '2.4.0';
 const MINUTES_MAX = 24 * 60;
