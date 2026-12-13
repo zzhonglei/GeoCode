@@ -5,6 +5,7 @@ import {
 } from '../../fileMentionAutocompleteState';
 import { matchEmojiTrigger } from '@/lib/emoji/shortcodes';
 import { lastPrefixSigilIndex, type TokenPrefix } from './prefixTokens';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see matchSnippetTrigger
 
 export type AutocompleteKind = 'command' | 'skill' | 'snippet' | 'mention' | 'emoji';
 
@@ -56,7 +57,7 @@ function matchInlineToken(
 }
 
 export function matchSnippetTrigger(value: string, cursorPosition: number): string | null {
-    return null; // GeoCode: the app has no snippets, so a comment field never opens the snippet picker
+    if (closedInGeoCode()) return null; // GeoCode: the app has no snippets, so a comment field never opens the snippet picker
     return matchInlineToken(value, cursorPosition, '#', 'snippet')?.query ?? null;
 }
 

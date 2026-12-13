@@ -4,13 +4,14 @@ import { Icon } from '@/components/icon/Icon';
 import { type useFileKinds } from './useFileKinds';
 import { type useFileCanvas } from './useFileCanvas';
 import { useI18n } from '@/lib/i18n';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see renderFileExtensionNotice
 
 export function renderFileExtensionNotice({ fileCanvas, fileKinds, t }: {
   fileCanvas: Pick<ReturnType<typeof useFileCanvas>, 'openExcalidrawExtensionCard'>;
   fileKinds: Pick<ReturnType<typeof useFileKinds>, 'suggestExcalidrawExtension'>;
   t: ReturnType<typeof useI18n>['t'];
 }) {
-  return null; // GeoCode: users do not install extensions, so no Excalidraw hint
+  if (closedInGeoCode()) return null; // GeoCode: users do not install extensions, so no Excalidraw hint
   const { openExcalidrawExtensionCard } = fileCanvas;
   const { suggestExcalidrawExtension } = fileKinds;
   return (

@@ -18,6 +18,7 @@ import { opencodeClient } from '@/lib/opencode/client';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { startConfigUpdate } from '@/lib/configUpdate';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see loadCatalog
 
 const SKILLS_CATALOG_LOAD_CACHE_TTL_MS = 5000;
 const DEFAULT_SKILLS_CATALOG_CACHE_KEY = '__default__';
@@ -97,7 +98,7 @@ export const useSkillsCatalogStore = create<SkillsCatalogState>()(
       setSelectedSource: (id) => set({ selectedSourceId: id }),
 
       loadCatalog: async (options) => {
-        return false; // GeoCode: the app has no skills catalog; the installed skills page and config refreshes call this too
+        if (closedInGeoCode()) return false; // GeoCode: the app has no skills catalog; the installed skills page and config refreshes call this too
         const currentDirectory = getRequestDirectory();
         const cacheKey = getSkillsCatalogCacheKey(currentDirectory);
         const now = Date.now();
