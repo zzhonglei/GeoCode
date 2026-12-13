@@ -17,6 +17,8 @@ export const id = Agent.ID.make("geoagent")
 
 const explore = Agent.ID.make("explore")
 
+const general = Agent.ID.make("general")
+
 /** OSM Downloader, the subagent the OSM tools are given to: GeoAgent and Plan hand it their OpenStreetMap work. */
 export const downloader = Agent.ID.make("osm-downloader")
 
@@ -29,7 +31,10 @@ const OSM_TOOLS = [OsmSearchTool.name, OsmProbeTool.name, OsmGetTools.objectsNam
 
 const rules = (effect: "allow" | "deny") => OSM_TOOLS.map((action) => ({ action, resource: "*", effect }) as const)
 
-/** What GeoAgent and Plan leave to OSM Downloader: denied alike, so that their tool lists stay the same. */
+/**
+ * What GeoAgent, Plan and general leave to OSM Downloader: general too, or GeoAgent could reach OpenStreetMap through
+ * it, around the subagent. GeoAgent and Plan deny them alike, so that their tool lists stay the same.
+ */
 export const leftToDownloader = rules("deny")
 
 /**
@@ -75,20 +80,26 @@ export const Plugin = define({
 })
 
 /**
- * Runs after AgentPlugin, whose explore subagent searches codebases. This one has it search geographic data in local
- * folders too, with readgeodata, which explore has since it asks as read. explore.txt is plugin/agent.ts's
- * PROMPT_EXPLORE with geographic data added.
+ * Runs after AgentPlugin, whose subagents it changes, each only where AgentPlugin made it: an update would make the
+ * agent. explore, which searches codebases, searches geographic data in local folders too, with readgeodata, which
+ * explore has since it asks as read; explore.txt is plugin/agent.ts's PROMPT_EXPLORE with geographic data added.
+ * general leaves the OSM tools to OSM Downloader.
  */
-export const Explore = define({
-  id: "geocode.agent.explore",
-  effect: Effect.fn("GeoAgents.Explore")(function* (ctx) {
+export const Subagents = define({
+  id: "geocode.agent.subagents",
+  effect: Effect.fn("GeoAgents.Subagents")(function* (ctx) {
     yield* ctx.agent.transform((editor) => {
-      // An update would make the agent where explore is not there.
       if (!editor.get(explore)) return
       editor.update(explore, (item) => {
         item.description =
           'Fast agent specialized for exploring codebases and geographic data. Use this when you need to quickly find files by patterns (eg. "src/components/**/*.tsx", "**/*.shp"), search code for keywords (eg. "API endpoints"), answer questions about the codebase (eg. "how do API endpoints work?"), or find geographic data in local folders and what it holds (eg. "which layers cover the study area?"). When calling this agent, specify the desired thoroughness level: "quick" for basic searches, "medium" for moderate exploration, or "very thorough" for comprehensive analysis across multiple locations and naming conventions.'
         item.system = EXPLORE.trimEnd()
+      })
+    })
+    yield* ctx.agent.transform((editor) => {
+      if (!editor.get(general)) return
+      editor.update(general, (item) => {
+        item.permissions.push(...leftToDownloader)
       })
     })
   }),

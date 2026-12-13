@@ -225,7 +225,7 @@ const pre = [
   VcsGitPlugin.Plugin,
   GeoAgents.Plugin, // GeoCode: before the agent plugins below, so GeoAgent is the first agent
   AgentPlugin.Plugin,
-  GeoAgents.Explore, // GeoCode: after the explore agent it changes
+  GeoAgents.Subagents, // GeoCode: after the subagents it changes
   ForkNoticePlugin.Plugin,
   HomeMemoryPlugin.Plugin,
   PlanPlugin.Plugin,

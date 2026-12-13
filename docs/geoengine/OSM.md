@@ -21,7 +21,7 @@ OSM 能力域只负责把数据干净地取回来。裁剪、投影、改字段�
 
 GeoAgent 与 Plan 把这四个工具交给子 agent OSM Downloader。取 OSM 数据的流程是固定的:找到地方,看清有什么、有多少,下载,核对。交给一个专门的子 agent,检索候选与计数的往返不占 GeoAgent 的上下文,OSM 的经验也只写在它的提示词里。GeoAgent 交代范围、要什么数据与写到哪里,用它交回的报告。
 
-OSM Downloader 不向用户提问:地方有歧义时列出候选交回,GeoAgent 问过用户,再接着同一个子会话做。它只有这四个工具与读数据、读文件夹的只读工具,没有 shell,不改文件:取数据之外的处理是 GeoAgent 的事。GeoAgent 与 Plan 按名字拒绝这四个工具,两者的工具清单因此仍然相同(`KERNEL.md`)。
+OSM Downloader 不向用户提问:地方有歧义时列出候选交回,GeoAgent 问过用户,再接着同一个子会话做。它只有这四个工具与读数据、读文件夹的只读工具,没有 shell,不改文件:取数据之外的处理是 GeoAgent 的事。GeoAgent 与 Plan 按名字拒绝这四个工具,两者的工具清单因此仍然相同(`KERNEL.md`);GeoAgent 派出的子 agent `general` 也拒绝它们,GeoAgent 不能经它绕过 OSM Downloader。用户自己定义的 agent 照上游,能直接使用这四个工具。
 
 ### 2.2 一个守规矩的公共服务客户端
 
