@@ -43,6 +43,7 @@ def detected(layer):
         return {"name": claimed, "source": "cpg"} if claimed else {"name": "UTF-8", "source": "utf-8"}
     except UnicodeDecodeError:
         pass
+    # Not in geoengine/environment/pixi.toml: requests depends on it, and brings it.
     import charset_normalizer
 
     best = charset_normalizer.from_bytes(text, cp_isolation=list(CANDIDATES)).best()
