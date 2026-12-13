@@ -46,6 +46,8 @@ def images(collection, region, start, end, **masking):
             ee.ImageCollection(CLOUD_SCORE).filterDate(start, end).filterBounds(region).aggregate_array("system:index")
         )
 
+        # Measured by acquisition, not by image: over a region across several tiles each image covers only part,
+        # and the shares of images that overlap cannot be added up.
         def keyed(image):
             key = ee.Date(image.get("system:time_start")).format("YYYY-MM-dd")
             if passes:

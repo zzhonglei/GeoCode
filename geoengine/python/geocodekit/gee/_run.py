@@ -109,6 +109,8 @@ def details(listed):
         info = listed
     properties = info.get("properties") or {}
     described = {
+        # The name alone, not the full path: a path invites GeoAgent to read and write the asset with ee itself,
+        # bypassing gee.load and gee.save, and an asset saved that way has no description or fingerprint.
         "name": info["name"].rsplit("/", 1)[-1],
         "type": info.get("type", ""),
         "saved": str(properties.get("saved") or info.get("updateTime", "")),

@@ -105,6 +105,8 @@ def region(path, layer=None):
             print("Region %s: %s, without an EPSG code." % (read, kind))
         if warning:
             print(warning)
+        # Not geodesic: in lon/lat Earth Engine takes edges as geodesics by default, which moves a large region's
+        # boundary by kilometres, without an error.
         return ee.Geometry(mapping(shape), text, False)
 
 
