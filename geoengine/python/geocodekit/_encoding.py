@@ -3,6 +3,8 @@ declares, else UTF-8 when the text is valid UTF-8, else the likeliest of those u
 
 from osgeo import ogr
 
+# Besides UTF-8, the encodings of GeoCode's regions: GB18030 for mainland China, CP950 for Taiwan and CP1252 for
+# English-speaking countries.
 CANDIDATES = {"utf_8": "UTF-8", "gb18030": "GB18030", "cp950": "CP950", "cp1252": "CP1252"}
 # Below this many bytes outside ASCII, a detected encoding is a guess.
 WEAK = 32

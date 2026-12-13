@@ -712,7 +712,8 @@ export async function compare(where: ReturnType<typeof layout>, python: string) 
 /**
  * Brings what GeoEngine writes into the base environment to this GeoCode's: only what differs is written, each file
  * moved into place whole, so a start with nothing changed writes nothing, and a Python running meanwhile never reads
- * half a file.
+ * half a file. Not by removing geocodekit and writing it again: in between, another GeoCode or a run not yet ended
+ * could import a file that is gone.
  */
 async function update(where: ReturnType<typeof layout>, python: string) {
   const { write, remove } = await compare(where, python)

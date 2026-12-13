@@ -3,7 +3,8 @@ short name, as `import geocodekit.gee as gee`."""
 
 import importlib
 
-# Imported only once used, so that adding a subpackage never slows an import of another.
+# Imported only once used, so that adding a subpackage never slows an import of another. A subpackage is never
+# named as a builtin: `from geocodekit import map` would hide Python's own map.
 SUBPACKAGES = ("gee",)
 
 __all__ = list(SUBPACKAGES)

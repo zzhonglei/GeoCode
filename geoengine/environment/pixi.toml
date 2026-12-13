@@ -13,7 +13,9 @@ platforms = ["osx-arm64", "win-64"]
 macos = "13.3"
 
 [dependencies]
-# Its version, and GDAL's below, are named to GeoAgent in kernel/packages/core/src/instructions/builtins.ts.
+# Its version, and GDAL's below, are named to GeoAgent in kernel/packages/core/src/instructions/builtins.ts. Patch
+# releases only: they keep where packages are installed and the binary interface, while a new minor version breaks
+# every package with compiled code and every virtual environment already made, so it is a major upgrade of its own.
 python = "3.13.*"
 pip = "*"
 
@@ -69,6 +71,8 @@ libpysal = "*"
 esda = "*"
 # OpenBLAS rather than Intel's much larger MKL, Windows's otherwise.
 libblas = { version = "*", build = "*openblas" }
+# No Chinese font: the system's own come with the system's licence, to be used and not shipped with GeoCode. A figure
+# with Chinese in it takes one of the system's, which GeoAgent chooses.
 matplotlib-base = "*"
 # Maps in a projection, with graticules and coastlines.
 cartopy = "*"

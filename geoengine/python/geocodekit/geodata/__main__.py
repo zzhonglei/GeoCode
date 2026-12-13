@@ -156,7 +156,8 @@ BASE = {
 MULTI = {"Point": "MultiPoint", "LineString": "MultiLineString", "Polygon": "MultiPolygon"}
 
 
-# As QGIS names geometry types.
+# As QGIS names geometry types. Here, as with a Shapefile's parts and a raster's stretch, what is read is told as
+# QGIS shows it: GeoAgent goes on to work on the data in QGIS, and must find there what it was told.
 def type_name(kind, multi=False):
     name = FLAT.get(ogr.GT_Flatten(kind), "Unknown")
     if multi:

@@ -15,9 +15,10 @@ export interface Package {
 }
 
 /**
- * GeoCode's Python package as GeoEngine installs it into the base environment. The
- * build (script/build.ts) puts it in place of `globalThis.GEOCODEKIT`, as it was when the engine was built: the app
- * keeps the engine in its archive, where nothing could read the package's files; run from source, it is read here.
+ * GeoCode's Python package as GeoEngine installs it into the base environment, rather than handing it to Python with
+ * each run: that would reach only GeoCode's tools, and GeoAgent's own scripts import it too. The build
+ * (script/build.ts) puts it in place of `globalThis.GEOCODEKIT`, as it was when the engine was built: the app keeps the
+ * engine in its archive, where nothing could read the package's files; run from source, it is read here.
  */
 export const PACKAGE: Package =
   (globalThis as { GEOCODEKIT?: Package }).GEOCODEKIT ?? read(fileURLToPath(new URL("../../", import.meta.url)))
