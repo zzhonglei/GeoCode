@@ -552,7 +552,7 @@ export function readIntegrationPolicies(entries: readonly ConfigEntry[]): Integr
     }))
 }
 
-function matchesWildcard(input: string, pattern: string): boolean {
+export function matchesWildcard(input: string, pattern: string): boolean { // GeoCode: exported for geocode/toolPermissions.ts, which reads the kernel's rules as the kernel does
   let escaped = pattern
     .replaceAll("\\", "/")
     .replace(/[.+^${}()|[\]\\]/g, "\\$&")

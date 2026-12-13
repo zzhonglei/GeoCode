@@ -39,7 +39,8 @@ import {
   type KeyState,
   type PermissionModel,
 } from './agentPermissionModel';
-import { permissionRowName } from '@/geocode/toolPermissions'; // GeoCode: see the tool rows
+import { inheritedEffect, permissionRowName } from '@/geocode/toolPermissions'; // GeoCode: see effectiveFor and the tool rows
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see effectiveFor
 
 
 const formatKeyLabel = (key: string): string =>
@@ -171,8 +172,8 @@ export const AgentPermissionsEditor: React.FC<AgentPermissionsEditorProps> = ({
   };
 
   const effectiveFor = React.useCallback(
-    (key: string): PermissionEffect => effectiveEffect(key, { global: globalRules, agentGlobal: model.global }),
-    [globalRules, model.global],
+    (key: string): PermissionEffect => closedInGeoCode() ? inheritedEffect(key, agent.permissions, serializeRules(model)) : effectiveEffect(key, { global: globalRules, agentGlobal: model.global }), // GeoCode: from the kernel's rules for the agent, which hold those its plugins give it, not only the configs'
+    [globalRules, model, agent.permissions], // GeoCode: model whole and agent.permissions, for inheritedEffect
   );
 
   const setGlobal = (effect: PermissionEffect | null) => {
