@@ -637,6 +637,8 @@ function python(install: Installs.Install, script: string, request?: unknown) {
     command: install.interpreter,
     args: ["-"],
     input: Python.program(script, request),
+    // QGIS's settings and caches are left where QGIS puts them: the more of QGIS is customized, the fewer of its
+    // versions work.
     env: PLATFORM?.environment(install),
   }
 }

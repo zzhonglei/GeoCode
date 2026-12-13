@@ -146,7 +146,8 @@ export function drives(output: string): string[] {
 /**
  * The QGIS installs where the installers put them, on every fixed drive, newest first: the standalone installer's
  * `Program Files\QGIS <version>` and OSGeo4W's `OSGeo4W` at a drive's root, which some move to a drive other than C:.
- * Without the drives, the system drive is looked at.
+ * Without the drives, the system drive is looked at. Not from the registry: the standalone installer records no
+ * install location there, and the file associations name only the QGIS installed last.
  */
 export async function installs(
   fixed: readonly string[],
