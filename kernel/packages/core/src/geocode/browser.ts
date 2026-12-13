@@ -58,6 +58,9 @@ export const config = (answer: Answer, directory: string, data: string) =>
     type: "local",
     command: [
       ...answer.command,
+      // One profile for every project: only one browser at a time can open it, but a site signed in to in one place is
+      // signed in everywhere, which is worth more than browsing in several at once. Not headless: the user sees what
+      // the agent does, and can sign in or pass a CAPTCHA themselves.
       ...(answer.profile === "geocode" ? ["--user-data-dir", path.join(data, "browser")] : []),
       "--output-dir",
       path.join(directory, "downloads"),

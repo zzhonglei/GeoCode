@@ -156,7 +156,6 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
           new GeoEngine.Failure({ code: "invalid-params", message: "give exactly one of term, tags, keys and theme" }),
         )
       }
-      // A boundary file is only where to look, which GeoAgent has most likely read already: read's rules do not ask.
       const area = yield* GeoOsm.resolveArea(access, input.area)
       yield* GeoOsm.check("probe", { ...input, area }).pipe(Effect.catch(failed))
       // As websearch asks: allowed by the default rules, so a rule can still make it ask or hide it.

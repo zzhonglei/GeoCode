@@ -114,7 +114,10 @@ export const failed =
       Effect.andThen(Effect.fail(new ToolFailure({ message: failureMessage(failure, tool) }))),
     )
 
-/** The area with the path of a boundary file made absolute, as read and write resolve theirs. */
+/**
+ * The area with the path of a boundary file made absolute, as read and write resolve theirs. The file is not asked
+ * about as read asks: it is only where to look, and the model never sees what it holds.
+ */
 export const resolveArea = (access: FileAccess.Interface, area: string) =>
   Effect.gen(function* () {
     if (!/^file:/i.test(area.trim())) return area

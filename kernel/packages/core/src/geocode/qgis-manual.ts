@@ -84,8 +84,10 @@ export function extract(html: string, matches: (attributes: Record<string, strin
 
 /**
  * A page of the QGIS manual as webfetch should hand it on: the section its URL's fragment names, or else the page's
- * article without the site's navigation, said so when the fragment names nothing. Any other page is left whole. A page
- * read from another address than the one asked for, the development manual's, starts with that address.
+ * article without the site's navigation, said so when the fragment names nothing. Only the section: the manual puts a
+ * whole group of topics on one page, and a large one passes the kernel's limit on a tool's result. Any other page is
+ * left whole. A page read from another address than the one asked for, the development manual's, starts with that
+ * address.
  */
 export function of(url: string, contentType: string, html: string, source?: string) {
   const parsed = new URL(url)

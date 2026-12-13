@@ -443,7 +443,9 @@ export const make = (
             message: `"${taskName}" is not a task name: use 1 to 30 letters, digits, "_" or "-", such as taipei-ndvi-20261008.`,
           })
         }
-        // The tasks this conversation started: one that has saved nothing has no folder to be known by.
+        // The tasks this conversation started: one that has saved nothing has no folder to be known by. Kept in the
+        // kernel's plugin storage, not the project's .geocode/: that is often committed to git, and a conversation
+        // outside any project has none.
         const key = `geerun/tasks/${context.sessionID}`
         const read = decodeStarted(yield* storage.get(key))
         const started = Exit.isSuccess(read) ? read.value : []
@@ -463,7 +465,8 @@ export const make = (
         )
         // As the shell asks about the directories its command names: a file outside the project, by its directory.
         if (target) yield* access.authorizeExternal([target], context)
-        // As the shell is asked about: the script can do anything the user can.
+        // As the shell is asked about: the script can do anything the user can. Its rules and "always allow" cover the
+        // whole tool: each script differs, so one remembered by its text would never match the next.
         yield* permission.assert({
           action: name,
           resources: ["*"],
