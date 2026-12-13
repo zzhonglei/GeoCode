@@ -143,7 +143,11 @@ const lonlatBounds = (box: Box) =>
   Math.abs(box[1]) <= 90 &&
   Math.abs(box[3]) <= 90
 
-/** Whether the coordinates can be what the CRS says they are. */
+/**
+ * Whether the coordinates can be what the CRS says they are. A geographic CRS is not taken at its word: GeoJSON is
+ * longitude and latitude by its standard whatever numbers a file holds, and many hold projected ones, which would
+ * otherwise be measured and reprojected as degrees.
+ */
 const plausible = (crs: Reading.Crs, extent: Box | null) => !crs?.geographic || !extent || lonlatBounds(extent)
 
 function crsLine(crs: Reading.Crs, extent: Box | null, driver: string) {

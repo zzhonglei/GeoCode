@@ -207,6 +207,7 @@ async function load(file: string): Promise<Loaded> {
   const stripped = read.text.charCodeAt(0) === 0xfeff ? read.text.slice(1) : read.text
   if (!stripped.trim()) return { ok: true, data: {} }
   // Not JSON.parse: not all of its errors carry a line and column, and some quote the file's text instead.
+  // Comments refused: GeoEngine writes the file too, and could not keep them when it writes it back.
   const errors: ParseError[] = []
   const data: unknown = parse(stripped, errors, { disallowComments: true, allowTrailingComma: false })
   const first = errors[0]

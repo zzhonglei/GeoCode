@@ -37,6 +37,10 @@ const SPRITES = ["ofm.json", "ofm.png", "ofm@2x.json", "ofm@2x.png"]
 /** As the OSM tools name GeoCode to the services they ask (geoengine/src/osm/index.ts); change both together. */
 const AGENT = `GeoCode/${Geocodekit.PACKAGE.version} (+https://github.com/zzhonglei/GeoCode)`
 
+// Of the online basemaps built in, Tianditu alone needs a key, which the user applies for: in mainland China it is the
+// only one that opens reliably with no offset in its coordinates. Any other is built in only if its terms allow its use
+// without a key. The terms of Esri's, Google's and the like bar third-party software from building them in: a user adds
+// one as a custom basemap and answers for its terms, as in QGIS.
 // The kinds and styles, as desktop/packages/ui/src/geocode/geoStatus.ts reads them in the status; change both together.
 const SOURCES = ["offline", "openfreemap", "versatiles", "osm", "tianditu", "custom", "none"] as const
 const OPENFREEMAP = ["liberty", "bright", "positron", "fiord"] as const
@@ -213,6 +217,7 @@ export const onlineTile = (
     if (!TIANDITU_LAYERS.includes(tianditu[1] ?? "")) return { refused: `Tianditu has no layer ${tianditu[1]}` }
     if (!key || tianditu[2] !== fingerprint(key)) return { refused: "Tianditu's key has changed" }
     const url = tiandituUrl(tianditu[1] ?? "", z, x, y)
+    // A key of Tianditu's server type: GeoEngine is no browser, and a key of the browser type is refused from it.
     // Cached under the address without the key, which is the user's and changes nothing a tile shows.
     return { url: `${url}&tk=${key}`, identity: url }
   }
@@ -357,7 +362,10 @@ export const capability = (folder: string, cache: string): Engine.Capability =>
       return state.ok ? (state.value ?? { source: "offline" as const }) : { source: "offline" as const }
     })
 
-    /** The style for the settings' basemap, or null when they choose none. */
+    /**
+     * The style for the settings' basemap, or null when they choose none. An online basemap that cannot be reached
+     * leaves the map blank, with no offline one in its place: which to show is the user's to choose in the settings.
+     */
     const getStyle: Engine.Method = (raw, context) =>
       Effect.gen(function* () {
         const params = Schema.decodeUnknownExit(StyleParams)(raw)

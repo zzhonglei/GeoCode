@@ -133,8 +133,9 @@ export const online = (
     : style.sprite === undefined
       ? undefined
       : spriteOf(style.sprite, undefined)
-  // Nor a projection, nor the sky drawn around a globe: VersaTiles' styles draw the world as one, and the map's projection
-  // is the page's to choose, kept as it is when the basemap changes under it.
+  // Nor a projection, nor the sky drawn around a globe: VersaTiles' styles draw the world as one, and the map's
+  // projection is the page's to choose, kept as it is when the basemap changes under it. The borders are each
+  // provider's own, drawn as its style draws them.
   const { glyphs: _, projection: _projection, sky: _sky, ...rest } = style
   return {
     style: {
