@@ -48,7 +48,7 @@ type Gated = { isAvailable?: (ctx: never) => boolean };
 
 // Words that name closed features: on an open page or setting they would lead search and the palette somewhere that has
 // none of them.
-const CLOSED_KEYWORDS: ReadonlySet<string> = new Set(['gitlab', 'merge request', 'linear', 'jev', 'classification', 'safety net', 'passkey', 'telemetry', 'plugin', 'plugins', 'catalog', 'skills catalog']);
+const CLOSED_KEYWORDS: ReadonlySet<string> = new Set(['gitlab', 'merge request', 'linear', 'jev', 'classification', 'safety net', 'passkey', 'telemetry', 'plugin', 'plugins', 'catalog', 'skills catalog', 'lan', 'network', 'binary', 'cli', 'password']);
 
 const dropClosedKeywords = (entry: { keywords?: readonly string[] | undefined }) => {
   if (entry.keywords) entry.keywords = entry.keywords.filter((keyword) => !CLOSED_KEYWORDS.has(keyword.toLowerCase()));
