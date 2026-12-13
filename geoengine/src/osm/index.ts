@@ -290,8 +290,8 @@ export const capability = (locks: string, services: Services = SERVICES, timing:
         Effect.gen(function* () {
           const params = yield* validate(action, raw)
           const running = (released: () => void) => call(action, params, context, released)
-          // A search, and a download by id, ask Nominatim first, and Overpass at most once, for few objects or names:
-          // they do not wait behind a download.
+          // A search asks Overpass at most three times, briefly each, and a download by id at most once: both for few
+          // objects or names, so they do not wait behind a download.
           if (action === "search" || action === "objects") return yield* call(action, params, context)
           if (action !== "probe") return yield* queued(running, context)
           const asked = Date.now()
