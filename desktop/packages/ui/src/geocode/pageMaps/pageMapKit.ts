@@ -106,7 +106,8 @@ function basemap(){return new Promise(function(resolve){var empty={version:8,sou
 w={quiet:true,resolve:function(style){resolve(hand(style));},reject:function(){resolve(hand(empty));},read:function(d){return d.style||empty;}},id;
 if(parent===self)return fail(w,new Error("the basemap can be read only in GeoCode"));id=next++;asked.set(id,w);parent.postMessage({type:"geocode/basemap",id:id},"*");});}
 // When the settings, the theme or the language change, each map drawn on the basemap gets the new one: its old
-// sources and layers give way, the page's own stay above, and the page's script never learns of it.
+// sources and layers give way, the page's own stay above, and the page's script never learns of it. Save for the
+// language: the kit's words are written into the page, so it loads again in the new one (useGeoPageHtml, pageMaps.ts).
 var round=0;
 function swapBasemaps(){if(!under.size)return;var mine=++round;basemap().then(function(fresh){if(mine!==round)return;
 under.forEach(function(old,map){var style=JSON.parse(JSON.stringify(fresh));

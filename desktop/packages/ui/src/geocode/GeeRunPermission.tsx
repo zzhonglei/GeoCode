@@ -24,7 +24,10 @@ const EXCERPT_STYLE: React.CSSProperties = {
   lineHeight: '1.25rem',
 };
 
-/** geerun's permission card: why GeoAgent asks, then the first lines of the script, or the file it runs. */
+/**
+ * geerun's permission card: why GeoAgent asks, then the first lines of the script, or the file it runs. Unlike
+ * qgisrun's it warns of nothing: no scan can tell for sure what any Python script does.
+ */
 export const GeeRunPermission: React.FC<{ permission: PermissionRequest }> = ({ permission }) => {
   // Subscribed so the card follows a change of language.
   const locale = useI18nStore((state) => state.locale);

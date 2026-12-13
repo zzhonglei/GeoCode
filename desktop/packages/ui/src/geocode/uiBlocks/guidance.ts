@@ -4,7 +4,9 @@ import { NAMES } from './catalog';
 /**
  * What an agent reads about UI blocks: GeoCode's components alone, with the Stack every block opens with and the
  * Series its figures take. Upstream's generator (`components/chat/uiBlocks/generate-guidance.ts`) writes it into the
- * server's copy; the signatures come from the catalog, so they are the ones the parser checks.
+ * server's copy; the signatures come from the catalog, so they are the ones the parser checks. Though it names no
+ * tool, the server gives it only while the settings turn geocode_render on, as upstream does (`rendering` in
+ * packages/web/server/lib/session-knowledge/runtime.ts).
  */
 
 /** Examples the agent reads, a process, a result and what it produced; each must stay a valid block (guidance.test.ts). */

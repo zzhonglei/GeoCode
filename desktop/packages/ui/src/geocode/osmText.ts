@@ -18,7 +18,8 @@ export type OsmTheme = (typeof OSM_THEMES)[number];
 
 /**
  * What the OSM tools' rows say, in the interface's language: the tools' results are facts
- * the interface words itself. What a server said stays as it said it.
+ * the interface words itself. What a server said stays as it said it: it is written for whoever wrote the query, and
+ * a server that stopped early ran out of time or of memory, which call for different changes.
  */
 export type OsmText = {
   /** The titles of a search's and a look's rows, and of a download's when GeoAgent gave it no label. */

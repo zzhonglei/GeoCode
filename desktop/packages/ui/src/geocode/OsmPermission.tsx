@@ -191,7 +191,10 @@ const sameNames = (left: Names, right: Names) => {
 const namesIn = (messages: Message[], state: State) =>
   osmNames(messages.flatMap((message) => state.part[message.id] ?? []));
 
-/** An OSM tool's permission card, the objects it names called by what the session's searches found them to be. */
+/**
+ * An OSM tool's permission card, the objects it names called by what the session's searches found them to be: by
+ * their ids alone, the user could not tell what a call is about.
+ */
 export const OsmPermission: React.FC<{ permission: PermissionRequest }> = ({ permission }) => {
   // Subscribed so the card follows a change of language.
   const locale = useI18nStore((state) => state.locale);
