@@ -18,6 +18,8 @@ HOLDING = {"nwr": ("way", "rel"), "wr": ("way", "rel"), "nw": ("way",), "way": (
 METERS_PER_DEGREE = 110000.0
 SECONDS = 120
 
+# Latitude first in every form, as Overpass writes coordinates and a search gives centres: GeoAgent never switches
+# between two orders.
 FORMS = (
     "write an area as the ids of OSM areas (R123 or R123,W456), bbox:south,west,north,east, "
     "around:latitude,longitude,meters, around:<ids>,meters or file:<path>"
@@ -248,7 +250,9 @@ def _file(text):
 
 
 def _polygon(text, exact):
-    """An area that is a polygon: queried by each part's outer ring, or a superset of it, never by less."""
+    """An area that is a polygon: queried by each part's outer ring, or a superset of it, never by less. What a larger
+    area brings is cut back to the polygon once downloaded; what a smaller one leaves out is never known to be
+    missing."""
     pieces = list(exact.geoms) if exact.geom_type == "MultiPolygon" else [exact]
     parts = pieces if len(pieces) <= PARTS else [exact.envelope]
     superset = len(parts) < len(pieces) or any(piece.interiors for piece in pieces)

@@ -1,7 +1,11 @@
 """Requests to the public services the OSM tools use, as their usage policies ask: naming
 GeoCode, Nominatim at most once a second however many of the app's calls ask it, and a look's or a download's query
 given to one Overpass instance at a time, one query at a time each. Proxies are the environment's to set: urllib follows
-its proxy variables."""
+its proxy variables.
+
+The requests here, and the geometries assembled in _geometry.py, are GeoCode's own, not built on osmnx, whose
+downloads replace name resolution for the whole process, retry one server without end, know a single Overpass
+server, and only log an answer that came back incomplete."""
 
 import http.client
 import itertools
@@ -405,6 +409,8 @@ def overpass(query, seconds, tries=None):
     if tries is not None:
         return _in_turn(query, seconds, tries)
     body = _body(query)
+    # The query goes out with no look at the instance's status first: a full instance queues that look too, and one
+    # found free queues the query again.
     while True:
         index = _lease()
         endpoint = services["overpass"][index]

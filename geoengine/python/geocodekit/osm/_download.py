@@ -24,6 +24,8 @@ from geocodekit.osm import (
 )
 
 # How many features one request asks for at most, and a download at most; deeper than DEPTH, a part is not split.
+# PART leaves room below what one request has brought, 250,000 buildings in 223 MB: a road's geometry is longer
+# than a building's.
 PART = 200000
 LIMIT = 1000000
 DEPTH = 6
@@ -225,7 +227,8 @@ def _counted(area, theme, total, tasks):
 
 
 def _stopped(remark):
-    """That the server stopped early, and why, in plain words, as its remark says: what to do about each differs."""
+    """That the server stopped early, and why, in plain words, as its remark says: what to do about each differs. Not
+    in the remark's own words, which are written for whoever wrote the query."""
     if "timed out" in remark:
         return "OpenStreetMap's server stopped before it answered (it ran out of time)"
     if "out of memory" in remark:
@@ -427,6 +430,8 @@ def objects(request):
     elements, remark, stamps, unasked = [], None, [], None
     if rest:
         try:
+            # A relation comes with its members' geometry in this one answer, not fetched member by member and
+            # joined, which on a large relation can make an incomplete boundary without a word.
             answer = _http.overpass("[out:json][timeout:%d];%s;out geom;" % (SECONDS, _elements.select(rest)), SECONDS)
             elements, remark = answer["elements"], answer.get("remark")
             stamps.append(answer["osm3s"]["timestamp_osm_base"])

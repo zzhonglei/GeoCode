@@ -8,6 +8,8 @@ import tempfile
 
 from geocodekit import _files, _tool
 
+# A GeoPackage only: a GeoJSON file has one layer, where a download may have one for each kind of geometry, and a
+# Shapefile cuts field names to 10 characters.
 EXTENSION = ".gpkg"
 ATTRIBUTION = "OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright."
 

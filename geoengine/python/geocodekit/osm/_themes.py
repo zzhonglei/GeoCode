@@ -156,7 +156,9 @@ THEMES = {
         [_place(key, NAMED_ONLY.get(key, ())) for key in PLACES]
         + [((key, "=", value), _key("name")) for key, values in NAMED_ONLY.items() for value in values]
         + [(station,) for station in STATIONS],
-        # makeFeatures in kernel/packages/core/src/geocode/osmget.ts writes it out, so that the card says so.
+        # Every place as a point, an area as a point inside it, not only the places mapped as points: many are
+        # mapped as areas, and would be dropped unsaid. makeFeatures in kernel/packages/core/src/geocode/osmget.ts
+        # writes it out, so that the card says so.
         geometry="point",
         title="points of interest",
     ),

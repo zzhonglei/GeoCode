@@ -26,7 +26,8 @@ def _length(points):
 
 
 def _cuts(nodes, uses, tagged):
-    """Where a way is cut: at its ends, at a node another way, or the way itself again, passes, and at a barrier."""
+    """Where a way is cut: at its ends, at a node another way, or the way itself again, passes, and at a barrier: one
+    inside an edge is no node, so a route could not be made to avoid it."""
     return [
         index
         for index, node in enumerate(nodes)

@@ -1,5 +1,5 @@
 """What a download tells its tool row as it goes: the step it is on, and how far it has got.
-Each is progress, so a download moving on is never stopped for having made none (section 7)."""
+Each is progress, so a download moving on is never stopped for having made none."""
 
 from geocodekit import _tool
 from geocodekit.osm import _http
