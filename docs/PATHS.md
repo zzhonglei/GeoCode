@@ -162,7 +162,7 @@
 
 内核把 agent 执行的命令交给一个常驻的进程(内核随带的 `geocode-pty`)运行,它在缓存目录的 `bin/geocode-pty/` 下,在状态目录的 `pty/` 下按每次运行登记一个文件夹,记下它的进程号与连接方式;内核退出时它随之结束,并删掉自己的登记。macOS 上它经一个套接字与内核通信,套接字放在 `/tmp/geocode-<用户编号>/` 里的 `opencode-pty-<用户编号>/` 下,外层的文件夹只有用户自己能读写:`$TMPDIR` 太长,放不下套接字的路径(约 104 字节的上限),而它默认的 `/tmp/opencode-pty-<用户编号>/` 与用户自己的 OpenCode 共用。`/tmp/geocode-<用户编号>/` 建不成或不是用户自己的文件夹(如那里已有别人的文件夹,或是链接、文件)时,它照默认把套接字放在 `/tmp/opencode-pty-<用户编号>/` 下。Windows 上用命名管道,不留文件。
 
-临时目录 `$TMPDIR/geocode/` 每次启动就建立,是提示 agent 存放临时文件的地方,agent 可以不经询问读写;在设置里打开「将粘贴的图像保存为文件」后,粘贴的图片存在其中的 `attachments/<随机名>/`;agent 生成图片而没有指定位置时,壳的图像工具把图片存在其中的 `generated-images/`,内核的生图工具(`generate_image`)存在 `images/<会话 ID>/`,生成视频的工具(`generate_video`)存在 `videos/<会话 ID>/`。系统临时目录下另有几类以 `geocode-` 开头的短期文件,用完即删:查看与暂存 git 改动、列出未跟踪的文件、多方案运行保存快照、经应用推送 Git LFS 文件与执行检出钩子时的中间文件;macOS 上还有转换应用图标时的 `geocode-icon-*.png`。例外是 `geocode-git-trust-*`:用户的 git 配置里有 `safe.directory` 条目时,经应用拉取或推送前把这些条目抄进去,每次运行至多一个,不删。macOS 上用系统语音朗读时,另有读完即删的 `say-*.m4a`;运行期间,窗口的单实例锁在 `$TMPDIR` 下的 `scoped_dir*/` 里放一个套接字。浏览器的连接测试把它启动的服务写出的文件(如页面的控制台日志)放在其中的 `browser-test/`。agent 往浏览器面板里网页的上传框放文件时,先暂存在系统临时目录的 `geocode-browser-uploads/`,下次暂存时删掉其中放了超过一天的。
+临时目录 `$TMPDIR/geocode/` 每次启动就建立,是提示 agent 存放临时文件的地方,agent 可以不经询问读写;在设置里打开「将粘贴的图像保存为文件」后,粘贴的图片存在其中的 `attachments/<随机名>/`;agent 生成图片而没有指定位置时,壳的图像工具把图片存在其中的 `generated-images/`,内核的生图工具(`generate_image`)存在 `images/<会话 ID>/`,生成视频的工具(`generate_video`)存在 `videos/<会话 ID>/`。系统临时目录下另有几类以 `geocode-` 开头的短期文件,用完即删:查看与暂存 git 改动、列出未跟踪的文件、多方案运行保存快照、经应用推送 Git LFS 文件与执行检出钩子时的中间文件;macOS 上还有转换应用图标时的 `geocode-icon-*.png`。例外是 `geocode-git-trust-*`:用户的 git 配置里有 `safe.directory` 条目时,经应用拉取或推送前把这些条目抄进去,每次运行至多一个,不删。macOS 上用系统语音朗读时,另有读完即删的 `say-*.m4a`;运行期间,窗口的单实例锁在 `$TMPDIR` 下的 `scoped_dir*/` 里放一个套接字。浏览器的连接测试把它启动的服务写出的文件(如页面的控制台日志)放在 `$TMPDIR/geocode/browser-test/`。agent 往浏览器面板里网页的上传框放文件时,先暂存在系统临时目录的 `geocode-browser-uploads/`,下次暂存时删掉其中放了超过一天的。
 
 内核的运行时(Bun)在系统临时目录解出它要加载的原生库与原生模块(`.bun-*.dylib`、`.bun-*.node`),并把插件的转译结果缓存在它自己的共享缓存目录里(macOS 是 `~/Library/Caches/bun`,设了 `XDG_CACHE_HOME` 时是它下面的 `bun/`),与本机其他使用 Bun 的程序共用,按内容命名。两者删除都不影响使用。
 
@@ -199,9 +199,9 @@
 │   ├── agents/  commands/  skills/   项目专属的 agent、命令与技能
 │   ├── screenshots/    agent 使用浏览器面板时保存的截图
 │   └── notes-todos.json   在项目设置里打开「笔记与待办存进仓库」后,这个项目的笔记与待办存在这里,可以随 git 同步;默认关,不打开就存在数据目录里
-├── downloads/          agent 用内置浏览器下载的文件(改用用户的浏览器时,下载照那个浏览器的设置保存),没有名字的下载、截图与另存的 PDF(download-*、page-*、element-*),与控制台日志 console-*.log(每个标签页一份,每次跳转另起一份);agent 给截图这类输出起了名字时,文件按名字写在项目里
+├── downloads/          agent 用内置浏览器下载的文件(改用用户的浏览器时,下载照那个浏览器的设置保存),没有名字的下载、截图与非文本的响应内容(download-*、page-*、element-*、response-*),与控制台日志 console-*.log(每个标签页一份,每次跳转另起一份);agent 给截图这类输出起了名字时,文件按名字写在项目里
 └── .git/
-    ├── geocode         项目标识(根提交),在新建工作树的对话框里检查名字、建立或删除工作树时写入;壳用它给工作树的目录命名,仓库没有远程地址时内核也用它认出项目
+    ├── geocode         项目标识(根提交),在新建工作树的对话框里检查名字,建立、删除或归档工作树,以及打开归档页或项目的工作树页列出归档时写入;壳用它给工作树的目录命名,仓库没有远程地址时内核也用它认出项目
     ├── config          见下
     ├── worktrees/      git 为工作树记录的信息,建立工作树时由 git 写入;合并分支时的临时工作树也在这里登记,随临时工作树一起删除;用项目设置里的「创建命令」建立的工作树,在它那一项里另有 `openchamber-created-by-command`,记下命令留下的指向它的链接,删除工作树时据此删掉那个链接
     ├── geocode-integrate.lock   合并分支时每一步操作期间的锁,这一步结束即删除;临时工作树自己的 git 目录里另有一个 `geocode-integrate`,记下合并到哪一步,合并停下(如遇冲突)时靠它续做或放弃

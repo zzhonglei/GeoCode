@@ -6,7 +6,7 @@ QGIS 能力域让 GeoAgent 用用户自己安装的 QGIS 查阅与执行空间�
 
 QGIS 是用户自己的软件。GeoCode 不带 QGIS,也不安装、不修复它,只记下用户用的是哪一套,验证它能用,再在后台调用它的处理算法。支持的是 QGIS 官方的安装包:macOS 上的应用包,Windows 上的独立安装包与 OSGeo4W。
 
-GeoAgent 只经 `qgisdoc` 与 `qgisrun` 使用 QGIS,不启动、不操作 QGIS 的桌面程序。用户要在桌面版里看数据与结果时,从文件标签页的「在外部应用中打开」把它交给自己的 QGIS。
+GeoAgent 只经 `qgisdoc` 与 `qgisrun` 使用 QGIS,不启动、不操作 QGIS 的桌面程序。用户要在桌面版里看数据与结果时,从文件标签页的「在桌面应用中打开」把它交给自己的 QGIS。
 
 开放的是 QGIS 内置的 native、qgis 与 gdal 三个提供方的算法,剔除两类:QGIS 标为不能在独立工具中运行的算法,它们要用 QGIS 的界面或打开的工程;以及 `native:openurl`,它用系统默认的程序打开文件或网址,GeoAgent 用不着。
 

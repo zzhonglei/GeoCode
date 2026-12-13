@@ -10,7 +10,7 @@ scripts/     构建与暂存、测试的运行器、打包版的检查、写入�
 kernel/      内核,基于 OpenCode
 desktop/     桌面应用,基于 OpenChamber
 geoengine/   地理引擎 GeoEngine,以及 Python 包 geocodekit(geoengine/python/)
-.github/     GitHub 上的检查与打包发布
+.github/     GitHub 上的检查、打包发布与 Pages
 ```
 
 每一部分的运行环境决定了代码能用哪些 API、测试怎样运行。下面各节说明这些约束,以及在各部分编写代码时最容易写错的地方。各部分的测试放在哪里,见 `TESTING.md` 第 3 节。
@@ -59,7 +59,7 @@ GeoCode 为内核保留了改由 Node 运行的可能,所以各包 `src/` 中的
 
 新写的构建与开发脚本使用 Node,因为 `.sh` 脚本在 Windows 上需要 Git Bash 才能运行;已有的 shell 脚本使用 POSIX sh(`#!/bin/sh`),要能在 macOS 自带的 sh 上运行。`scripts/` 没有格式化工具,写法照相邻的文件。
 
-`.github/` 中是 GitHub 上的检查(`TESTING.md` 第 10 节)与打包发布(第 6 节)的工作流。工作流引用 action 时写完整的提交号,并在行尾注明版本号,例如 `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`:版本标签可以被移到别的代码上,提交号则不会,仓库的设置也会拒绝运行没有这样固定的 action。
+`.github/` 中是 GitHub 上的检查(`TESTING.md` 第 10 节)、打包发布(第 6 节)与在 GitHub Pages 上发布客户端元数据文档(`DESKTOP.md` 第 2.5 节)的工作流。工作流引用 action 时写完整的提交号,并在行尾注明版本号,例如 `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`:版本标签可以被移到别的代码上,提交号则不会,仓库的设置也会拒绝运行没有这样固定的 action。
 
 ## 2. 工具链
 
@@ -134,7 +134,7 @@ cd desktop/packages/electron
 CSC_IDENTITY_AUTO_DISCOVERY=false bun run package -- --dir -c.mac.identity=- -c.mac.notarize=false
 ```
 
-`package` 依次构建界面,暂存内核、ripgrep、GeoEngine 与内置的 Python 环境(第 4 节),打包主进程,重建原生模块,最后调用 electron-builder,具体步骤以 `desktop/packages/electron/package.json` 中的 `package` 脚本为准。`--dir` 只生成应用目录 `dist/mac-arm64/GeoCode.app`,不生成 dmg 与 zip;`-c.mac.identity=-` 使用临时签名(ad-hoc),不需要开发者证书;`-c.mac.notarize=false` 跳过公证。包中的 `verify:opencode-server` 与 `verify:opencode-server:packaged` 检查的是上游随包附带的 OpenCode 服务,GeoCode 不带这个服务,所以它们对 GeoCode 必然失败,不要单独运行。
+`package` 依次构建界面,暂存内核、ripgrep、GeoEngine、内置的 Python 环境与离线底图(第 4 节),打包主进程,重建原生模块,最后调用 electron-builder,具体步骤以 `desktop/packages/electron/package.json` 中的 `package` 脚本为准。`--dir` 只生成应用目录 `dist/mac-arm64/GeoCode.app`,不生成 dmg 与 zip;`-c.mac.identity=-` 使用临时签名(ad-hoc),不需要开发者证书;`-c.mac.notarize=false` 跳过公证。包中的 `verify:opencode-server` 与 `verify:opencode-server:packaged` 检查的是上游随包附带的 OpenCode 服务,GeoCode 不带这个服务,所以它们对 GeoCode 必然失败,不要单独运行。
 
 macOS 的应用图标不在打包时生成。`resources/icons/AppIcon.icon` 是它的源文件(Icon Composer 的文档,图层在其中的 `Assets/` 下),编译出的 `resources/icons/Assets.car` 提交在仓库中,打包时只是把它复制进应用,缺少它打包就会失败。修改了图层或 `icon.json` 之后,在 `desktop/packages/electron` 中运行 `bun run generate:macos-icon` 重新生成(需要 Xcode),并与源文件一起提交。
 

@@ -37,16 +37,16 @@ node scripts/test.mjs --list changed     # 只列出要运行什么以及原因,
 | `osm` | 在装好的内置环境上运行 OSM 下载,服务是本机的假服务 | 装好的内置环境 |
 | `preview` | 在装好的内置环境上运行预览的读取端,读取测试自己生成的数据 | 装好的内置环境 |
 | `geodata` | 在装好的内置环境上运行 `readgeodata` 的读取,读取测试自己生成的数据 | 装好的内置环境 |
-| `scripts` | `scripts/` 下各脚本自己的测试 | 无(写入检测的测试只在 macOS 上运行) |
+| `scripts` | `scripts/` 下各脚本自己的测试,以及 GeoCode 改过的上游 lint 规则的测试 | 无(写入检测的测试只在 macOS 上运行) |
 
-GeoEngine 的单元测试中,OSM 与 GEE 的部分运行较慢:它们验证暂停、重试、每秒一次请求这类与时间有关的行为,测试中会真实地等待这些时间。所以 `changed` 只在改到它们的能力域或引擎本身时才挑选它们。
+GeoEngine 的单元测试中,OSM 与 GEE 的部分运行较慢:它们验证暂停、重试、每秒一次请求这类与时间有关的行为,测试中会真实地等待这些时间。所以 `changed` 只在改到它们的能力域、引擎本身或各能力域共用的部分时才挑选它们。
 
 测试要放在运行器能找到的位置:
 
 - `kernel/`:放在各包的 `test/` 目录中,文件名以 `geocode-` 开头,或者放在 `test/geocode/` 下。内核的测试配置与夹具只识别各包的 `test/` 目录,所以 GeoCode 的测试不放在 `geocode/` 源码目录中。在上游的测试文件中新加的用例,名称以 `GeoCode: ` 开头,运行器依据这个前缀只运行它们。
 - `desktop/`:放在 `desktop/packages/` 下的 `ui/src/geocode/`(`.test.ts`、`.test.tsx`)、`web/server/geocode/`(`.test.js`、`.test.mjs`)与 `electron/geocode/`(`.test.mjs`)中。加在上游测试文件中的用例不会运行。
 - `geoengine/`:`test/unit/` 存放单元测试,按能力域分目录,引擎本身的测试直接放在 `test/unit/` 下;`test/real/` 存放真实软件的测试,每个能力域一个文件;`test/support/` 存放几个测试文件共用的夹具。单元测试与真实软件的测试不放进同一个文件。
-- `scripts/`:测试放在脚本旁边,文件名以 `.test.mjs` 结尾。
+- `scripts/`:测试放在脚本旁边,文件名以 `.test.mjs` 结尾;GeoCode 改过的上游 lint 规则(`desktop/tools/oxlint/`)的测试也放在这里。
 
 在这几个目录中,文件名看起来像测试、却没有任何套件运行它的文件,运行器会报用法错误;但约定目录之外的测试既不会运行,也不会报出。新增能力域或桌面包时,要在 `scripts/test.mjs` 中登记它的测试以及 `changed` 的挑选规则。
 
