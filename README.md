@@ -18,13 +18,13 @@ GeoCode 建在两个开源项目之上:
 | 文档 | 内容 |
 |---|---|
 | [`docs/DESIGN.md`](docs/DESIGN.md) | 设计总纲:定位、整体架构与设计原则,各部分的入口 |
-| [`docs/DESKTOP.md`](docs/DESKTOP.md) | 桌面应用由什么组成:私有内核、本机访问控制、名字与标志、许可证 |
-| [`docs/KERNEL.md`](docs/KERNEL.md) | agent 内核:GeoAgent 与 Plan、提示词、权限,长对话的摘要与撤回时的文件 |
-| [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) | 环境变量:从哪里取得、交给谁、哪些不认 |
+| [`docs/DESKTOP.md`](docs/DESKTOP.md) | 桌面应用:本机访问控制、私有的内核、与上游共存的方式、项目配置的信任检查,以及界面与交给 agent 的记忆、组件和页面 |
+| [`docs/KERNEL.md`](docs/KERNEL.md) | 内核:地理能力怎样挂进内核、地理执行交给 GeoEngine、内核只听应用,agent 的阵容与内置浏览器 |
+| [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) | 环境变量:谁的变量交给谁,位置与代理 |
 | [`docs/PATHS.md`](docs/PATHS.md) | GeoCode 在用户电脑上与项目里产生与读取的文件,以及怎样删除 |
-| [`docs/geoengine/GEOENGINE.md`](docs/geoengine/GEOENGINE.md) | 地理引擎 GeoEngine:各能力域共用的框架 |
-| [`docs/geoengine/PYTHON.md`](docs/geoengine/PYTHON.md) | 内置的 Python 环境:组成、构建与分发,在用户电脑上的准备,GeoAgent 怎样使用 |
-| [`docs/geoengine/GEOCODEKIT.md`](docs/geoengine/GEOCODEKIT.md) | GeoCode 的 Python 包 `geocodekit`:结构、函数的约定、运行的场合与安装 |
+| [`docs/geoengine/GEOENGINE.md`](docs/geoengine/GEOENGINE.md) | 地理引擎 GeoEngine:独立的进程与承载能力的框架,任务的运行,地理工具与它的分工,地理数据的读取、预览与底图 |
+| [`docs/geoengine/PYTHON.md`](docs/geoengine/PYTHON.md) | 内置的 Python 环境:分发与安装、两层、更新、与用户环境的隔离,GeoAgent 怎样使用 |
+| [`docs/geoengine/GEOCODEKIT.md`](docs/geoengine/GEOCODEKIT.md) | GeoCode 的 Python 包 `geocodekit`:子包的结构、公开的接口、函数的约定与分发 |
 | [`docs/geoengine/QGIS.md`](docs/geoengine/QGIS.md) | QGIS 能力域:查阅与执行算法 |
 | [`docs/geoengine/GEE.md`](docs/geoengine/GEE.md) | Google Earth Engine 能力域:运行 GEE 脚本,在任务里保存与沿用结果 |
 | [`docs/geoengine/OSM.md`](docs/geoengine/OSM.md) | OpenStreetMap 能力域:按名字检索、查看区域里的标签与数量、下载干净的矢量数据 |

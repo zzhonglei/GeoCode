@@ -85,15 +85,15 @@ bun 的版本以 `desktop/package.json` 的 `packageManager` 为准,CI 与打包
 ./scripts/stage-kernel.sh
 ```
 
-这个脚本只构建本机平台的内核,产物放在 `desktop/packages/electron/resources/opencode-cli/geocode-kernel`(Windows 上是 `geocode-kernel.exe`,名称见 `DESKTOP.md` 第 2.5 节)。它会把 `kernel/package.json` 的 `version` 注入内核,并核对内核报出的版本;不经这个脚本构建的内核带的是预览版本号,通不过启动内核之前的版本检查。修改 `kernel/` 之后要重新运行它,应用才会用上新的内核。
+这个脚本只构建本机平台的内核,产物放在 `desktop/packages/electron/resources/opencode-cli/geocode-kernel`(Windows 上是 `geocode-kernel.exe`,名称见 `DESKTOP.md` 第 2.2 节)。它会把 `kernel/package.json` 的 `version` 注入内核,并核对内核报出的版本;不经这个脚本构建的内核带的是预览版本号,通不过启动内核之前的版本检查。修改 `kernel/` 之后要重新运行它,应用才会用上新的内核。
 
-GeoEngine 由 `./scripts/stage-geoengine.sh` 构建,暂存到 `desktop/packages/electron/resources/geoengine/geoengine.mjs`,打包时收进 `app.asar`。`geocodekit` 在这一步原样编进 `geoengine.mjs`,再由 GeoEngine 装进内置环境(`GEOCODEKIT.md` 第 2.5 节),所以修改了其中的文件,同样要重新构建。同一步还会把内置浏览器的 Playwright MCP 复制到 `resources/browser-mcp/server/`。它是 `geoengine/` 的依赖,版本由 `geoengine/bun.lock` 锁定;打包时它放在 `app.asar` 旁边,因为应用的可执行文件要以 Node 直接运行它。之所以多出一层 `server/`,是因为 electron-builder 复制资源时会丢掉资源最上层的 `node_modules`,而且不报错。开发模式的启动脚本和打包流程都会运行这个脚本,平时不需要手动执行;`geoengine/` 没有安装依赖时,它会报错退出。
+GeoEngine 由 `./scripts/stage-geoengine.sh` 构建,暂存到 `desktop/packages/electron/resources/geoengine/geoengine.mjs`,打包时收进 `app.asar`。`geocodekit` 在这一步原样编进 `geoengine.mjs`,再由 GeoEngine 装进内置环境(`GEOCODEKIT.md` 第 2.4 节),所以修改了其中的文件,同样要重新构建。同一步还会把内置浏览器的 Playwright MCP 复制到 `resources/browser-mcp/server/`。它是 `geoengine/` 的依赖,版本由 `geoengine/bun.lock` 锁定;打包时它放在 `app.asar` 旁边,因为应用的可执行文件要以 Node 直接运行它。之所以多出一层 `server/`,是因为 electron-builder 复制资源时会丢掉资源最上层的 `node_modules`,而且不报错。开发模式的启动脚本和打包流程都会运行这个脚本,平时不需要手动执行;`geoengine/` 没有安装依赖时,它会报错退出。
 
 OSM 工具读取的预设库 `geocodekit/osm/_data.json`,由 `geoengine/` 中的 `bun ./script/osm-data.ts` 按脚本里锁定的版本下载、裁剪后写出;修改了版本之后运行它,并把写出的文件一起提交。
 
 内置的 Python 环境(`PYTHON.md`)由 `./scripts/stage-python.sh` 按 `geoengine/environment/` 中的定义打包,连同这个平台的 pixi-unpack 一起暂存到 `desktop/packages/electron/resources/python/`,打包时作为额外资源收进应用。环境的标识没有变化时,这个脚本会直接跳过;开发模式的启动脚本每次启动前都会运行它。传入 `win32-x64` 或 `darwin-arm64`,可以为另一个平台准备环境。修改了 `geoengine/environment/pixi.toml` 之后,要运行 `./scripts/stage-python.sh --lock` 重新生成两个平台的锁定清单 `pixi.lock`,并与它一起提交:打包只依照锁定清单,两者对不上时,暂存会直接报错。
 
-离线底图(`GEOENGINE.md` 第 2.11 节)的数据放在 GeoCode 仓库的一个 Release(`basemap-<日期>`)中,因为 OpenFreeMap 只保留最近几期的全球数据。`node scripts/stage-basemap.mjs` 把它下载到 `.cache/basemap/`,核对脚本中记录的校验值后,暂存到 `desktop/packages/electron/resources/basemap/`,打包时作为额外资源收进应用;开发模式的启动脚本和打包流程都会运行它,只在缓存中没有时才下载。更新底图时,用 `node scripts/cut-basemap.mjs <期号> openmaptiles-z6.pmtiles` 按范围截取新一期全球数据的第 0 到 6 级,与原有的晕渲、图标一起发布成新的 Release,再修改 `stage-basemap.mjs` 中的地址与校验值。
+离线底图(`GEOENGINE.md` 第 2.6 节)的数据放在 GeoCode 仓库的一个 Release(`basemap-<日期>`)中,因为 OpenFreeMap 只保留最近几期的全球数据。`node scripts/stage-basemap.mjs` 把它下载到 `.cache/basemap/`,核对脚本中记录的校验值后,暂存到 `desktop/packages/electron/resources/basemap/`,打包时作为额外资源收进应用;开发模式的启动脚本和打包流程都会运行它,只在缓存中没有时才下载。更新底图时,用 `node scripts/cut-basemap.mjs <期号> openmaptiles-z6.pmtiles` 按范围截取新一期全球数据的第 0 到 6 级,与原有的晕渲、图标一起发布成新的 Release,再修改 `stage-basemap.mjs` 中的地址与校验值。
 
 更新锁定清单之后,要在两个平台上手动检查环境。检查在可写环境中进行:先不设任何变量运行一遍,再在用户环境中的 `GDAL_DATA`、`PROJ_DATA` 等变量指向别处、`~/.gdal/gdalrc` 关闭了驱动的情况下运行一遍。
 
@@ -121,7 +121,7 @@ bun run electron:dev:bundled
 
 以上是 macOS 的写法。在 Windows 上,壳与内核根据 `USERPROFILE` 推导主目录,不看 `HOME`,Electron 另外使用 `APPDATA` 与 `LOCALAPPDATA`。因此要在 Git Bash 中照 `scripts/test.mjs` 的 `sandboxed`,把 `HOME`、`USERPROFILE`、`APPDATA`、`LOCALAPPDATA`、`TMP` 与 `TEMP` 都指向沙箱,并使用 Windows 的绝对路径(如 `C:/sandbox`);只设置 `HOME` 时,真实主目录中的设置、会话库与 Python 环境照样会被打开。
 
-`electron:dev:bundled` 先构建界面,再用构建好的界面启动,使用第 4 节暂存的内核。没有暂存内核时,启动日志会提示「GeoCode's kernel is missing」并给出暂存的命令,应用显示启动失败的页面:壳只认随包的内核,不会转而使用 `PATH` 中的内核。`electron:dev` 使用热更新的界面,适合修改界面时快速查看;但它另外启动的壳服务端不在 Electron 中,本机访问控制(`DESKTOP.md` 第 2.3 节)在那里不生效,也连接不到 GeoEngine,设置中的「工作环境」与地理工具都不可用,验证这些要用 `electron:dev:bundled` 或打包出的应用。窗口的加载动画会等待内置的 Python 环境就绪(`PYTHON.md` 第 2.6 节),所以新沙箱第一次启动要多等一会儿;`electron:dev` 没有 GeoEngine,不需要等待。
+`electron:dev:bundled` 先构建界面,再用构建好的界面启动,使用第 4 节暂存的内核。没有暂存内核时,启动日志会提示「GeoCode's kernel is missing」并给出暂存的命令,应用显示启动失败的页面:壳只认随包的内核,不会转而使用 `PATH` 中的内核。`electron:dev` 使用热更新的界面,适合修改界面时快速查看;但它另外启动的壳服务端不在 Electron 中,本机访问控制(`DESKTOP.md` 第 2.1 节)在那里不生效,也连接不到 GeoEngine,设置中的「工作环境」与地理工具都不可用,验证这些要用 `electron:dev:bundled` 或打包出的应用。窗口的加载动画会等待内置的 Python 环境就绪(`PYTHON.md` 第 2.6 节),所以新沙箱第一次启动要多等一会儿;`electron:dev` 没有 GeoEngine,不需要等待。
 
 沙箱中没有登录信息,但 OpenCode Zen 的免费模型不需要登录就可以使用。要使用其他模型,就在沙箱中连接相应的服务,或者在沙箱的全局配置中配置一个本机的 OpenAI 兼容接口。测试结束后,删除沙箱目录即可。
 
@@ -143,6 +143,8 @@ macOS 的应用图标不在打包时生成。`resources/icons/AppIcon.icon` 是�
 在 Windows 上本机打包时,electron-builder 解压 `winCodeSign` 工具包会遇到包内 macOS 文件的符号链接,在普通权限下报 `Cannot create symbolic link`,启用开发者模式或以管理员身份运行终端后重试即可。CI 的机器有这项权限,所以 CI 通过并不代表本机能够打包;即使 `dist/win-unpacked` 已经生成,也要以打包命令成功退出为准。
 
 ### GitHub 上的打包与发布
+
+GeoCode 有自己的版本号,与两个上游的版本号无关:它只写在 `desktop/packages/electron/package.json` 的 `build.extraMetadata.version`,打包时盖掉上游的版本,`geocodekit` 的版本也从这里取。版本号从 1.0.0 开始,只在发布时修改。
 
 发布用的安装包由 GitHub 打出:`.github/workflows/release.yml` 在 macOS 上打出 arm64 的 dmg,在 Windows 上打出 x64 的安装程序。GeoCode 没有代码签名证书,两个平台都不签名:macOS 使用临时签名、不公证,参数与本机打包相同;Windows 不签名。
 
