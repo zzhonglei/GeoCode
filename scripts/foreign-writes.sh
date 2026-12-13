@@ -7,6 +7,9 @@ set -e
 # Code itself writes elsewhere under it continuously. The list is split on
 # spaces, so `?` stands for the one in "Application Support"; the loop expands it.
 # OpenCode's terminal daemon keeps its socket in /tmp, not TMPDIR, by user id.
+# GeoCode's keeps it in /tmp/geocode-<uid> instead, and in OpenCode's place only
+# when that folder cannot be made or is not the user's own
+# (desktop/packages/web/server/geocode/pty-socket.ts): a write there means it did.
 ROOTS="$HOME/.config/opencode $HOME/.local/share/opencode $HOME/.cache/opencode
        $HOME/.local/state/opencode $HOME/Library/Caches/opencode
        $HOME/.opencode $HOME/.config/openchamber $HOME/.agents
