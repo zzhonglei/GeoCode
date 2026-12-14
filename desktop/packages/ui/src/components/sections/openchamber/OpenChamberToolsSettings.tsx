@@ -498,6 +498,8 @@ export const OpenChamberToolsSettings: React.FC = () => {
             summary={t('settings.openchamber.tools.field.agentMemoryToolSummary')}
             ariaLabel={t('settings.openchamber.tools.field.agentMemoryToolAria')}
           >
+            {/* --- GeoCode: memory is never tidied in the background --- */}
+            <Closed>
             {agentMemoryToolEnabled ? (
               <div data-settings-item="sessions.agent-memory-dreaming" className="mt-2 flex min-w-0 items-center gap-2 ps-7">
                 <Checkbox
@@ -534,6 +536,8 @@ export const OpenChamberToolsSettings: React.FC = () => {
                 </div>
               </div>
             ) : null}
+            </Closed>
+            {/* --- /GeoCode --- */}
           </ToolRow>
         ) : null}
         <ToolRow

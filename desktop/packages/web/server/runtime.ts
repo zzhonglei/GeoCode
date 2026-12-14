@@ -3094,7 +3094,7 @@ async function main(options: WebUiServerOptions = {}) {
   } catch (error) {
     console.warn('[ScheduledTasks] Failed to start runtime:', (isRecord(error) && error.message) || error);
   }
-  memoryDreaming.start();
+  if (!closedInGeoCode()) memoryDreaming.start(); // GeoCode: memory changes only as the user chooses, never in a background pass
 
   void relayService.reconcile();
 

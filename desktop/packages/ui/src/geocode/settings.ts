@@ -31,6 +31,8 @@ export const CLOSED_SEARCH_ITEMS = new Set([
   'sessions.agent-workflow-auto-approve',
   'sessions.agent-terminal-tool',
   'sessions.agent-actions-tool',
+  'sessions.agent-memory-dreaming',
+  'sessions.agent-memory-dreaming-model',
   'sessions.opencode-shared-service',
   'general.isolated-spaces',
   'general.isolated-spaces-idle-stop',

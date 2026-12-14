@@ -94,9 +94,8 @@
 ├── git-credential-endpoint.json, bin/git-credential-geocode  git 凭据助手与它调用的接口地址和密钥
 ├── settings.legacy-profile.json  早先的版本存在 `settings.json` 里、`preferences.json` 没有接过去的个人偏好,改写 `settings.json` 之前另存的一份,只供手动恢复
 ├── environment.json           设置里填的环境变量,以及各项目的环境变量与环境命令
-├── projects/                  每个项目的设置、定时任务、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json;在设置里打开「整理记忆」后,还有记下每次整理的 memory-dream.json
+├── projects/                  每个项目的设置、定时任务、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json
 ├── memory.json                agent 记下的关于用户本人的记忆,所有项目共用
-├── memory-dream.json          在设置里打开「整理记忆」后,记下每次整理用户本人的记忆
 ├── project-icons/             项目图标
 ├── provider-logos/            在设置里给服务商换的图标
 ├── themes/                    自定义主题:放进来的主题文件直接可选,在设置里导入的也存在这里
