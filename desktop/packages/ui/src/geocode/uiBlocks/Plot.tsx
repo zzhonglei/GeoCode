@@ -5,7 +5,7 @@ import type { BlockValue } from '@/components/chat/uiBlocks/catalog';
 import { Axes, type Margin } from './Axes';
 import { useSeriesColors } from './colors';
 import { numericX, props } from './catalog';
-import { INK, labelEvery, scale, seriesOf, shown, textWidth, TICK_SIZE, useZoom, type Series } from './chart';
+import { fitZoom, INK, labelEvery, scale, seriesOf, shown, textWidth, TICK_SIZE, useZoom, type Series } from './chart';
 import { fixed, formatNumber, significant } from './format';
 import { Legend } from './Legend';
 import { entrance, useEntrance } from './motion';
@@ -52,8 +52,9 @@ const equation = (fit: NonNullable<ReturnType<typeof leastSquares>>) => (
 export function Plot({ props: value }: { props: BlockValue }) {
   const plot = useProps(props.Plot, value);
   const ref = React.useRef<HTMLDivElement>(null);
-  const zoom = useZoom();
-  const width = useWidth(ref) / zoom;
+  const room = useWidth(ref);
+  const zoom = fitZoom(useZoom(), room);
+  const width = room / zoom;
   const mode = useEntrance(`Plot ${JSON.stringify(value)}`);
   const color = useSeriesColors();
   const series = plot ? seriesOf(plot.series) : [];
@@ -93,17 +94,17 @@ export function Plot({ props: value }: { props: BlockValue }) {
         fill="none" stroke={series.length > 1 ? color(k) : INK.text} strokeWidth={1.4} className={motion.className} style={motion.style} />
     );
   });
+  // Under the plot as text that wraps: inside it, a long equation in a narrow column ran past the figure's edge.
   const annotation = fits.some(Boolean) ? (() => {
     const motion = entrance(mode, 'gc-fade', 1150);
     const lines = fits.flatMap((fit, k) => (!fit ? [] : series.length > 1
       ? [`${series[k].name}: ${equation(fit)}, R² = ${fixed(fit.r2, 2)}, n = ${fit.count}`]
       : [equation(fit), `R² = ${fixed(fit.r2, 2)}, n = ${fit.count}`]));
     return (
-      <g className={motion.className} style={motion.style}>
-        {lines.map((line, index) => (
-          <text key={index} x={margin.left + 14} y={margin.top + 14 + index * 17} style={{ fontSize: TICK_SIZE, fill: INK.text }}>{line}</text>
-        ))}
-      </g>
+      <div className={motion.className}
+        style={{ ...motion.style, paddingInlineStart: margin.left * zoom, fontSize: TICK_SIZE * zoom, color: INK.text }}>
+        {lines.map((line, index) => <div key={index}>{line}</div>)}
+      </div>
     );
   })() : null;
   return (
@@ -115,8 +116,8 @@ export function Plot({ props: value }: { props: BlockValue }) {
           categoryTicks={xTicks.map((tick, index) => ({ at: x(tick), label: index % every === 0 ? xLabel(tick) : '' }))} />
         {marks}
         {fitLines}
-        {annotation}
       </svg>
+      {annotation}
     </div>
   );
 }

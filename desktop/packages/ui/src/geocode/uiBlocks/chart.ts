@@ -16,6 +16,13 @@ export const seriesOf = (nodes: BlockValue[]): Series[] => nodes.flatMap((node) 
  */
 export const useZoom = () => useRem() / 16;
 
+// The least width a figure is drawn in. Below it the labels of a narrow column at a large interface size leave the plot
+// no room: lying bars would run their axis backwards.
+const LEAST_WIDTH = 300;
+
+/** The zoom a figure in `room` pixels is shown at: the interface size's, or less where that would draw it too narrow. */
+export const fitZoom = (zoom: number, room: number) => Math.min(zoom, room / LEAST_WIDTH);
+
 export const shown = (width: number, height: number, zoom: number) => ({ width: width * zoom, height: height * zoom, viewBox: `0 0 ${width} ${height}` });
 
 // The chat's small text at the default size, which a figure's ticks and titles are set in.

@@ -61,24 +61,27 @@ describe('GeoCode: Bars', () => {
 });
 
 describe('GeoCode: Plot', () => {
+  // The lines written under a plot, as a fit's equation and R²: text of its own, outside the figure.
+  const written = () => [...host.querySelectorAll('div')].filter((element) => element.children.length === 0).map((element) => element.textContent);
+
   // Guards against a wrong fit: its equation and R² are computed here, not by the agent.
   test('gives a fit its least-squares equation, R² and n', async () => {
     await draw(RAINFALL);
-    expect(texts()).toContain('y = 0.140 + 4.07 × 10⁻⁴ x');
-    expect(texts()).toContain('R² = 0.92, n = 20');
+    expect(written()).toContain('y = 0.140 + 4.07 × 10⁻⁴ x');
+    expect(written()).toContain('R² = 0.92, n = 20');
   });
 
   // Guards against years quoted as strings, as agents often write them, making a fit fail the whole block.
   test('fits over years given as strings', async () => {
     await draw('root = Stack([p])\np = Plot(["2015", "2016", "2017", "2018"], [Series("NDVI", [0.51, 0.52, 0.53, 0.54])], "Year", "NDVI", "line", true)');
-    expect(texts().some((text) => text?.startsWith('R² = 1.00'))).toBe(true);
+    expect(written().some((text) => text?.startsWith('R² = 1.00'))).toBe(true);
   });
 
   // Guards against a fit through one point, or through points at one x, drawing a broken line and an equation of dashes.
   test('leaves out a fit its points cannot give', async () => {
     await draw('root = Stack([p])\np = Plot([2020, 2021, 2022], [Series("A", [1, 2, 3]), Series("B", [null, 5, null])], "Year", "y", "points", true)');
     expect(host.innerHTML).not.toContain('NaN');
-    expect(texts().filter((text) => text?.includes('R²'))).toEqual(['A: y = −2020 + 1.00 x, R² = 1.00, n = 3']);
+    expect(written().filter((text) => text?.includes('R²'))).toEqual(['A: y = −2020 + 1.00 x, R² = 1.00, n = 3']);
   });
 
   // Guards against a block that could draw failing instead: the agent never sees why it did not.
