@@ -4,8 +4,11 @@ import path from "path"
 import type { RelativePath } from "../schema.js"
 
 /**
- * Extensions of the files that go with a dataset of the same name: shapefile parts and indexes, world files. Also
- * listed, each for its own use, in desktop/packages/ui/src/geocode/files/geoSidecars.ts and geoengine/src/qgis/plan.ts.
+ * Extensions of the files that go with a dataset of the same name: shapefile parts and indexes, world files, overviews,
+ * QGIS's style and metadata. Also listed, each for its own use, in desktop/packages/ui/src/geocode/files/geoSidecars.ts
+ * and geoengine/src/qgis/plan.ts. Every suffix the file tree takes after a shapefile's or a GeoTIFF's stem is here too,
+ * or a reverted session could split a dataset the tree shows as one; those it takes after a whole name are found by
+ * name in companions.
  */
 const SIDECARS = new Set([
   "shx",
@@ -22,9 +25,15 @@ const SIDECARS = new Set([
   "atx",
   "ixs",
   "mxs",
+  "idm",
+  "ind",
+  "qpj",
+  "fix",
   "qmd",
+  "qml",
   "tfw",
   "tifw",
+  "tiffw",
   "wld",
   "jgw",
   "pgw",
@@ -32,8 +41,13 @@ const SIDECARS = new Set([
   "bpw",
   "j2w",
   "aux",
+  "aux.xml",
+  "ovr",
   "rrd",
 ])
+
+/** The extensions above of more than one part, matched before a name's last extension. */
+const MULTIPART = [...SIDECARS].filter((sidecar) => sidecar.includes("."))
 
 /** Extensions of the files those sidecars go with: a large sidecar leaves its dataset's main file out too. */
 const MAIN = new Set(["shp", "tif", "tiff", "img", "jpg", "jpeg", "png", "gif", "bmp", "jp2", "asc", "bil", "grd"])
@@ -46,7 +60,8 @@ const ofDataset = (extension: string) => SIDECARS.has(extension.toLowerCase()) |
 
 const extension = (file: string) => {
   const base = path.posix.basename(file)
-  const dot = base.lastIndexOf(".")
+  const multipart = MULTIPART.find((sidecar) => base.toLowerCase().endsWith("." + sidecar))
+  const dot = multipart ? base.length - multipart.length - 1 : base.lastIndexOf(".")
   return dot > 0 ? { stem: file.slice(0, file.length - base.length + dot), extension: base.slice(dot + 1) } : undefined
 }
 

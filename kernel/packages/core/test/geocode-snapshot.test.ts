@@ -117,6 +117,34 @@ describe("GeoCode: snapshots of datasets", () => {
     }),
   )
 
+  // Guards against a snapshot keeping a file the file tree shows as part of a dataset, such as a world file or a
+  // .aux.xml after the stem, whose old copy a reverted session would put beside the new main file.
+  it.live("leave a dataset out with every file the file tree counts as its own", () =>
+    Effect.gen(function* () {
+      const { write, capture, entries } = yield* setup
+      yield* write({
+        "roads.shp": large,
+        "roads.qpj": small,
+        "roads.idm": small,
+        "roads.ind": small,
+        "roads.fix": small,
+        "roads.qml": small,
+        "roads.aux.xml": small,
+        "dem.tiff": large,
+        "dem.tiffw": small,
+        "dem.ovr": small,
+        "dem.AUX.XML": small,
+        "slope.ovr": large,
+        "slope.tif": small,
+        "slope.tfw": small,
+        "notes.txt": small,
+        "notes.xml": small,
+      })
+
+      expect(yield* entries(yield* capture())).toEqual(["a.txt", "notes.txt", "notes.xml"])
+    }),
+  )
+
   // Guards against a large file of another format taking the small files of a shapefile of its name with it, leaving
   // the .shp in the snapshot and its .dbf out.
   it.live("keep a dataset whole beside a large file of its name", () =>
