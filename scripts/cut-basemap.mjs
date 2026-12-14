@@ -1,7 +1,7 @@
-// Cuts the vector tiles of GeoCode's offline basemap out of OpenFreeMap's planet: the tiles of zooms 0 to 6 of its
-// PMTiles archive, read by ranges, written as an archive of their own. The release's other files do not change with
-// the planet: Natural Earth's relief, from naturalearthtiles v1.0 as a PMTiles archive, and OpenFreeMap's icons. For a
-// new basemap, cut one, publish it in a new release beside those files, and change stage-basemap.mjs to match.
+// Cuts the vector tiles of GeoCode's offline basemap out of OpenFreeMap's planet. The release's other files do not
+// change with the planet: Natural Earth's relief, from naturalearthtiles v1.0 as a PMTiles archive, and OpenFreeMap's
+// icons. For a new basemap, cut one, publish it in a new release beside those files, and change stage-basemap.mjs to
+// match.
 //
 // Usage:  node scripts/cut-basemap.mjs <planet> <output>
 //   planet  a version of btrfs.openfreemap.com/files.txt, as 20261115_080022_pt; only the latest few are kept
@@ -29,7 +29,6 @@ const read = async (offset, length) => {
   return Buffer.from(await response.arrayBuffer())
 }
 
-/** The varints of a directory, from `at`, `count` of them. */
 const varints = (bytes, at, count) => {
   const values = []
   for (let index = 0; index < count; index++) {
@@ -46,7 +45,7 @@ const varints = (bytes, at, count) => {
   return { values, at }
 }
 
-/** A directory's entries, each { id, run, length, offset }; a run of 0 points at a leaf directory. */
+/** A run of 0 points at a leaf directory. */
 const parseDirectory = (compressed) => {
   const bytes = zlib.gunzipSync(compressed)
   const count = varints(bytes, 0, 1)

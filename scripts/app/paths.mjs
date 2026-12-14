@@ -1,16 +1,14 @@
 // Where the app may write, as docs/PATHS.md says: the paths its file trees name, and a few it names only in its text.
-// A check lists the sandbox before the app starts and after it quits, and asks of each new path whether the document
-// accounts for it. The trees name the first levels only, so whatever lies under a named entry is accounted for.
+// The trees name the first levels only, so whatever lies under a named entry is accounted for.
 import fs from 'node:fs'
 import path from 'node:path'
 
 export const DOCUMENT = path.resolve(import.meta.dirname, '..', '..', 'docs', 'PATHS.md')
 
-// Where each tree's root lies: under the home, or in the project.
 const ROOTS = { '~/': 'home', '<项目>/': 'project' }
 
 // Named in the text rather than in a tree. A folder here accounts for all that lies under it; the patterns match
-// a name directly in the folder. Section 7's leftovers are not here: a run that ends well leaves none.
+// a name directly in the folder. The leftovers PATHS.md lists are not here: a run that ends well leaves none.
 const TEXT = {
   home: {
     folders: [
@@ -32,7 +30,6 @@ const TEXT = {
 // In the project, what the agent writes is the task's: only GeoCode's own folders there are asked about.
 const OWN_IN_PROJECT = /^\.(git|geocode)(\/|$)/
 
-/** The entries of each file tree in the document, as paths under the home or the project. */
 export const trees = (text) => {
   const named = { home: [], project: [] }
   // A Windows checkout ends its lines with carriage returns.
@@ -78,7 +75,6 @@ const prepare = (documented, where) => {
   return { entries, leaves }
 }
 
-/** Whether a new path, relative to the home or the project, is one the document accounts for. */
 export const accounted = (documented, where, file) => {
   // SQLite's files that come and go with a database.
   const name = file.replace(/-(wal|shm|journal)$/, '')
@@ -94,7 +90,6 @@ export const accounted = (documented, where, file) => {
   return (TEXT[where].patterns[folder] ?? []).some((pattern) => pattern.test(path.posix.basename(name)))
 }
 
-/** Every path under a folder, relative to it, but for those under `skip`. */
 export const list = (root, skip = []) => {
   const found = []
   const walk = (relative) => {
@@ -109,11 +104,7 @@ export const list = (root, skip = []) => {
   return found
 }
 
-/**
- * The sandbox's listing now, to be compared once the app has quit: `after` answers the new paths the document does
- * not account for, under the home and in the project. Electron's folder is where the check put it, not where the
- * app keeps it, so it is not listed.
- */
+/** Electron's folder is where the check put it, not where the app keeps it, so it is not listed. */
 export const pathsCheck = (box) => {
   const skip = ['electron-user-data']
   const before = new Set(list(box.home, skip))

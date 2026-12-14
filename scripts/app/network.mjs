@@ -9,7 +9,6 @@ import path from 'node:path'
 
 const LOOPBACK = /^(127\.|::1$|localhost$)/
 
-/** A proxy on this machine that passes each request on and keeps the host it was for. */
 export const recordingProxy = async () => {
   const hosts = new Set()
   // Every socket, tunnels included, to end them all on close: a tunnel would keep the server open for ever.
@@ -43,7 +42,6 @@ export const recordingProxy = async () => {
       onward.pipe(socket)
       socket.pipe(onward)
     })
-    // Either side ending ends the other.
     const end = () => {
       onward.destroy()
       socket.destroy()
@@ -66,9 +64,8 @@ export const recordingProxy = async () => {
 }
 
 /**
- * The network check of one run, made before the app starts, as it names the proxy in the sandbox. `after`, once the
- * app has quit, answers the hosts beyond this machine that were asked for through the proxy, and those on this
- * machine that were: they should have been asked for directly, as a proxy elsewhere could not reach them.
+ * Made before the app starts, as it names the proxy in the sandbox. A host on this machine asked for through the proxy
+ * should have been asked for directly: a proxy elsewhere could not reach it.
  */
 export const networkCheck = async (box) => {
   const proxy = await recordingProxy()

@@ -1,7 +1,5 @@
-// Runs GeoCode's own tests by suite: each part's unit tests, which touch stand-ins alone, and the tests on the real
-// QGIS, the real Earth Engine and the installed base environment. Every run gets a home and a temporary folder of its
-// own, so no test reaches the user's files but what is handed to it, and every result is read from the runner's JUnit
-// report: what ran, what was skipped and why, and where a failure is.
+// Runs GeoCode's own tests by suite. Every run gets a home and a temporary folder of its own, so no test reaches the
+// user's files but what is handed to it, and every result is read from the runner's JUnit report.
 //
 // Usage:  node scripts/test.mjs [--list] <suite|changed|all>... [--file <test file>]...
 //   suites   kernel ui web electron geoengine qgis gee osm preview geodata scripts
@@ -20,7 +18,6 @@ export const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { encod
 const at = (...parts) => path.join(top, ...parts)
 const relative = (file) => path.relative(top, file).split(path.sep).join('/')
 
-/** Files under a folder of the repository whose name `keep` matches, as repository paths. */
 export const walk = (root, keep, found = []) => {
   if (!fs.existsSync(at(root))) return found
   for (const entry of fs.readdirSync(at(root), { withFileTypes: true })) {
@@ -33,8 +30,8 @@ export const walk = (root, keep, found = []) => {
 }
 
 /**
- * A run of one runner over some files. `tool` says how to ask it for a JUnit report; `only` picks the cases counted
- * when the runner is told to run some of a file's; `real` names what a real-software run is handed.
+ * `tool` says how to ask the runner for a JUnit report; `only` picks the cases counted when the runner is told to run
+ * some of a file's; `real` names what a real-software run is handed.
  */
 const step = (cwd, tool, command, args, files, extra = {}) => ({
   cwd,
@@ -67,7 +64,6 @@ const kernelSteps = () =>
     ]
   })
 
-// The desktop's GeoCode tests live in each package's geocode folder.
 const UI = 'desktop/packages/ui'
 const WEB = 'desktop/packages/web'
 const ELECTRON = 'desktop/packages/electron'
@@ -82,13 +78,13 @@ const webSteps = () => {
 }
 
 // The time limit turns a wait a test forgot into a failure, not a hang. The web server is imported from its TypeScript
-// sources, as upstream's own runner does (packages/web's export conditions and source loader).
+// sources, as upstream's own runner does.
 const electronSteps = () => {
   const files = walk(`${ELECTRON}/geocode`, /\.test\.mjs$/)
   return files.length ? [step(ELECTRON, 'node', 'node', ['--test', '--test-timeout=10000', '--conditions=openchamber-source', '--import', '../web/scripts/register-server-sources.mjs'], files)] : []
 }
 
-// GeoEngine's unit tests by the domain whose folder holds them; the engine's own sit in no folder.
+// The engine's own unit tests sit in no domain's folder.
 const UNIT = ['engine', 'python', 'qgis', 'gee', 'osm', 'preview', 'geodata', 'basemap', 'browser']
 export const unitDomain = (file) => /^geoengine\/test\/unit\/([^/]+)\//.exec(file)?.[1] ?? 'engine'
 
@@ -144,10 +140,7 @@ const ENVIRONMENT = ['gee', 'osm', 'preview', 'geodata']
 // GeoEngine's tests runs them all; they are quick. GeoEngine's own tests touch GeoEngine alone.
 const EVERY = ['kernel', 'ui', 'web', 'electron']
 
-/**
- * The suites a changed file calls for. `geoengine/<domain>` is the part of GeoEngine's unit tests in that domain's
- * folder, `geoengine` all of them.
- */
+/** `geoengine/<domain>` is the part of GeoEngine's unit tests in that domain's folder, `geoengine` all of them. */
 export const calledFor = (file) => {
   // The app's paths check reads PATHS.md, as its test does.
   if (file === 'docs/PATHS.md') return ['scripts']
@@ -197,12 +190,11 @@ const changes = () => {
 }
 
 // What the real suites are handed from the user's own files, found before the home is swapped. The data folder holds
-// the base environment GeoCode installed; GEOENGINE_DATA names another.
+// the base environment GeoCode installed.
 const realData = () => process.env.GEOENGINE_DATA ?? path.join(os.homedir(), '.local', 'share', 'geocode')
 const CREDENTIALS = path.join('.config', 'earthengine', 'credentials')
 
-// Why a suite is not run here, or null. The gee tests use the user's credentials and quota, so they run only when
-// told the project.
+// The gee tests use the user's credentials and quota, so they run only when told the project.
 const withheld = (suite) => {
   if (suite !== 'gee') return null
   if (!process.env.GEOENGINE_GEE_PROJECT) return 'set GEOENGINE_GEE_PROJECT=<project ID> to run it on your quota'
@@ -220,7 +212,6 @@ const MOVED = [
   /(^|_)(API_KEY|AUTHORIZATION|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$/i,
 ]
 
-/** The environment of a run: the user's, with a home and temporary folder of its own and nothing pointing elsewhere. */
 export const sandboxed = (environment, home, platform = process.platform) => {
   const temporary = path.join(home, 'tmp')
   const kept = Object.entries(environment).filter(([name]) => !MOVED.some((pattern) => pattern.test(name)))
@@ -240,7 +231,6 @@ export const sandboxed = (environment, home, platform = process.platform) => {
   }
 }
 
-/** A run's own home, with what a real suite is handed. */
 const homeFor = (each) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-test-home-'))
   fs.mkdirSync(path.join(home, 'tmp'))
@@ -254,7 +244,6 @@ const homeFor = (each) => {
   return { home, env }
 }
 
-/** The arguments asking a runner for a JUnit report in `report`, beside its usual output. */
 const reported = (each, report) => {
   if (each.tool === 'node') {
     // Before the files: given after them, node takes the options for none.
@@ -282,9 +271,9 @@ const attributes = (text) =>
   Object.fromEntries([...text.matchAll(/([\w:.-]+)="([^"]*)"/g)].map(([, k, v]) => [k, decode(v)]))
 
 /**
- * The cases of a JUnit report, each with its file as a repository path. Bun and node name the file in `file`, vitest
- * in `classname`; only Bun gives the line, so for the others it is taken from where the failure points into the file.
- * Bun's `classname` is the case's describe blocks, which `-t` matches with its name.
+ * Bun and node name the file in `file`, vitest in `classname`; only Bun gives the line, so for the others it is taken
+ * from where the failure points into the file. Bun's `classname` is the case's describe blocks, which `-t` matches
+ * with its name.
  */
 export const cases = (xml, cwd, tool) =>
   [...xml.matchAll(new RegExp(`<testcase\\b${TAG}(?:/>|>([\\s\\S]*?)</testcase>)`, 'g'))].flatMap(
@@ -312,10 +301,6 @@ export const cases = (xml, cwd, tool) =>
     },
   )
 
-/**
- * A suite's outcome from its runs: each with the files it was given, how it ended, and the cases its report holds.
- * FAIL when a run failed or a case did, or a file ran no test; NOT RUN when every case was skipped; PASS otherwise.
- */
 export const judge = (runs) => {
   const all = runs.flatMap((each) => each.cases)
   const failed = all.filter((each) => each.status === 'failed')
@@ -354,7 +339,6 @@ const FOCUSED = /\b(?:test|it|describe|suite)(?:\.\w+)*\.only\b/
 // Long enough for the real Earth Engine to compose and download its images.
 const LIMIT_MINUTES = 30
 
-/** Runs one step in a home of its own; its output goes to a log beside its report. */
 const execute = (each, logs, index) => {
   const report = path.join(logs, `${index}.xml`)
   const log = path.join(logs, `${index}.log`)
@@ -402,8 +386,8 @@ const tail = (log) =>
   fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trimEnd().split('\n').slice(-40).join('\n') : ''
 
 /**
- * What to read when a suite failed: each failed case where it is, and the end of the log of a run that broke or of
- * a failure with no line in the file, as a file that would not load: its report says only that it failed.
+ * The end of the log is shown for a run that broke or a failure with no line in the file, as a file that would not
+ * load: its report says only that it failed.
  */
 const explain = (suite, outcome) => {
   const shown = []
@@ -442,7 +426,6 @@ const summary = ({ status, counts, reasons }, seconds) => {
   return `${status.padEnd(8)} ${counts.passed} passed${failures}${skips}, ${time}`
 }
 
-/** The suites and files the arguments ask for, with why; or a usage error. */
 export const parse = (args, changed = changes) => {
   const listOnly = args.includes('--list')
   // Suite name to the reasons it is run, and to the domains of it asked for: null, or none asked, is all of it.
@@ -484,7 +467,6 @@ export const parse = (args, changed = changes) => {
   return { listOnly, chosen, domains, files }
 }
 
-/** The step that runs one file as its suite would, and the suite it belongs to. */
 export const fileStep = (file) => {
   for (const [suite, steps] of Object.entries(SUITES)) {
     for (const each of steps()) {
@@ -507,7 +489,6 @@ const main = () => {
     console.error(`no suite runs these, so they would never run; name them as the suites expect:\n${strays.join('\n')}`)
     process.exit(2)
   }
-  // Each entry: a label, the steps it runs, why, and what keeps it from running here.
   const plan = Object.keys(SUITES)
     .filter((suite) => parsed.chosen.has(suite))
     .map((suite) => {
@@ -562,7 +543,6 @@ const main = () => {
   console.log('')
   for (const { label, line } of results) console.log(`${label.padEnd(10)} ${line}`)
   const failed = results.some((each) => each.status === 'FAIL')
-  // The logs of a failed run are kept for reading; a clean run leaves nothing.
   if (failed) console.log(`\nlogs: ${logs}`)
   else fs.rmSync(logs, { recursive: true, force: true })
   process.exit(failed ? 1 : results.some((each) => each.status === 'NOT RUN') ? 3 : 0)

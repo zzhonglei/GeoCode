@@ -1,8 +1,7 @@
 #!/bin/sh
-# Prepare GeoCode's Python environment from geoengine/environment/ and stage it where the
-# desktop app bundles it from: one platform's conda packages packed by pixi-pack, and pixi-unpack, which installs them
-# on the user's computer. The desktop's prepare:python runs this. With --lock, resolve pixi.lock for both platforms
-# again instead, after a change to pixi.toml.
+# Stage GeoCode's Python environment where the desktop app bundles it from: one platform's conda packages packed by
+# pixi-pack, and pixi-unpack, which installs them on the user's computer. The desktop's prepare:python runs this. With
+# --lock, resolve pixi.lock for both platforms again instead.
 #
 # Usage:  ./scripts/stage-python.sh [platform]     darwin-arm64 or win32-x64; this computer's by default
 #         ./scripts/stage-python.sh --lock
@@ -13,12 +12,10 @@ STAGE="$ROOT/desktop/packages/electron/resources/python"
 CACHE="$ROOT/.cache/python"
 HOST=$(node -p 'process.platform + "-" + process.arch')
 
-# A field of tools.json, by its path of keys.
 field() {
   node -p 'process.argv.slice(2).reduce((value, key) => value[key], require(process.argv[1]))' "$ENV/tools.json" "$@"
 }
 
-# Downloads a file once, and stops unless it has the checksum tools.json pins.
 fetch() {
   url=$1 file=$2 sum=$3
   if [ ! -f "$file" ]; then
@@ -33,7 +30,6 @@ fetch() {
   fi
 }
 
-# Prints the path of a tool of tools.json built for a platform, downloading it the first time.
 tool() {
   asset=$(field "$1" "$2" asset)
   folder="$CACHE/$1-$(field "$1" version)-$2"
@@ -56,7 +52,6 @@ tool() {
 }
 
 mkdir -p "$CACHE"
-# The packages are downloaded into the cache here.
 export PIXI_HOME="$CACHE/pixi" PIXI_CACHE_DIR="$CACHE/packages" RATTLER_CACHE_DIR="$CACHE/packages"
 
 if [ "$1" = --lock ]; then
@@ -77,10 +72,9 @@ esac
 # new id reinstalls every user's environment.
 INSTALL=1
 
-# What the environment is: the addresses of the platform's packages in pixi.lock, which name each build, the version of
-# pixi-unpack, which installs them, and INSTALL.
-# Unchanged, it stays the same through a rebuild, so an installed copy of it is not installed again. Printed with the
-# Python version its packages hold and how many they are, which the loading screen counts up to as they install.
+# The id hashes the platform's package addresses in pixi.lock, which name each build, pixi-unpack's version and
+# INSTALL, so a rebuild of the same environment is not installed again. The package count is what the loading screen
+# counts up to as they install.
 DEFINED=$(node -e '
   const fs = require("fs"), crypto = require("crypto")
   const [lock, platform, unpack, install] = process.argv.slice(1)

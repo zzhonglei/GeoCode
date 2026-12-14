@@ -1,9 +1,6 @@
-// The packaged app's everyday features in a fresh sandbox, once its Python environment is ready: the API and that it
-// refuses a request without the window's token, the agent's file, shell, search, web and subagent tools, the diff, git
-// status, undo and redo, attachments, an MCP server, session operations and compaction; then that it quits leaving
-// nothing running and wrote in no other product's folders. The model is a local fake that makes each item's tool calls
-// and answers only with what the tools gave back, so an item whose tools fail still fails. The web item fetches
-// https://example.com.
+// The packaged app's everyday features in a fresh sandbox, once its Python environment is ready. The model is a local
+// fake that makes each item's tool calls and answers only with what the tools gave back, so an item whose tools fail
+// still fails. The web item fetches https://example.com.
 //
 // Usage:  node scripts/app/smoke.mjs [--app <GeoCode.app>] [--keep]
 // Exits 0 when every item passed, 1 when one failed, and 3 when it could not run here.

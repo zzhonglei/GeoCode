@@ -1,6 +1,5 @@
-// Stages the offline basemap where the desktop app bundles it from: the files of GeoCode's basemap release, downloaded
-// once into .cache/basemap and stopped unless they have the checksums below. The desktop's prepare:basemap runs this,
-// and so does a launch from source. A new basemap is a new release: change RELEASE and FILES together.
+// Stages the files of GeoCode's basemap release where the desktop app bundles them from. The desktop's prepare:basemap
+// runs this, and so does a launch from source. A new basemap is a new release: change RELEASE and FILES together.
 //
 // Usage:  node scripts/stage-basemap.mjs
 

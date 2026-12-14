@@ -1,10 +1,7 @@
-// The packaged app's geo tools in a fresh sandbox, as GeoAgent would call them in one turn: readgeodata and qgisdoc
-// on a small GeoJSON, the QGIS manual through webfetch, qgisrun writing its centroids, on the QGIS given, and a shell
-// command finding GeoCode's Python environment activated; with
-// --gee, geerun on that Cloud project, at once and in the background, which uses the user's Earth Engine credentials
-// (a copy, in the sandbox) and quota. Each call must give back what the tool is for, and the app must quit leaving
-// nothing running and write in no other product's folders. The first start installs GeoCode's Python environment in
-// the sandbox, which takes minutes. The manual is fetched from docs.qgis.org.
+// The packaged app's geo tools in a fresh sandbox, as GeoAgent would call them in one turn, on the QGIS given; with
+// --gee, geerun on that Cloud project, which uses the user's Earth Engine credentials (a copy, in the sandbox) and
+// quota. The first start installs GeoCode's Python environment in the sandbox, which takes minutes. The manual is
+// fetched from docs.qgis.org.
 //
 // Usage:  node scripts/app/geo.mjs [--qgis <QGIS.app>] [--gee <project ID>] [--app <GeoCode.app>] [--keep]
 // Exits 0 when every item passed, 1 when one failed, and 3 when it could not run here.
@@ -137,7 +134,6 @@ const model = await fakeModel((request) => {
 })
 useFakeModel(box, model)
 
-/** The centroids qgisrun wrote: the cells' two, near the middle of each. */
 const centroids = () => {
   const file = path.join(box.project, 'data', 'centroids.geojson')
   if (!fs.existsSync(file)) return 'no file'

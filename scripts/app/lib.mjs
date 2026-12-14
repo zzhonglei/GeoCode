@@ -1,6 +1,4 @@
-// What the checks of the packaged app share: a sandbox home, a model that answers as a check scripts it, the app
-// started in the sandbox and spoken to through its window's API, and the write and network checks around it. macOS
-// only, as the packaged app the checks start is.
+// What the checks of the packaged app share. macOS only, as the packaged app the checks start is.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -13,8 +11,7 @@ import { pathsCheck } from './paths.mjs'
 export const top = path.resolve(import.meta.dirname, '..', '..')
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// A GeoEngine domain's status once it has settled, or the last one seen after ten minutes. A first start installs the
-// Python environment, and the other domains wait for it.
+// Ten minutes: a first start installs the Python environment, and the other domains wait for it.
 export const settled = async (api, domain) => {
   let state
   for (let waited = 0; waited < 600000; waited += 3000) {
@@ -25,7 +22,7 @@ export const settled = async (api, domain) => {
   return state
 }
 
-/** The options every check takes, with its own; `--app` defaults to the one `bun run package -- --dir` builds. */
+/** `--app` defaults to the one `bun run package -- --dir` builds. */
 export const options = (own = {}) => {
   const { values } = parseArgs({ options: { app: { type: 'string' }, keep: { type: 'boolean' }, ...own } })
   const built = process.arch === 'arm64' ? 'mac-arm64' : 'mac'
@@ -40,10 +37,7 @@ export const stop = (code, message) => {
   process.exit(code)
 }
 
-/**
- * A sandbox outside the repository: a home with a demo git project and a .zshrc that adds Homebrew to PATH, as a
- * typical user's has.
- */
+/** The .zshrc adds Homebrew to PATH, as a typical user's has. */
 export const sandbox = () => {
   // By its real path: macOS's temporary folder is under a link (/var), and a project opened through one loses its
   // diff and undo.
@@ -74,9 +68,8 @@ export const sandbox = () => {
 }
 
 /**
- * A local OpenAI-compatible endpoint that plays the model: for each request carrying tools, `next` gives the tool call
- * to make or the text to answer with; requests without tools (titles, compaction) get a short answer. Every request
- * is kept, so a check can read what each tool gave back.
+ * For each request carrying tools, `next` gives the tool call to make or the text to answer with; requests without
+ * tools (titles, compaction) get a short answer. Every request is kept, so a check can read what each tool gave back.
  */
 export const fakeModel = async (next) => {
   const requests = []
@@ -142,11 +135,9 @@ export const fakeModel = async (next) => {
   return { port, requests, close: () => new Promise((resolve) => server.close(resolve)) }
 }
 
-/** The text of a message's content, however the request carries it. */
 export const textOf = (content) =>
   typeof content === 'string' ? content : (content ?? []).map((part) => part.text ?? '').join('\n')
 
-/** The sandbox's global config, with the fake model as the `fake` provider and, unless told otherwise, the default. */
 export const useFakeModel = (box, model, { asDefault = true } = {}) => {
   const provider = {
     name: 'Fake',
@@ -158,11 +149,7 @@ export const useFakeModel = (box, model, { asDefault = true } = {}) => {
   fs.writeFileSync(path.join(box.config, 'geocode.json'), JSON.stringify(config, null, 2))
 }
 
-/**
- * Starts the app in the sandbox as a user's login would: an environment of the sandbox's home and the system's PATH
- * alone, Electron's own folder in the sandbox, and the DevTools protocol on a port the system picks. Resolves once the
- * window's API answers.
- */
+/** Starts the app as a user's login would: an environment of the sandbox's home and the system's PATH alone. */
 export const launch = async (app, box, ms = 300000, spawned = () => {}) => {
   const userData = path.join(box.home, 'electron-user-data')
   const environment = {
@@ -196,7 +183,6 @@ export const launch = async (app, box, ms = 300000, spawned = () => {}) => {
 
 const ended = (child) => child.exitCode !== null || child.signalCode !== null
 
-/** The window's API, with the token and origin its page holds. */
 const connect = async (port) => {
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
   const page = pages.find((each) => each.type === 'page' && each.url.startsWith('openchamber-ui://'))
@@ -236,10 +222,7 @@ const connect = async (port) => {
   }
 }
 
-/**
- * Sends one prompt and waits for the turn to end, answering every permission request with `decision`. Like the
- * interface, it first syncs the session's knowledge (memory, pinned notes and the app tools' guidance) into the kernel.
- */
+/** Like the interface, first syncs the session's knowledge (memory, pinned notes, guidance) into the kernel. */
 export const runTurn = async (api, session, text, { decision = 'once', ms = 300000, extra = {} } = {}) => {
   const directory = (await api(`/api/session/${session}`)).body?.data?.location?.directory
   const synced = await api('/api/session-knowledge/sync', { method: 'POST', body: JSON.stringify({ sessionId: session, directory }) })
@@ -267,7 +250,6 @@ export const runTurn = async (api, session, text, { decision = 'once', ms = 3000
   return { error: 'timeout', permissions }
 }
 
-/** The tool parts of a turn's answers, each with its name and state. */
 export const toolsOf = (turn) =>
   (turn.messages ?? [])
     .filter((message) => message.type === 'assistant')
@@ -280,8 +262,8 @@ export const textsOf = (turn) =>
     .join(' ')
 
 /**
- * The app's processes: the one started and all it started, through the kernel, which leaves the app's process group,
- * to what the kernel runs; a process its parent left behind is found by the group it kept.
+ * The process and all it started, through the kernel, which leaves the app's process group; a process its parent left
+ * behind is found by the group it kept.
  */
 const processesOf = (pid) => {
   const table = spawnSync('ps', ['-axo', 'pid=,ppid=,pgid=,command='], { encoding: 'utf8' })
@@ -326,8 +308,8 @@ const workingIn = (box) => {
 }
 
 /**
- * Quits the app and lists what of its processes still run after it: nothing, when it quit as it should. Its own are
- * found as it quits; what it left behind before, as a command the agent sent to the background, by where it runs.
+ * The app's own processes are found as it quits; what it left behind before, as a command the agent sent to the
+ * background, by where it runs.
  */
 export const quit = async (child, box) => {
   // Besides those: any process that names the sandbox, such as one a crash left without a parent.
@@ -346,7 +328,7 @@ export const quit = async (child, box) => {
 
 /**
  * The write check (scripts/foreign-writes.sh) of the user's home and of the sandbox's: the app must write in neither
- * OpenCode's, OpenChamber's nor Claude's folders. `after` answers the findings, an empty list when clean.
+ * OpenCode's, OpenChamber's nor Claude's folders.
  */
 export const writeCheck = (box) => {
   // Each with the temporary folder the app has there: the user's own, as the account has them whatever this process
@@ -384,13 +366,7 @@ export const writeCheck = (box) => {
 const ALWAYS_REACHED = ['models.dev', 'models.opencode.ai']
 const matches = (expected, host) => (expected instanceof RegExp ? expected.test(host) : expected === host)
 
-/**
- * Runs a check of the app: the write check started, the app started in the sandbox, `body` given its API and `record`
- * and `item` to note each result with, then the app quit, what it left running, where it wrote and what it reached
- * noted too; `reaches` names the hosts its own calls reach beyond those of any run, as a name or a pattern. Each item
- * is printed as it is recorded; at the end the sandbox is removed unless an item failed or `keep` asks to keep it, but
- * for a copy of the user's credentials, which goes in any case. An interruption still quits the app.
- */
+/** `reaches` names the hosts the app's own calls reach beyond those of any run, as a name or a pattern. */
 export const check = async ({ app, box, model, keep, ms, credentials = [], reaches = [] }, body) => {
   const items = []
   const record = (name, pass, detail = '') => {
