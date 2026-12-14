@@ -25,7 +25,7 @@ export const Plugin = define({
         const directory = doc.path ? path.dirname(doc.path) : location.directory
         for (const [name, entry] of Object.entries(doc.info.references ?? {})) {
           if (!validAlias(name)) continue
-          if (!local(entry) && !(doc.path && FSUtil.contains(global.config, doc.path))) continue // GeoCode: a repository only from the user's own configuration: a project's would have the kernel clone any repository as the folder opens
+          if (!local(entry) && !(doc.path && FSUtil.contains(global.config, doc.path))) continue // GeoCode: a project's config could have the kernel clone any repository as it opens
           const description = typeof entry === "string" ? undefined : entry.description
           const hidden = typeof entry === "string" ? undefined : entry.hidden
           editor.add(

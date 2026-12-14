@@ -35,7 +35,6 @@ const sessionID = Session.ID.make("ses_geocode_tools_test")
 
 const assertions: Permission.AssertInput[] = []
 const calls: Array<{ readonly authorization: string | null; readonly body: unknown }> = []
-/** The shell server's answer: its lines at once, or a stream that is written as the test goes. */
 let answer = (_body: { method: string; params: Record<string, unknown> }): string[] | ReadableStream => [
   JSON.stringify({ type: "result", ok: true, result: { text: "QGIS 4.2.3\n\nBuffer (native:buffer)" } }),
 ]
@@ -44,7 +43,6 @@ const aborted: string[] = []
 
 let server: ReturnType<typeof Bun.serve>
 beforeAll(() => {
-  // Stands in for the shell server's geo tool route.
   server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -77,11 +75,9 @@ let evaluate: ((event: PermissionEvaluation) => Effect.Effect<void>) | undefined
 /** What "always allow" saved for the project. */
 let saved: Array<{ action: string; resource: string }> = []
 
-/** The geo tools' plugin storage, which the kernel keeps in its database. */
 const stored = new Map<string, Schema.Json>()
 /** The scope the plugin is started in, which the plugin service closes when the plugin's location is evicted. */
 let pluginScope: Scope.Closeable | undefined
-/** How the plugin answers the interface about the runs in the background. */
 let runsRpc: { list: () => Effect.Effect<unknown>; stop: (input: { id: string }) => Effect.Effect<unknown> } | undefined
 
 const geoToolsNode = makeLocationNode({
@@ -141,7 +137,6 @@ const geoToolsNode = makeLocationNode({
 })
 /** What the kernel's job table holds: a background run's notification, until it is in the conversation. */
 const jobRows = () => Database.Service.pipe(Effect.flatMap((database) => database.db.select().from(JobTable).all()))
-/** The notifications put into conversations. */
 const notices: Array<Parameters<Session.Interface["synthetic"]>[0]> = []
 let noticed: Deferred.Deferred<void> | undefined
 const sessions = Layer.mock(Session.Service, {
@@ -790,7 +785,7 @@ describe("GeoCode: qgisrun", () => {
     20000,
   )
 
-  // Guards against a user's stop leaving GeoAgent only "interrupted", unaware of the outputs it may have left half made.
+  // Guards against a user's stop leaving GeoAgent only "interrupted", unaware of the outputs it may have half made.
   it.live("answers a user's stop with what the run may have left, and stops the task", () =>
     Effect.gen(function* () {
       reset()
@@ -861,10 +856,8 @@ const gee = (input: Record<string, unknown>, bare = false) => ({
   },
 })
 
-/** The Python a run went in, as GeoEngine tells it. */
 const PYTHON = { version: "3.13.17" }
 
-/** A finished run of GeoEngine's, with what the script printed. */
 const ran = (fields: Record<string, unknown> = {}) =>
   result({
     outcome: "finished",
@@ -875,7 +868,6 @@ const ran = (fields: Record<string, unknown> = {}) =>
     ...fields,
   })
 
-/** An asset of TASK's, as GeoEngine reads it. */
 const COMPOSITE = { name: "composite", type: "IMAGE", saved: "2026-10-08T06:05:00Z" }
 
 /** What GeoEngine read of TASK and GeoCode's folder before the script ran. */
@@ -1228,7 +1220,7 @@ describe("GeoCode: geerun", () => {
     }),
   )
 
-  // Guards against the notification being lost when the plugin that started the run is gone, as its location's eviction does.
+  // Guards against losing the notification once the plugin that started the run is gone, as by its location's eviction.
   it.live("in the background, tells the conversation the answer though the plugin that started the run is gone", () =>
     Effect.gen(function* () {
       reset()
@@ -1297,7 +1289,7 @@ describe("GeoCode: geerun", () => {
     }),
   )
 
-  // Guards against a run the user stopped going on, or its conversation told nothing, as of a run the app's quitting stopped.
+  // Guards against a run the user stopped going on, or its conversation told nothing, as one the app's quitting stops.
   it.live("stops a run in the background at the user's word, and tells the conversation so", () =>
     Effect.gen(function* () {
       reset()

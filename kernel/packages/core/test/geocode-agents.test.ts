@@ -201,8 +201,7 @@ describe("GeoCode: Plan mode", () => {
     ),
   )
 
-  // Guards against a merge of OpenCode leaving Plan mode on its own texts, which GeoPlan replaces: GeoCode's keep plans
-  // in Project knowledge and keep the user's constraints on leaving.
+  // Guards against a merge of OpenCode leaving Plan mode on its own texts, which GeoPlan replaces.
   it.live("enters and leaves Plan mode with GeoCode's texts", () =>
     inKernel(
       {},
@@ -231,9 +230,8 @@ describe("GeoCode: Plan mode", () => {
 })
 
 describe("GeoCode: skills", () => {
-  // Guards against OpenCode's built-in report skill, which files an issue on OpenCode's repository with OpenCode's
-  // diagnostics, coming back as upstream changes how its built-in skills are added; and against the opencode skill
-  // coming back under OpenCode's name, as it would if upstream renamed it.
+  // Guards against OpenCode's built-in report skill coming back as upstream changes how its built-in skills are added,
+  // and against the opencode skill coming back under OpenCode's name, as it would if upstream renamed it.
   it.live("has no built-in report skill, and the opencode skill under GeoCode's name", () =>
     inKernel(
       {},
@@ -346,7 +344,7 @@ describe("GeoCode: the tools that manage the app", () => {
         const namespaces = CodeModeCatalog.summarize(catalog).namespaces.map((namespace) => namespace.name)
         expect(namespaces).toContain("geocode_app")
         expect(namespaces).not.toContain("opencode")
-        // `geocode` is the namespace of the shell's control tool in Code Mode; a kernel tool under it would hide that tool.
+        // `geocode` is the shell's control tool's namespace in Code Mode; a kernel tool under it would hide that tool.
         expect(namespaces).not.toContain("geocode")
         // The `tools` a script sees, where an empty `opencode` would keep a wrong call from the right suggestion.
         const script = yield* tools.check({

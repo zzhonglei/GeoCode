@@ -70,7 +70,6 @@ const failureMessage = (failure: GeoEngine.Failure, tool: string) => {
 const decodeStalled = Schema.decodeUnknownExit(Schema.Struct({ seconds: Schema.Number }))
 const decodeWaited = Schema.decodeUnknownExit(Schema.Struct({ waited: Schema.Number }))
 
-/** How long a call went without progress before it stopped. */
 const stalledFor = (failure: GeoEngine.Failure) => {
   const decoded = decodeStalled(failure.details)
   return Exit.isSuccess(decoded) ? decoded.value.seconds : undefined
@@ -82,10 +81,7 @@ const waitedFor = (failure: GeoEngine.Failure) => {
   return Exit.isSuccess(decoded) ? decoded.value.waited : undefined
 }
 
-/**
- * A failure as the tool row tells it: its kind, with the words that say what was wrong with
- * the request or the folder it was to write in, and how long a stalled call waited.
- */
+/** A failure as the tool row tells it. */
 const failureOf = (failure: GeoEngine.Failure) => {
   const seconds = failure.code === "stalled" ? stalledFor(failure) : undefined
   const said = ["refused", "invalid", "invalid-params", "unwritable"].includes(failure.code)
@@ -98,10 +94,7 @@ const failureOf = (failure: GeoEngine.Failure) => {
   }
 }
 
-/**
- * Ends a call as failed, its tool row told how: what `shown` already holds of the call, with the failure. The call's
- * last metadata is kept on its failed state.
- */
+/** Ends a call as failed, its tool row told how: the call's last metadata is kept on its failed state. */
 export const failed =
   (tool: string, context: Tool.Context, shown: () => Record<string, unknown> = () => ({})) =>
   (failure: GeoEngine.Failure) =>
@@ -140,7 +133,6 @@ const shown = (directory: string, file: string) => {
   return relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? relative : file
 }
 
-/** An Overpass time to the minute, as "2026-10-24 21:00 UTC". */
 const minute = (time: string) => {
   const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(time)
   return match ? `${match[1]} ${match[2]} UTC` : time
@@ -188,7 +180,6 @@ const Downloaded = Schema.Union([
 ])
 const decodeDownloaded = Schema.decodeUnknownExit(Downloaded)
 
-/** What a look or a download tells as it goes, as GeoEngine passes it on. */
 const Progress = Schema.Struct({
   osm: Schema.Union([
     Schema.Struct({
@@ -241,9 +232,8 @@ const waits = () => {
 }
 
 /**
- * A look's state as its tool row shows it while it runs: whether it waits for the call before it; then, once it first
- * asks a server, what it waits on, timed from then. Before, it reads its area, perhaps from a file, and no server keeps
- * it waiting.
+ * A look's state as its tool row shows it: whether it waits for the call before it; once it first asks a server, what
+ * it waits on, timed from then. Before, it reads its area, perhaps from a file, and no server keeps it waiting.
  */
 export const look = (context: Tool.Context) => {
   const waiting = waits()
@@ -261,10 +251,7 @@ export const look = (context: Tool.Context) => {
   }
 }
 
-/**
- * The answer of a download: what was written, what each layer holds, which keys were kept and dropped, and what is
- * missing; and the same for the tool row, the file's path as GeoAgent would give it.
- */
+/** The answer of a download, and the same for the tool row. */
 export const downloadAnswer = (result: unknown, directory: string, what: string) => {
   const decoded = decodeDownloaded(result)
   if (Exit.isFailure(decoded)) {
@@ -329,12 +316,7 @@ export const downloadAnswer = (result: unknown, directory: string, what: string)
   )
 }
 
-/**
- * A download's state as its tool row shows it, kept in the call's metadata: its label, when
- * it began, each step with when it began and ended, the count and the part, the bytes received, when it last made
- * progress, what it waits on (a query out, an answer arriving, or every instance busy), and whether it waits for the
- * call before it.
- */
+/** A download's state as its tool row shows it, kept in the call's metadata. */
 export const watch = (context: Tool.Context, label: string) => {
   const started = Date.now()
   const steps: { step: string; started: number; ended?: number }[] = []
@@ -367,7 +349,6 @@ export const watch = (context: Tool.Context, label: string) => {
     waiting.heed(event)
     return context.progress(state())
   }
-  /** The state once the download has ended, its last step closed. */
   const ended = () => {
     const last = steps.at(-1)
     if (last && last.ended === undefined) last.ended = Date.now()

@@ -5,15 +5,13 @@ import { Parser } from "htmlparser2"
 
 const HOST = "docs.qgis.org"
 
-/** The release a page of the manual is addressed by, such as `/4.2/`. */
 const RELEASE = /^\/\d+\.\d+\//
 
 /**
  * The development manual's copy of a page that failed with a 404 for its release, else undefined. docs.qgis.org
- * publishes a manual for long-term releases alone and sends any other release to the next one, which answers 404
- * until it is out: in November 2026 every 4.x release, sent to 4.4. The development manual is the one nearest to them.
- * The manual's card in the chat loads the same copy (qgisManualDevelopmentUrl in desktop/packages/ui/src/geocode/geoTools.ts);
- * change both together.
+ * publishes a manual for long-term releases alone and sends any other release to the next one, which answers 404 until
+ * it is out; the development manual is the one nearest to them. The manual's card in the chat loads the same copy
+ * (qgisManualDevelopmentUrl in desktop/packages/ui/src/geocode/geoTools.ts): change both together.
  */
 export function development(url: string, error: unknown) {
   const parsed = new URL(url)
@@ -83,11 +81,9 @@ export function extract(html: string, matches: (attributes: Record<string, strin
 }
 
 /**
- * A page of the QGIS manual as webfetch should hand it on: the section its URL's fragment names, or else the page's
- * article without the site's navigation, said so when the fragment names nothing. Only the section: the manual puts a
- * whole group of topics on one page, and a large one passes the kernel's limit on a tool's result. Any other page is
- * left whole. A page read from another address than the one asked for, the development manual's, starts with that
- * address.
+ * A page of the QGIS manual as webfetch should hand it on: only the section its URL's fragment names, as the manual
+ * puts a whole group of topics on one page, and a large one passes the kernel's limit on a tool's result. `source` is
+ * the address read instead of the one asked for, the development manual's.
  */
 export function of(url: string, contentType: string, html: string, source?: string) {
   const parsed = new URL(url)

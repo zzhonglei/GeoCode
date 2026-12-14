@@ -17,8 +17,8 @@ import { GeoEngine } from "./geoengine.js"
 export const SERVER = "playwright"
 
 /**
- * Playwright MCP's tools no agent is given: one runs any code in the server's process, beyond the browser; the others
- * serve those who build web pages. Denied to every agent alike, so Plan's tool list stays GeoAgent's.
+ * Playwright MCP's tools no agent is given: one runs any code in the server's process; the others serve those who build
+ * web pages. Denied to every agent alike, so Plan's tool list stays GeoAgent's.
  */
 export const hidden = [
   "browser_run_code_unsafe",
@@ -28,8 +28,8 @@ export const hidden = [
 ].map((tool) => ({ action: McpTool.name(SERVER, tool), resource: "*", effect: "deny" }) as const)
 
 /**
- * GeoEngine's `browser.server` (geoengine/src/browser/index.ts): how the server starts, and whose browser profile it
- * drives, GeoCode's own or the user's through Playwright's extension; or null where it cannot start.
+ * GeoEngine's `browser.server` (geoengine/src/browser/index.ts), or null where the server cannot start. The profile is
+ * GeoCode's own or the user's, driven through Playwright's extension.
  */
 const Answer = Schema.NullOr(
   Schema.Struct({
@@ -42,25 +42,20 @@ type Answer = NonNullable<typeof Answer.Type>
 const decode = Schema.decodeUnknownEffect(Answer)
 
 /**
- * How long a call to the user's browser may take. A call waits there while the extension connects, which it never
- * does once the extension is removed or its approval revoked; without this the kernel's own limit is twelve hours.
- * Above Playwright's minute for a page to load.
+ * A call to the user's browser waits while the extension connects, which it never does once the extension is removed
+ * or its approval revoked; the kernel's own limit is twelve hours. Above Playwright's minute for a page to load.
  */
 export const USER_BROWSER_TIMEOUT = 5 * 60 * 1000
 
-/**
- * The server for the project in `directory`: GeoCode's one browser profile for every project, in its data directory,
- * unless it drives the user's browser; what the browser downloads in the project's downloads folder. The page after
- * each action is not written to that folder as a file; the agent reads the page when it needs to.
- */
+/** The page after each action is not written to the downloads folder as a file; the agent reads it when it needs to. */
 export const config = (answer: Answer, directory: string, data: string) =>
   new Mcp.LocalConfig({
     type: "local",
     command: [
       ...answer.command,
-      // One profile for every project: only one browser at a time can open it, but a site signed in to in one place is
-      // signed in everywhere, which is worth more than browsing in several at once. Not headless: the user sees what
-      // the agent does, and can sign in or pass a CAPTCHA themselves.
+      // One profile for every project: only one browser at a time can open it, but a sign-in in one place holds
+      // everywhere, worth more than browsing in several at once. Not headless: the user sees what the agent does, and
+      // can sign in or pass a CAPTCHA themselves.
       ...(answer.profile === "geocode" ? ["--user-data-dir", path.join(data, "browser")] : []),
       "--output-dir",
       path.join(directory, "downloads"),
@@ -71,21 +66,20 @@ export const config = (answer: Answer, directory: string, data: string) =>
     ...(answer.profile === "user" ? { timeout: new Mcp.TimeoutConfig({ execution: USER_BROWSER_TIMEOUT }) } : {}),
   })
 
-/** Adds `server` where the user's config has no server of the name, whose own then stands in its place. */
 export const install = (server: Mcp.LocalConfig) => (editor: MCPEditor) => {
   if (!editor.get(SERVER)) editor.set(SERVER, server)
 }
 
 /**
- * Whether a permission's action is one of the browser's tools. A server of the user's under the browser's name is taken
- * for it too. The interface and the shell server's notifications know them by the same prefix, in
- * desktop/packages/ui/src/geocode/browser.ts and desktop/packages/web/server/geocode/geo-permissions.ts.
+ * A server of the user's under the browser's name is taken for the browser too. The interface and the shell server's
+ * notifications use the same prefix, in desktop/packages/ui/src/geocode/browser.ts and
+ * desktop/packages/web/server/geocode/geo-permissions.ts.
  */
 export const isBrowserTool = (action: string) => action.startsWith(`${McpTool.namespace(SERVER)}_`)
 
 /**
- * How Playwright tells of a profile another browser holds, as its MCP server words it: geoengine/test/unit/browser
- * checks the server GeoCode ships still does. GeoCode's own profile is one for every place, so one at a time uses it.
+ * How Playwright's MCP server tells of a profile another browser holds: geoengine/test/unit/browser checks the server
+ * GeoCode ships still words it so.
  */
 export const PROFILE_IN_USE = "Browser is already in use for "
 
@@ -94,9 +88,8 @@ export const IN_USE =
   "GeoCode's browser is in use by another project or chat; it serves one at a time. It is free again once the browser it opened there is quit."
 
 /**
- * The projects whose user allowed the browser, each with the profile allowed, until the app quits; every place in a
- * project shares the answer. An allow for GeoCode's own profile is not one for the user's signed-in browser, nor the
- * other way, whichever place was running when the settings changed.
+ * The projects whose user allowed the browser, per profile, until the app quits; every place in a project shares the
+ * answer. An allow for one profile is not one for the other, whichever place was running when the settings changed.
  */
 const allowed = new Set<string>()
 const consent = (project: string, profile: Answer["profile"]) => `${project}\0${profile}`
@@ -105,10 +98,9 @@ const UNATTENDED =
   "The browser is not available to an automation's code, which runs with nobody present to allow it. The code can use other tools; a prompt the automation sends can use the browser."
 
 /**
- * GeoCode's browser: Playwright MCP, staged with the app and started by its own executable, driving the user's Chrome
- * or Edge. Added in code, not to the user's config, so its command follows the app wherever it is installed; a server
- * of the user's under the same name takes its place. Runs after the user's config, whose agents are hidden the same
- * tools.
+ * GeoCode's browser: Playwright MCP, staged with the app, driving the user's Chrome or Edge. Added in code, not to the
+ * user's config, so its command follows the app wherever it is installed; a server of the user's under the same name
+ * takes its place. Runs after the user's config, whose agents are hidden the same tools.
  */
 export const Plugin = define({
   id: "geocode.browser",
@@ -124,7 +116,7 @@ export const Plugin = define({
     const location = yield* Location.Service
     const permission = yield* Permission.Service
     const bus = yield* Bus.Service
-    // The profile this place's server drives, as GeoEngine last answered; GeoCode's own until it has.
+    // The profile this place's server drives, as GeoEngine last answered.
     let profile: Answer["profile"] = "geocode"
 
     // Where the rules allow the browser, its first call in a project asks; an automation's code may not use it, nor may
@@ -142,11 +134,11 @@ export const Plugin = define({
       }),
     )
 
-    // A reply names its request alone, which may have left the pending ones by the time the reply arrives, so the
-    // browser's are known from their asking; the bus brings this place's events alone. An allow, here or from the tray,
-    // also answers the browser's other asks waiting in this place that the rules now let through, as one allow covers
-    // the project: those a user's own rule asks about still ask. A decline is not kept.
-    // Each ask's profile as it was asked, so an allow given before a switch stays with the profile it was given for.
+    // A reply names only its request, which may have left the pending ones by the time it arrives, so the browser's
+    // are known from their asking; the bus brings only this place's events. An allow, here or from the tray, also
+    // answers the browser's other asks waiting here that the rules now let through, as one allow covers the project;
+    // those a user's own rule asks about still ask. A decline is not kept. Each ask keeps the profile it was asked
+    // for, so an allow given before a switch stays with that profile.
     const asking = new Map<string, Answer["profile"]>()
     yield* bus.subscribe([Permission.Event.Asked, Permission.Event.Replied]).pipe(
       Stream.runForEach((event) => {
@@ -177,8 +169,7 @@ export const Plugin = define({
       Effect.forkScoped({ startImmediately: true }),
     )
 
-    // The server as GeoEngine last said to start it; the settings can change it while the project runs, as when the
-    // user switches to their own browser, and a reload starts it again as it now is.
+    // As GeoEngine last said to start it: the settings can change it while the project runs, and a reload restarts it.
     let server: Mcp.LocalConfig | undefined
     yield* ctx.mcp.transform((editor) => {
       if (server) install(server)(editor)
@@ -198,8 +189,8 @@ export const Plugin = define({
       }),
       Effect.catch((failure) => Effect.logWarning("GeoCode's browser is not available", failure.message)),
     )
-    // Forked: GeoEngine, starting alongside, answers once it is up, and the project need not wait for it. Its watch
-    // stays open while the project runs, telling of each change to the browser's settings and what it finds.
+    // Forked: GeoEngine, starting alongside, answers once it is up, and the project need not wait for it. The watch
+    // tells of each change to the browser's settings and what it finds.
     yield* follow.pipe(
       Effect.andThen(GeoEngine.call("browser.watch", {}, () => follow)),
       Effect.catch((failure) => Effect.logWarning("GeoCode's browser no longer follows its settings", failure.message)),

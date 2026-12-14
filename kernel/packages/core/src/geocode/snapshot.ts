@@ -57,14 +57,12 @@ const geodatabase = (file: string) => {
 }
 
 /**
- * The untracked files that belong to the same dataset as an untracked file a snapshot leaves out for its size, so a
- * snapshot keeps or leaves out a dataset whole: files named as the large one with more after it (`dem.tif.aux.xml`,
- * `dem.tif.ovr`, `roads.shp.xml`, a GeoPackage's `-wal`), its sidecars by extension (`roads.shx`, `roads.dbf`,
- * `dem.tfw`), and the File Geodatabase (`.gdb` folder) it is in; and the same the other way, when the large file is
- * not the dataset's main one (a point shapefile's `.dbf`, `dem.tif.ovr`, a GeoPackage's `-wal`). Restoring part of a
- * dataset would break it: a reverted session would bring back an old `.dbf` beside a new `.shp`, or delete the small
- * files of a new one and leave its `.shp`. Other files of the same name, such as `roads.geojson` made from
- * `roads.shp`, stay in, and a large one of them leaves the dataset in: only the files of these datasets go by name.
+ * The untracked files of the same dataset as an untracked file a snapshot leaves out for its size, so a snapshot keeps
+ * or leaves out a dataset whole: files named as the large one with more after it (`dem.tif.aux.xml`, a GeoPackage's
+ * `-wal`), its sidecars by extension (`roads.dbf`), and the File Geodatabase it is in; and the same the other way, when
+ * the large file is not the dataset's main one (a point shapefile's `.dbf`). Restoring part of a dataset would break
+ * it: a reverted session would bring back an old `.dbf` beside a new `.shp`. Other files of the same name, such as
+ * `roads.geojson` made from `roads.shp`, stay in, and a large one of them leaves the dataset in.
  */
 export const companions = (oversized: Iterable<RelativePath>, candidates: readonly RelativePath[]) => {
   const large = new Set<string>(oversized)

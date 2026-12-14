@@ -17,10 +17,7 @@ const plan = Agent.ID.make("plan")
 /** Where Plan mode writes the plan files a user asks for: inside GeoCode's data directory, not ~/.opencode. */
 export const directory = (global: { readonly data: string }) => path.join(global.data, "plan")
 
-/**
- * Plan mode's instructions, in place of OpenCode's: `selected` while Plan is the session's agent, `unselected` once when
- * the session leaves it.
- */
+/** In place of OpenCode's: `selected` while Plan is the session's agent, `unselected` once as the session leaves it. */
 export const instructions = (directory: string) => ({
   selected: ENTER.trimEnd().replace("${directory}", directory),
   unselected: LEAVE.trimEnd(),

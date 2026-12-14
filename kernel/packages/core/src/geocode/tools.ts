@@ -29,17 +29,16 @@ const upstream = "opencode"
  */
 const namespace = "geocode_app"
 
-/** `opencode` and its sub-namespaces such as `opencode.session`, mapped to the same place under `geocode_app`. */
 const moved = (name: string | undefined) =>
   name === upstream ? namespace : name?.startsWith(`${upstream}.`) ? namespace + name.slice(upstream.length) : undefined
 
 /**
- * Moves OpenCode's tools that manage the app itself into the `geocode_app` namespace, so the model and the user see them
- * under GeoCode's name; `opencode.session.move` becomes `geocode_app.session.move`. Runs after every plugin that adds
- * them (OpenCodeTools, McpEventTools, McpResourceTools, ArtifactTools, SessionInterruptTool, SessionSearchTools). The tool editor cannot change a namespace in place, so each is removed and added again as it was;
- * OpenCodeTools registers its description under `geocode_app` (patched), since an `opencode` namespace without tools would
- * still be in Code Mode's `tools`. An MCP server named `opencode` would have its tools moved too, as a server named
- * `geocode_app` shares the namespace.
+ * Moves OpenCode's tools that manage the app itself into `geocode_app`, so the model and the user see them under
+ * GeoCode's name. Runs after every plugin that adds them (OpenCodeTools, McpEventTools, McpResourceTools,
+ * ArtifactTools, SessionInterruptTool, SessionSearchTools). The tool editor cannot change a namespace in place, so each
+ * is removed and added again as it was; OpenCodeTools registers its description under `geocode_app` (patched), since an
+ * `opencode` namespace without tools would still be in Code Mode's `tools`. An MCP server named `opencode` would have
+ * its tools moved too, as a server named `geocode_app` shares the namespace.
  */
 export const Namespace = {
   id: "geocode.tools.namespace",
@@ -69,10 +68,8 @@ export const Namespace = {
 }
 
 /**
- * GeoCode's geo tools, built in as OpenCode's own tools are: each asks the kernel's permission rules itself and then
- * has GeoEngine do the work. One plugin holds them all, so the upstream list registers it once. The interface knows
- * them by name, in desktop/packages/ui/src/geocode/geoTools.ts. It also has the shell run GeoEngine's Python
- * environment, as GeoShell does.
+ * GeoCode's geo tools, built in as OpenCode's own tools are. One plugin holds them all, so the upstream list registers
+ * it once. The interface knows them by name, in desktop/packages/ui/src/geocode/geoTools.ts.
  */
 export const Plugin = {
   id: "geocode.tools",
@@ -100,8 +97,6 @@ export const Plugin = {
       })
       .pipe(Effect.orDie)
     yield* ctx.shell.hook("create.before", GeoShell.make())
-    // Where the rules allow qgisrun, an OSM download or a geo tool's read, a call outside the project, among others,
-    // still asks.
     yield* ctx.permission.hook("evaluate", (event) =>
       !GeoGuards.applies(event)
         ? Effect.void

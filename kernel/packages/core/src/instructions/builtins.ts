@@ -101,8 +101,7 @@ function environment(
   ])
 }
 
-// --- GeoCode: the Python environment its shell runs (geocode/shell.ts), at the versions geoengine/environment/pixi.lock
-// pins (test/geocode-environment.test.ts). Only on this computer: another machine's shell has none of it. ---
+// --- GeoCode: the Python environment geocode/shell.ts runs, at the versions pixi.lock pins ---
 const GEOCODE_ENVIRONMENT = [
   "  Python environment: GeoCode's own, Python 3.13 with common geospatial packages",
   "  GDAL: 3.13, bundled with GeoCode, in that environment and on the shell's PATH",

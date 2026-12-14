@@ -116,7 +116,7 @@ export const Plugin = {
     yield* ctx.tool
       .transform((draft) => {
         draft.namespace({
-          name: "geocode_app", // GeoCode: the namespace GeoTools.Namespace moves these tools into and describes; a stale one would stay in Code Mode's tools
+          name: "geocode_app", // GeoCode: as GeoTools.Namespace names it; a stale name stays in Code Mode
           description:
             "Tools for managing OpenCode itself, such as working with sessions and worktrees, searching the available models, and reading MCP resources.",
         })

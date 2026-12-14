@@ -888,8 +888,8 @@ describe("EditTool", () => {
 })
 
 describe("GeoCode", () => {
-  // Guards the reason GeoCode took OpenCode 2.4: an edit used to rewrite a Big5 or GBK table as UTF-8 text, replacing
-  // every Chinese character with U+FFFD, and the model saw a success.
+  // Guards against an edit rewriting a Big5 or GBK table as UTF-8, every Chinese character turned to U+FFFD, while
+  // the model is told it succeeded.
   it.live("GeoCode: an edit leaves a Big5 table's bytes alone and tells the model why", () =>
     withTempDir((tmp) => {
       const edit = makeEditFixture()

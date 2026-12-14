@@ -37,7 +37,6 @@ const answer = {
   profile: "geocode",
 } as const
 
-/** The GeoEngine methods the kernel called. */
 const asked: string[] = []
 /** What browser.server answers now: the settings can change it while the kernel runs. */
 let answering: unknown = answer
@@ -45,7 +44,6 @@ let answering: unknown = answer
 const watches: ReadableStreamDefaultController<string>[] = []
 let server: ReturnType<typeof Bun.serve>
 beforeAll(() => {
-  // Stands in for the shell server's geo tool route, GeoEngine answering browser.server and holding browser.watch open.
   server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -125,7 +123,6 @@ const inPlace = <A, E, R>(directory: AbsolutePath, effect: Effect.Effect<A, E, R
 const inKernel = <A, E, R>(config: unknown, effect: Effect.Effect<A, E, R>) =>
   project(config).pipe(Effect.flatMap((directory) => inPlace(directory, effect)))
 
-/** A session in the kernel's project. */
 const open = Effect.gen(function* () {
   const directory = (yield* Location.Service).directory
   return yield* (yield* Session.Service).create({ location: Location.Ref.make({ directory }) })

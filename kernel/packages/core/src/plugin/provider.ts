@@ -62,7 +62,7 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   VLLMPlugin,
   XAIPlugin,
   ZenmuxPlugin,
-  /* --- GeoCode: closed; it offers the user's Claude subscription, which Anthropic does not permit third-party products to do ---
+  /* --- GeoCode: Anthropic does not let third-party products use a Claude subscription ---
   ClaudeAgentPlugin,
   --- /GeoCode --- */
 ]

@@ -117,8 +117,8 @@ describe("GeoCode: snapshots of datasets", () => {
     }),
   )
 
-  // Guards against a large file of another format taking the small files of a shapefile of its name with it, which
-  // left the .shp in the snapshot and its .dbf out.
+  // Guards against a large file of another format taking the small files of a shapefile of its name with it, leaving
+  // the .shp in the snapshot and its .dbf out.
   it.live("keep a dataset whole beside a large file of its name", () =>
     Effect.gen(function* () {
       const { write, capture, entries } = yield* setup

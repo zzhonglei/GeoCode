@@ -23,9 +23,8 @@ const general = Agent.ID.make("general")
 export const downloader = Agent.ID.make("osm-downloader")
 
 /**
- * The OSM tools, by name: a prefix would take in an MCP server's tools too, named after the server. The settings give
- * them one row by the prefix (GEO_PERMISSION_KEYS in desktop/packages/ui/src/geocode/toolPermissions.ts), a rule of the
- * user's own.
+ * By name: a prefix would also take in an MCP server's tools named after the server. The settings' one row for them,
+ * a rule of the user's own, uses the prefix: GEO_PERMISSION_KEYS in desktop/packages/ui/src/geocode/toolPermissions.ts.
  */
 const OSM_TOOLS = [OsmSearchTool.name, OsmProbeTool.name, OsmGetTools.objectsName, OsmGetTools.featuresName]
 
@@ -33,21 +32,20 @@ const rules = (effect: "allow" | "deny") => OSM_TOOLS.map((action) => ({ action,
 
 /**
  * What GeoAgent, Plan and general leave to OSM Downloader: general too, or GeoAgent could reach OpenStreetMap through
- * it, around the subagent. GeoAgent and Plan deny them alike, so that their tool lists stay the same.
+ * it. Plan denies them alike, so its tool list stays GeoAgent's.
  */
 export const leftToDownloader = rules("deny")
 
 /**
- * Runs before OpenCode's agent plugins, so GeoAgent is the first agent registered. With build closed, that makes it
- * the default: the kernel falls back on the first primary agent where no default is named, or where the user's config
- * names one that is not there. OSM Downloader is registered here too, before the user's config, whose rules it takes
- * as every agent does.
+ * Runs before OpenCode's agent plugins, so GeoAgent is registered first: with build closed, the kernel falls back on
+ * the first primary agent where no default is named or the named one is missing. OSM Downloader is registered here,
+ * before the user's config, so it takes the user's rules as every agent does.
  */
 export const Plugin = define({
   id: "geocode.agent",
   effect: Effect.fn("GeoAgents.Plugin")(function* (ctx) {
     yield* ctx.agent.transform((editor) =>
-      // Mode and permissions as AgentPlugin.Plugin gives build (plugin/agent.ts), whose place this takes.
+      // Mode and permissions as AgentPlugin.Plugin gives build (plugin/agent.ts).
       editor.update(id, (item) => {
         item.name = Agent.Name.make("GeoAgent")
         item.description = "The default agent for geographic data work."
@@ -80,10 +78,8 @@ export const Plugin = define({
 })
 
 /**
- * Runs after AgentPlugin, whose subagents it changes, each only where AgentPlugin made it: an update would make the
- * agent. explore, which searches codebases, searches geographic data in local folders too, with readgeodata, which
- * explore has since it asks as read; explore.txt is plugin/agent.ts's PROMPT_EXPLORE with geographic data added.
- * general leaves the OSM tools to OSM Downloader.
+ * Runs after AgentPlugin, changing its subagents only where it made them: an update would make the agent. explore
+ * has readgeodata, which asks as read; explore.txt is plugin/agent.ts's PROMPT_EXPLORE with geographic data added.
  */
 export const Subagents = define({
   id: "geocode.agent.subagents",
@@ -106,8 +102,8 @@ export const Subagents = define({
 })
 
 /**
- * Runs after OptimizePlugin, whose hooks put OpenCode's prompt or a model's own variant of it where an agent has no
- * prompt of its own. This one puts GeoCode's there instead, for every model.
+ * Runs after OptimizePlugin, whose hooks put OpenCode's prompt, or a model's variant of it, where an agent has none of
+ * its own; this puts GeoCode's there instead, for every model.
  */
 export const Prompt = define({
   id: "geocode.agent.prompt",

@@ -15,13 +15,13 @@ export const Run = Schema.Struct({
 })
 
 /**
- * Every run under way in the background. A later list has a higher revision: one more than the last, or the time if
- * that is higher, so a list after a restart is later too.
+ * A later list has a higher revision: one more than the last, or the time if that is higher, so a list after a restart
+ * is later too.
  */
 export const Snapshot = Schema.Struct({ revision: Schema.Number, runs: Schema.Array(Run) })
 
-// The interface describes the same with its own schemas, in desktop/packages/ui/src/geocode/geeRunsRpc.ts, and the shell
-// server reads the list in desktop/packages/web/server/geocode/background-gee.ts.
+// The interface's own schemas in desktop/packages/ui/src/geocode/geeRunsRpc.ts describe the same, and the shell server
+// reads the list in desktop/packages/web/server/geocode/background-gee.ts.
 export const Definition = Rpc.define({
   id: "geocode.geeruns",
   methods: {
@@ -33,6 +33,6 @@ export const Definition = Rpc.define({
 
 /**
  * The event `changed` stands for, published by the app's GeeRunJob rather than through the plugin, whose location
- * may be evicted while a run goes on. The event stream passes it on as it passes on every `rpc.` event.
+ * may be evicted while a run goes on. The event stream passes it on as every `rpc.` event.
  */
 export const Changed = Bus.ephemeral({ type: "rpc.geocode.geeruns.changed", schema: Snapshot.fields })

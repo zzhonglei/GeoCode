@@ -5,9 +5,8 @@ import { Effect, Exit, Schema } from "effect"
 import { GeoEngine } from "./geoengine.js"
 
 /**
- * What a shell needs to run GeoCode's working Python environment, as GeoEngine's `python.activation` gives it (`shell`
- * in geoengine/src/python/index.ts): folders to put first in PATH, variables to set, variables to set only where the
- * user has none, and variables to take away. null until the environment is ready.
+ * GeoEngine's `python.activation` (`shell` in geoengine/src/python/index.ts), null until the environment is ready.
+ * `fallback` is set only where the user has none.
  */
 const Activation = Schema.NullOr(
   Schema.Struct({
@@ -25,11 +24,11 @@ const decode = Schema.decodeUnknownExit(Activation)
 const ASK_TIMEOUT = "5 seconds"
 
 /**
- * The hook that runs each command of GeoAgent's shell, and of the user's in the chat, with GeoCode's Python environment
- * activated: its python, pip and GDAL commands first, with the environment's own variables. Before the environment is
- * ready, or where GeoEngine cannot be asked, a command runs as the user's. Asked again until GeoEngine has it, then kept:
- * the environment stays where it is while the app runs. Relies on Shell.create spawning the command with the very env
- * its create.before hooks changed: should it copy env after them, every command would run unactivated without a word.
+ * Runs each command of GeoAgent's shell, and of the user's in the chat, with GeoCode's Python environment activated.
+ * Before the environment is ready, or where GeoEngine cannot be asked, a command runs as the user's. Asked again until
+ * GeoEngine has it, then kept: the environment stays where it is while the app runs. Relies on Shell.create spawning
+ * the command with the very env its create.before hooks changed: should it copy env after them, every command would
+ * run unactivated without a word.
  */
 export const make = (platform: NodeJS.Platform = process.platform) => {
   let found: Activation | undefined

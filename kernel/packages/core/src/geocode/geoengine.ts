@@ -29,8 +29,8 @@ const unavailable = (message: string) => new Failure({ code: "unavailable", mess
 export const UNAVAILABLE = "The QGIS tools are not available right now; restarting GeoCode may fix it."
 
 /**
- * Calls a GeoEngine method through the shell server, handing on its progress as GeoEngine reports it. An interrupted
- * call closes the request, which cancels the task. No timeout: a task runs as long as GeoEngine lets it.
+ * Calls a GeoEngine method through the shell server. An interrupted call closes the request, which cancels the task.
+ * No timeout: a task runs as long as GeoEngine lets it.
  */
 export const call = (
   method: string,

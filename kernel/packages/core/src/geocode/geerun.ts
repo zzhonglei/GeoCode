@@ -116,13 +116,11 @@ const failed = (failure: GeoEngine.Failure) =>
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`
 
-/** An Earth Engine time to the minute, as "2026-10-08 14:05 UTC"; anything else as it is. */
 const minute = (time: string) => {
   const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(time)
   return match ? `${match[1]} ${match[2]} UTC` : time
 }
 
-/** Text the user or Earth Engine wrote, on one line of the header. */
 const flat = (text: string) => text.replace(/\s+/g, " ").trim()
 
 /** One asset of the task, with what GeoCode wrote of it when it was saved. */
@@ -136,13 +134,9 @@ const assetLine = (asset: typeof Asset.Type) => {
   return `- ${asset.name}${facts.length ? ` (${facts.join("; ")})` : ""}${said ? `: ${said}` : ""}`
 }
 
-/** The Python the script ran in, by its version alone. */
 const pythonLine = (python: (typeof Ran.Type)["python"]) => `Python ${python.version}.`
 
-/**
- * What the answer starts with: the Python, then the task GeoAgent works in, what it holds, and the latest other tasks,
- * all within the header's share of the kernel's bounds.
- */
+/** What the answer starts with, within the header's share of the kernel's bounds. */
 const header = (python: string, task: { readonly name: string; readonly new: boolean }, space: typeof Space.Type) => {
   const held = space.assets.length + space.more
   const opening = task.new
@@ -164,10 +158,7 @@ const header = (python: string, task: { readonly name: string; readonly new: boo
   )
 }
 
-/**
- * The header from what GeoEngine read before the script began: the Python alone when the task was not read, or was not
- * read right.
- */
+/** The header from what GeoEngine read before the script began. */
 const headerOf = (
   python: (typeof Ran.Type)["python"],
   task: { readonly name: string; readonly new: boolean },
@@ -186,8 +177,8 @@ const HEADER_LINES = 200
 const HEADER_BYTES = ToolOutput.MAX_BYTES / 2
 
 /**
- * The asset lines that fit the header's share of the answer beside its other lines, which GeoEngine keeps short: the
- * other tasks matter more than the last of a long list of assets.
+ * The asset lines that fit beside the header's other lines, which GeoEngine keeps short: the other tasks matter more
+ * than the last of a long list of assets.
  */
 const fitting = (lines: readonly string[], others: readonly string[]) => {
   const size = (line: string) => Buffer.byteLength(line, "utf-8") + 1
@@ -219,7 +210,6 @@ const folded = (output: string) => {
   return kept.join("\n")
 }
 
-/** How the run ended, after what it printed. */
 const ending = (ran: typeof Ran.Type) => {
   const after = GeoAnswer.seconds(ran.durationMs)
   if (ran.outcome === "finished") return `Finished in ${after}.`
@@ -240,8 +230,8 @@ const Status = Schema.Struct({
 type Status = typeof Status.Type
 
 /**
- * What GeoEngine tells of a run as it goes: that the script itself began, past the lock and the task's checks; how
- * long the oldest request has waited for Earth Engine; a function's status; what the script printed.
+ * `begun`: the script itself began, past the lock and the task's checks. `waiting`: how long the oldest request has
+ * waited for Earth Engine.
  */
 const decodeProgress = Schema.decodeUnknownExit(
   Schema.Union([
@@ -263,8 +253,8 @@ const LOG_CHARS = 32 * 1024
 /** How often, at most, the tool row is told: a script may print a line at a time. */
 const SHOW_MS = 250
 /**
- * How often, at least, the tool row is told while the run goes on: progress reaches only the windows open as it is
- * sent, so one opened since, as by a reload, shows the row only once it is told again, and a long wait changes nothing.
+ * How often, at least, the tool row is told: progress reaches only the windows open as it is sent, so one opened since,
+ * as by a reload, shows the row only once it is told again, and a long wait changes nothing.
  */
 const RESHOW_MS = 5000
 /** GeoEngine tells of a wait every second while it lasts: past this without word, the wait is over. */
@@ -280,13 +270,11 @@ const backgroundAnswer = (task: string) =>
 const RESTARTED =
   "The run was stopped because GeoCode restarted. Assets its exports already saved, or still save, stay in the task."
 
-/** What a background run's notification says when the user stopped the run from the interface. */
 export const STOPPED = "The user stopped the run. Assets its exports already saved, or still save, stay in the task."
 
 /**
- * A stopped run's notification: what the script printed until the stop, kept as a finished run's answer keeps it, then
- * the stop. A background command's stop gives nothing; a run's tool row shows the user what it printed, so the
- * conversation is told the same.
+ * What the script printed, kept as a finished run's answer keeps it, then the stop. A background command's stop gives
+ * nothing, but a run's tool row shows the user what it printed, so the conversation is told the same.
  */
 export const saidStopped = (log: string) => {
   const printed = log.trimEnd()
@@ -330,7 +318,7 @@ export const notification = (
   metadata: { ...final, source: name, task: recovery.task, state, callID: recovery.callID },
 })
 
-/** After a restart, as the kernel does for a shell: tells of a background run, which a restart stopped if unfinished. */
+/** After a restart, as the kernel does for a shell: tells of a background run, stopped by the restart if unfinished. */
 export const recover = Effect.fnUntraced(function* (
   sessions: Pick<Session.Interface, "synthetic">,
   jobs: Pick<Job.Interface, "completeBackground">,
@@ -366,8 +354,8 @@ export const make = (
   runs: GeeRunJob.Interface,
 ) => {
   /**
-   * Once the run got past the task's checks, which its header says, the task exists in this conversation, whether or not
-   * its script worked. Read again: another call in the conversation may have started a task meanwhile.
+   * Once the run got past the task's checks, which its header says, the task exists in this conversation, whether or
+   * not its script worked. Read again: another call may have started a task meanwhile.
    */
   const remember = Effect.fnUntraced(function* (task: { readonly name: string; readonly new: boolean }, key: string) {
     if (!task.new) return
@@ -376,10 +364,7 @@ export const make = (
     if (!known.includes(task.name)) yield* storage.set(key, [...known, task.name])
   })
 
-  /**
-   * The answer a run gave, from the script's output and the task GeoEngine read before it; and its body, without the
-   * header, for a run in the background whose header went with the call's answer.
-   */
+  /** The run's answer, and its body alone for a run in the background, whose header went with the call's answer. */
   const answer = Effect.fnUntraced(function* (
     result: unknown,
     task: { readonly name: string; readonly new: boolean },
@@ -457,8 +442,8 @@ export const make = (
         const task = { name: taskName, new: input.new_task !== undefined, started: started.includes(taskName) }
         const target = input.path === undefined ? undefined : yield* access.resolve({ path: input.path, kind: "file" })
         const file = target?.absolute
-        // Checked before asking, so the user is never asked about a run that cannot start. A file outside the project is
-        // left to the run, after the user allows its directory: looking at it first would answer whether it is there.
+        // Checked before asking, so the user is never asked about a run that cannot start. A file outside the project
+        // is left to the run, after the user allows its directory: looking first would answer whether it is there.
         const inside = target !== undefined && target.externalDirectory === undefined
         yield* GeoEngine.call("gee.check", { cwd: location.directory, ...(inside ? { file } : {}) }).pipe(
           Effect.catch(failed),
@@ -485,7 +470,7 @@ export const make = (
           task,
           ...(file === undefined ? { script: input.script } : { file }),
         }
-        // As the shell tool runs a command: a job of the kernel's, waited for unless it is or is moved to the background.
+        // As the shell tool runs a command: a kernel job, waited for unless it is or is moved to the background.
         const begun = yield* Deferred.make<void>()
         const settled = yield* Deferred.make<Effect.Success<ReturnType<typeof answer>>, ToolFailure>()
 
@@ -501,7 +486,7 @@ export const make = (
         let scriptBegan = false
         // What the header is made of, as GeoEngine told it when the script began.
         let began: { readonly python: (typeof Ran.Type)["python"]; readonly space?: unknown } | undefined
-        // Once the call's answer, a run in the background's, held the header: its notification then holds only the rest.
+        // Once a run in the background had the header in its call's answer: its notification then holds only the rest.
         let headed = false
         let shown = 0
         let changed = false

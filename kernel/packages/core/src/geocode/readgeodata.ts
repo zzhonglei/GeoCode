@@ -41,7 +41,6 @@ export const Input = Schema.Struct({
 const Answer = Schema.Struct({ text: Schema.String, image: Schema.optionalKey(Schema.String) })
 const decodeAnswer = Schema.decodeUnknownExit(Answer)
 
-/** What GeoAgent reads when GeoEngine cannot answer. */
 const failureMessage = (failure: GeoEngine.Failure, path: string) => {
   if (failure.code === "not-ready") return failure.message
   if (failure.code === "read-failed") return `GDAL failed while reading ${path}: ${failure.message}`
@@ -57,9 +56,9 @@ type Refusal = Effect.Error<ReturnType<FileAccess.Interface["authorizeRead"]>>
 export const make = (access: FileAccess.Interface) => {
   /**
    * Each session's datasets, by absolute path, with the asking that allowed them or is still waiting on the user.
-   * GeoAgent looks at one dataset in several calls (its layers, its pages, a preview), often side by side, so a dataset
-   * is asked about once a session, and calls made while that asking waits share its answer. A refusal is not kept, and
-   * the rest only as long as the tool: a rebuilt tool table or an evicted location starts it empty.
+   * GeoAgent looks at one dataset in several calls, often side by side, so a dataset is asked about once a session, and
+   * calls made while that asking waits share its answer. A refusal is not kept, and the rest only as long as the tool:
+   * a rebuilt tool table or an evicted location starts it empty.
    */
   const allowed = new Map<string, Map<string, Deferred.Deferred<Authorization, Refusal>>>()
 

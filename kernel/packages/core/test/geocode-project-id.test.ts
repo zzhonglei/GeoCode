@@ -12,8 +12,8 @@ import { testEffect } from "./lib/effect"
 const it = testEffect(LayerNode.compile(Git.node))
 
 describe("GeoCode: the project ID file", () => {
-  // Guards against the repository fingerprint missing a change to .git/geocode, which Project reads for the project's ID.
-  // Rewriting the file in place leaves .git's own stamp as it was, so only the file's stamp can tell.
+  // Guards against the repository fingerprint missing a change to .git/geocode, which Project reads for the project's
+  // ID: rewriting the file in place leaves .git's own stamp as it was, so only the file's stamp can tell.
   it.live("changes the repository fingerprint when .git/geocode is rewritten", () =>
     Effect.gen(function* () {
       const root = yield* Effect.acquireRelease(

@@ -7,11 +7,10 @@ import { AbsolutePath } from "../schema.js"
 
 /**
  * Runs after SkillPlugin, whose built-in report skill files an issue on OpenCode's repository with OpenCode's
- * diagnostics. A report skill of the user's own comes from their config, which is applied after this.
- *
- * The built-in opencode skill goes by GeoCode's name, which the model calls it by and the context sources show; its
- * description and content are still upstream's. The editor carries no skill files: upstream adds them only with the
- * opencode_api flag, off in a release build.
+ * diagnostics; a report skill of the user's own comes from their config, applied after this. The built-in opencode
+ * skill goes by GeoCode's name, which the model calls it by and the context sources show; its description and content
+ * are still upstream's. The editor carries no skill files: upstream adds them only with the opencode_api flag, off in a
+ * release build.
  */
 export const Plugin = define({
   id: "geocode.skill",

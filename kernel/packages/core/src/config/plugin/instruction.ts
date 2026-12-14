@@ -50,7 +50,7 @@ export const Plugin = define({
       */
       // --- /GeoCode ---
       const globalFile = yield* fs.resolve(join(global.config, "AGENTS.md"))
-      /* --- GeoCode: ~/.claude is another product's folder: not resolved, and its CLAUDE.md never stands in for the global AGENTS.md ---
+      /* --- GeoCode: ~/.claude is another product's folder ---
       // ~/.claude/CLAUDE.md stands in for the global AGENTS.md when it is missing.
       const claudeGlobalFile = yield* fs.resolve(join(home, ".claude", "CLAUDE.md"))
       --- /GeoCode --- */

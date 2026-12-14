@@ -14,14 +14,13 @@ type Recovery = Extract<Job.Recovery, { kind: "geerun" }>
 
 export interface Interface {
   /**
-   * Moves a run to the background and lists it there, then tells its conversation once it ends, as the shell tool does
-   * of a background command, and with it the run's tool row, which the call's answer left running.
+   * Moves a run to the background and lists it there, then tells its conversation once it ends, as the shell tool does,
+   * and with it the run's tool row, which the call's answer left running.
    */
   readonly background: (
     id: string,
     recovery: Recovery,
     final: Effect.Effect<Record<string, unknown>>,
-    /** Where the run's call was made. */
     call: Location.Ref,
   ) => Effect.Effect<void>
   /** The runs under way in the background, for the interface to show beside its background commands. */
@@ -44,7 +43,7 @@ const make = Effect.gen(function* () {
   let revision = yield* Clock.currentTimeMillis
   const snapshot = () => ({ revision, runs: [...running.values()] })
   // In the location of the run that changed, as the protocol has every `rpc.` event in one; the interface reads the
-  // list whatever the location, as the strip and the session list show runs of other places too.
+  // list whatever the location: the strip and the session list show other places' runs too.
   const changed = (location: Location.Ref) =>
     Effect.gen(function* () {
       revision = Math.max(revision + 1, yield* Clock.currentTimeMillis)
@@ -69,7 +68,7 @@ const make = Effect.gen(function* () {
     }),
     background: Effect.fn("GeeRunJob.background")(function* (id, recovery, final, call) {
       const moved = yield* jobs.background(id)
-      // The place alone, as an event carries it, without the rest of what the location knows.
+      // The place alone, as an event carries it.
       const location = { directory: call.directory, workspaceID: call.workspaceID }
       if (moved?.status === "running") {
         running.set(id, {

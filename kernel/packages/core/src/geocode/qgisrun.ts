@@ -18,19 +18,16 @@ export const description = DESCRIPTION
 const DEFAULT_TIMEOUT = 60
 const MIN_TIMEOUT = 10
 
-/** The silence allowed before the algorithm begins, at the least: QGIS says nothing while it starts, slowly when cold. */
+/** The least silence allowed before the algorithm begins: QGIS says nothing while it starts, slowly when cold. */
 const START_TIMEOUT = 120
 
 /** The messages the interface is given, the latest; the answer keeps the latest that fit. */
 const SHOWN_MESSAGES = 500
 
-/** The messages kept while a run goes on, the latest: as many as the answer has lines, of which each takes one at least. */
+/** The latest messages kept while a run goes on: as many as the answer has lines, as each takes one at least. */
 const KEPT_MESSAGES = Math.max(SHOWN_MESSAGES, ToolOutput.MAX_LINES)
 
-/**
- * How often, at least, the interface is told while the run goes on: progress reaches only the windows open as it is
- * sent, so one opened since, as by a reload, shows the row only once it is told again, and QGIS may say nothing for long.
- */
+/** How often, at least, the interface is told (see RESHOW_MS in geerun.ts): QGIS may say nothing for long. */
 const RESHOW_MS = 5000
 
 export const Input = Schema.Struct({
@@ -215,7 +212,6 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
       })
     })
 
-  /** Runs the plan, ending it after `timeout` seconds without a word from QGIS. */
   const run = (plan: Plan, input: typeof Input.Type, context: Tool.Context) =>
     Effect.gen(function* () {
       const timeout = Math.max(MIN_TIMEOUT, input.timeout ?? DEFAULT_TIMEOUT)

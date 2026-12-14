@@ -54,18 +54,12 @@ const Found = Schema.Struct({
 })
 const decodeFound = Schema.decodeUnknownExit(Found)
 
-/**
- * The search as its tool row shows it: the candidates without their centre and description.
- */
+/** The search as its tool row shows it. */
 const shown = (found: typeof Found.Type) => ({
   ...found,
   candidates: found.candidates.map(({ center: _center, description: _description, ...candidate }) => candidate),
 })
 
-/**
- * One candidate, on lines of its own: what it is, then its names, where it is and its centre, then what it is known
- * as.
- */
 const candidateLines = (candidate: typeof Candidate.Type, index: number) => {
   const what = [
     candidate.preset && candidate.category

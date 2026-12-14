@@ -166,10 +166,7 @@ export const Plugin = {
                     ...Permission.invocation(context),
                   })
                 const response = yield* execute(http, check, url, input.format).pipe(
-                  Effect.catchIf(isCloudflareChallenge, () =>
-                    // GeoCode: product name
-                    execute(http, check, url, input.format, "geocode"),
-                  ),
+                  Effect.catchIf(isCloudflareChallenge, () => execute(http, check, url, input.format, "geocode")), // GeoCode: product name
                   // --- GeoCode: a page of a QGIS release with no manual yet is read from the development manual ---
                   Effect.catch((error) => {
                     source = QgisManual.development(input.url, error)
@@ -190,8 +187,7 @@ export const Plugin = {
                   orElse: () => Effect.fail(new Error("Request timed out")),
                 }),
               )
-              // GeoCode: a page of the QGIS manual without the site around it, or only the section its #fragment names
-              const content = QgisManual.of(input.url, contentType, new TextDecoder().decode(body), source)
+              const content = QgisManual.of(input.url, contentType, new TextDecoder().decode(body), source) // GeoCode: the QGIS manual without the site, or the section its #fragment names
               const output = yield* Effect.try({
                 try: () => convert(content, contentType, input.format),
                 catch: (error) => error,

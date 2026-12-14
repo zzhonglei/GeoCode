@@ -56,9 +56,8 @@ interface Download {
 }
 
 /**
- * Asks about a download once GeoEngine finds it could start, and has GeoEngine run it, the tool row told how it goes
- * and how it ended. A download outside the project is asked about on its own card, never apart as write asks about
- * the directory: even where the rules allow the tool, unless that directory was always allowed (GeoGuards).
+ * A download outside the project is asked about on its own card, never apart as write asks about the directory: even
+ * where the rules allow the tool, unless that directory was always allowed (GeoGuards).
  */
 const run = <E>(
   prepared: Effect.Effect<Download, E>,
@@ -155,8 +154,8 @@ export const makeFeatures = (
           ...(input.tags ? { tags: input.tags } : {}),
           ...(input.theme ? { theme: input.theme } : {}),
           output: output.absolute,
-          // Points of interest are points unless asked otherwise, as THEMES in geoengine/python/geocodekit/osm/_themes.py
-          // has them: written out, so that the card says so.
+          // Points of interest are points unless asked otherwise, as THEMES in
+          // geoengine/python/geocodekit/osm/_themes.py has them: written out, so that the card says so.
           ...(input.geometry
             ? { geometry: input.geometry }
             : input.theme === "poi"

@@ -620,7 +620,7 @@ function fetchConfig(http: HttpClient.HttpClient, value: Credential.Key | Creden
           const artifacts = response.headers[OpencodeArtifacts.header] !== undefined
           --- /GeoCode --- */
           const body = yield* HttpClientResponse.filterStatusOk(response).pipe(Effect.flatMap((ok) => ok.json))
-          // --- GeoCode: the Console's model services and search, not the MCP servers, policies, instructions, skills, event watches, pages or other configuration it sends ---
+          // --- GeoCode: only the Console's model services and search, none of the other configuration it sends ---
           return {
             ...(yield* Schema.decodeUnknownEffect(ConfigIntegration.Remote)(body).pipe(
               Effect.map(({ providers, websearch }): ConfigIntegration.Remote => ({ providers, websearch })),
