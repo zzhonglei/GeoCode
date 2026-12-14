@@ -1289,6 +1289,43 @@ describe("GeoCode: geerun", () => {
     }),
   )
 
+  // Guards against a user's stop leaving GeoAgent only "interrupted", unaware of what the script printed before it, as
+  // a stop in the background is not.
+  it.live("answers a user's stop with what the script printed, and stops the run", () =>
+    Effect.gen(function* () {
+      reset()
+      const encoder = new TextEncoder()
+      const printed = "2019: NDVI 0.41"
+      answer = (body) =>
+        body.method !== "gee.run"
+          ? ran()
+          : new ReadableStream({
+              start: (controller) =>
+                controller.enqueue(
+                  encoder.encode(
+                    `${progress({ begun: true, python: PYTHON, space: space({ assets: [COMPOSITE] }) })}\n${progress({ output: `${printed}\n` })}\n`,
+                  ),
+                ),
+            })
+      const started = Date.now()
+      const stopped = yield* executeTool(yield* Tool.Service, {
+        ...gee({ script: "x" }),
+        cancel: Effect.sleep("300 millis"),
+      })
+      expect(Date.now() - started).toBeLessThan(5000)
+      expect(stopped).toMatchObject({
+        status: "completed",
+        metadata: { task: TASK, outcome: "stopped", log: `${printed}\n` },
+      })
+      const text = stopped.content?.[0]?.type === "text" ? stopped.content[0].text : ""
+      // The header as a finished run's answer has it, then what the script printed and the stop.
+      expect(text).toContain("composite")
+      expect(text.endsWith(`${printed}\n\n${GeeRunTool.STOPPED}`)).toBe(true)
+      for (let turn = 0; turn < 100 && !aborted.includes("gee.run"); turn++) yield* Effect.sleep("10 millis")
+      expect(aborted).toContain("gee.run")
+    }),
+  )
+
   // Guards against a run the user stopped going on, or its conversation told nothing, as one the app's quitting stops.
   it.live("stops a run in the background at the user's word, and tells the conversation so", () =>
     Effect.gen(function* () {

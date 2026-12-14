@@ -594,12 +594,26 @@ export const make = (
           run,
         })
         const block = jobs.block({ id: job.id, sessionID: context.sessionID })
-        // In the background once the script begins: a run that cannot start is told now, as a shell that cannot spawn.
-        const waited = yield* (
+        // In the background, the call returns once the script begins: a run that cannot start is told now, as a shell
+        // that cannot spawn. In the foreground, it waits for the user's stop as the shell tool does, rather than being
+        // interrupted, so the answer tells what the script printed, as a stop in the background does.
+        const ends: Effect.Effect<{ readonly type: "begun" } | { readonly type: "stopped" }> =
           input.background === true
-            ? Effect.raceFirst(block, Deferred.await(begun).pipe(Effect.as({ type: "begun" as const })))
-            : block
-        ).pipe(Effect.onInterrupt(() => jobs.cancel(job.id).pipe(Effect.ignore)))
+            ? Deferred.await(begun).pipe(Effect.as({ type: "begun" as const }))
+            : (context.cancel ?? Effect.never).pipe(Effect.as({ type: "stopped" as const }))
+        const waited = yield* Effect.raceFirst(block, ends).pipe(
+          Effect.onInterrupt(() => jobs.cancel(job.id).pipe(Effect.ignore)),
+        )
+        if (waited?.type === "stopped") {
+          // GeoEngine ends the run once the job is cancelled; the answer does not wait for it, as the kernel gives a
+          // stopping tool only a few seconds.
+          yield* jobs.cancel(job.id).pipe(Effect.ignore)
+          const metadata = { ...state(), outcome: "stopped" as const }
+          if (began === undefined) return { content: saidStopped(log), metadata }
+          if (began.space !== undefined) yield* remember(task, key)
+          const head = yield* headerOf(began.python, task, began.space)
+          return { content: `${head}\n\n${saidStopped(log)}`, metadata }
+        }
         if (waited?.type === "begun" || waited?.type === "backgrounded") {
           returned = true
           headed = began !== undefined
