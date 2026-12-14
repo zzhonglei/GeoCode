@@ -14,7 +14,7 @@ const MESSAGE_CATALOG = /(\/i18n\/messages\/|\.i18n\.ts$)/;
 const GEOCODE_MARKER = /\bGeoCode:|---\s*\/?GeoCode\b/;
 const GEOCODE_REGION_OPEN = /---\s*GeoCode\b/;
 const GEOCODE_REGION_CLOSE = /---\s*\/GeoCode\s*---/;
-const GEOCODE_OWN_CODE = /\/geocode\//; // GeoCode's own code explains its constraints and reasons in comments
+const GEOCODE_OWN_CODE = /\/packages\/[^/]+\/(?:[^/]+\/)*geocode\//; // GeoCode's own code, a package's geocode/ folder, explains its constraints and reasons in comments; not a folder above the checkout
 // --- /GeoCode ---
 
 function isAllowed(filename: string, type: string, value: string): boolean {
@@ -49,7 +49,7 @@ export const noCommentsRule = defineRule({
           const marked = inGeoCodeRegion || GEOCODE_MARKER.test(comment.value);
           if (opens !== closes) inGeoCodeRegion = opens;
           if (marked) {
-            allowedNoteEndLine = comment.type === "Line" ? comment.loc.end.line : -1;
+            allowedNoteEndLine = comment.type === "Line" && !closes ? comment.loc.end.line : -1; // a region's closing line has no note to continue
             continue;
           }
           // --- /GeoCode ---

@@ -19,6 +19,7 @@ const FILES = {
     '*/',
     '// an upstream remark inside the region',
     '// --- /GeoCode ---',
+    '// a remark right below the region',
     '/* --- GeoCode: closed in place ---',
     'export const closed = true;',
     '--- /GeoCode --- */',
@@ -45,7 +46,8 @@ let directory
 let findings
 
 before(() => {
-  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-markers-'))
+  // Under a folder named geocode, as a checkout can be: only a package's geocode/ folder is GeoCode's own code.
+  directory = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-markers-')), 'geocode')
   for (const [file, lines] of Object.entries(FILES)) {
     fs.mkdirSync(path.join(directory, path.dirname(file)), { recursive: true })
     fs.writeFileSync(path.join(directory, file), `${lines.join('\n')}\n`)
@@ -63,12 +65,13 @@ before(() => {
     .sort()
 })
 
-after(() => fs.rmSync(directory, { recursive: true, force: true }))
+after(() => fs.rmSync(path.dirname(directory), { recursive: true, force: true }))
 
 // Guards against upstream's no-comments rule refusing GeoCode's patch markers, or letting any other comment through.
 test('GeoCode: no-comments takes the patch markers and what they enclose, and nothing else', () => {
   assert.deepEqual(findings, [
     'packages/ui/src/components/Patched.tsx:6',
-    'packages/web/server/lib/patched.ts:12',
+    'packages/web/server/lib/patched.ts:13',
+    'packages/web/server/lib/patched.ts:9',
   ])
 })
