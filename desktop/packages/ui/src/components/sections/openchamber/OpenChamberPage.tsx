@@ -130,7 +130,11 @@ const GeneralSectionContent: React.FC = () => {
             {!isVSCode && <EnvironmentVariablesSettings key={runtimeEndpointEpoch} />}
             <GeneralFilesAndTerminalSettings />
             <AppLinkSecuritySettings />
+            {/* --- GeoCode: the window only reaches the app's own server, so Auto always streams; its usage-report row is closed too --- */}
+            <Closed>
             <GeneralConnectionAndPrivacySettings />
+            </Closed>
+            {/* --- /GeoCode --- */}
         </>
     );
 };

@@ -34,6 +34,7 @@ export const CLOSED_SEARCH_ITEMS = new Set([
   'sessions.agent-memory-dreaming',
   'sessions.agent-memory-dreaming-model',
   'sessions.warming',
+  'chat.message-transport',
   'sessions.opencode-shared-service',
   'general.isolated-spaces',
   'general.isolated-spaces-idle-stop',
