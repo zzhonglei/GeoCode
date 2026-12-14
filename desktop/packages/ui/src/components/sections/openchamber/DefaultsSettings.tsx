@@ -27,6 +27,7 @@ import { useCallableModelProviders } from '@/hooks/useCallableModelProviders';
 import { isPrimaryMode } from '@/components/chat/mobileControlsUtils';
 import { listModelVariantIds, modelVariantNames, type ModelVariantSource } from '@/lib/modelVariants';
 import { ModelVariantSelect } from './ModelVariantSelect';
+import { Closed } from '@/geocode/Closed'; // GeoCode: see SessionContextSettings
 
 const getDisplayModel = (
   storedModel: string | undefined
@@ -603,9 +604,13 @@ export const SessionContextSettings: React.FC = () => {
   return (
     <>
       <CompactionSettings />
+      {/* --- GeoCode: keeping idle sessions warm is closed; this is its only switch --- */}
+      <Closed>
       <SettingsSection title={t('settings.openchamber.defaults.promptCacheTitle')}>
         {isVSCode ? <SessionWarmingCheckbox /> : <SessionWarmingModeField />}
       </SettingsSection>
+      </Closed>
+      {/* --- /GeoCode --- */}
     </>
   );
 };
