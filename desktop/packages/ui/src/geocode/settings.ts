@@ -48,9 +48,9 @@ export const CLOSED_SEARCH_ITEMS = new Set([
 
 type Gated = { isAvailable?: (ctx: never) => boolean };
 
-// Words that name closed features: on an open page or setting they would lead search and the palette somewhere that has
-// none of them.
-const CLOSED_KEYWORDS: ReadonlySet<string> = new Set(['gitlab', 'merge request', 'linear', 'jev', 'classification', 'safety net', 'passkey', 'telemetry', 'plugin', 'plugins', 'catalog', 'skills catalog', 'lan', 'network', 'binary', 'cli', 'password']);
+// Words that name closed features, or phones and tablets GeoCode does not run on: on an open page or setting they would
+// lead search and the palette somewhere that has none of them.
+const CLOSED_KEYWORDS: ReadonlySet<string> = new Set(['gitlab', 'merge request', 'linear', 'jev', 'classification', 'safety net', 'passkey', 'telemetry', 'plugin', 'plugins', 'catalog', 'skills catalog', 'lan', 'network', 'binary', 'cli', 'password', 'mobile', 'phone', 'tablet']);
 
 const dropClosedKeywords = (entry: { keywords?: readonly string[] | undefined }) => {
   if (entry.keywords) entry.keywords = entry.keywords.filter((keyword) => !CLOSED_KEYWORDS.has(keyword.toLowerCase()));
