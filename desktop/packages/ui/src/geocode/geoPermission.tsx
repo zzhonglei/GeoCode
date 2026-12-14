@@ -18,6 +18,12 @@ export const geoPermissionContent = (permission: PermissionRequest): React.React
   return undefined;
 };
 
+/**
+ * Whether a reply may allow the request for good. Never for the browser: its card offers no always allow, and a rule
+ * saved for good would override the user's own rule that asks before the browser is used.
+ */
+export const geoPermissionSaves = (permission: PermissionRequest) => !isBrowserAction(permission.action);
+
 /** A request's own buttons in place of allow once, always allow and deny; undefined for any other request. */
 export const geoPermissionActions = (
   permission: PermissionRequest,

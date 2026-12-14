@@ -5,6 +5,7 @@ import * as sessionActions from '@/sync/session-actions';
 import { canSavePermission } from './permissionSummary';
 import { eventMatchesShortcut, getEffectiveShortcutCombo, type ShortcutActionId } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
+import { geoPermissionSaves } from '@/geocode/geoPermission'; // GeoCode: see canSave
 
 type ColumnKind = 'main' | 'pinned';
 
@@ -35,7 +36,7 @@ export const usePermissionResponse = (
   const [isResponding, setIsResponding] = React.useState(false);
   const [hasResponded, setHasResponded] = React.useState(false);
   const respondToPermission = sessionActions.respondToPermission;
-  const canSave = canSavePermission(permission.save);
+  const canSave = canSavePermission(permission.save) && geoPermissionSaves(permission); // GeoCode: the browser's ask is never allowed for good, by key either
 
   const respond = React.useCallback(async (response: PermissionReply) => {
     setIsResponding(true);
