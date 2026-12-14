@@ -1889,7 +1889,7 @@ const openCodeLifecycleRuntime = createOpenCodeLifecycleRuntime({
       console.warn('Failed to reconcile sessions after OpenCode restart:', isRecord(error) ? error.message ?? error : error);
     }
   },
-  getManagedOpenCodeEnv: async () => (closedInGeoCode() ? undefined : retireClaudePlugin({ buildOpenCodeUrl, getOpenCodeAuthHeaders, directory: await openCodeLifecycleRuntime.getDefaultOpenCodeDirectory(), notify: (payload) => broadcastUiNotification(payload) }), managedConfigRuntime ? await managedConfigRuntime.buildManagedChildEnv() : {}), // GeoCode: the app loads no plugin of the user's to retire, and connects no Claude login; and no OPENCHAMBER_CHATS_DIR, which only upstream's npm server reads, while commands the agent runs would see it
+  getManagedOpenCodeEnv: async () => (closedInGeoCode() ? undefined : retireClaudePlugin({ buildOpenCodeUrl, getOpenCodeAuthHeaders, directory: await openCodeLifecycleRuntime.getDefaultOpenCodeDirectory(), notify: (payload) => broadcastUiNotification(payload) }), managedConfigRuntime ? await managedConfigRuntime.buildManagedChildEnv() : {}), // GeoCode: nothing to retire, no Claude login, and no OPENCHAMBER_CHATS_DIR for the agent's commands to see
   getUserEnvironment: () => environmentRuntime.forOpenCode(),
   sharedService: closedInGeoCode() ? null : createSharedOpenCodeServiceConnector({ readSettings: () => readSettingsFromDiskMigrated(), resolveBinary: () => ensureOpencodeCliEnv(), buildEnv: () => ({ ...getLoginShellEnvSnapshot(), ...process.env, PATH: buildManagedOpenCodePath() }), setAuthPassword: (password, source) => openCodeAuthStateRuntime.setOpenCodeAuthState(password, source), resolveLaunch: (binary) => resolveManagedOpenCodeLaunchSpec(binary) }), // GeoCode: only its own kernel runs, never a shared OpenCode service
 });
@@ -2659,7 +2659,7 @@ async function main(options: WebUiServerOptions = {}) {
     return spacesHost ? spacesHost.dispatcher.validateDirectoryHeaders(req, res, next) : next();
   });
   app.use(closedSurface); // GeoCode: after CORS so the UI reads the 404; see geocode/closed-surface.ts
-  registerGeoTools(app, { geoEngine: options.geoEngine, authorize: (req) => agentToolRuntime?.authorizeRequest(req) === true }); // GeoCode: the kernel's geo tools, before the API auth gate and before compression, which would hold back their streamed progress
+  registerGeoTools(app, { geoEngine: options.geoEngine, authorize: (req) => agentToolRuntime?.authorizeRequest(req) === true }); // GeoCode: before the auth gate, and before compression, which would hold back their progress
   app.use(compression({
     filter: (req: Request, res: Response) => {
       if (shouldSkipCompression(req, res)) return false;

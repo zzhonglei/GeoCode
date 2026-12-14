@@ -38,9 +38,8 @@ const unsetOf = (status: GeeView | undefined) =>
   status?.status === 'signed-out' || status?.status === 'project-missing' ? status.status : undefined;
 
 /**
- * The Earth Engine settings page: the project in use with this month's quota, the account and the project to set, the
- * check step by step, and what GeoCode uses it for. Every part keeps its place and height whatever the state: a failure
- * changes colours and words, never the layout.
+ * The Earth Engine settings page. Every part keeps its place and height whatever the state: a failure changes colours
+ * and words, never the layout.
  */
 export const GeeDetails: React.FC<{
   text: GeeText;
@@ -123,8 +122,8 @@ export const GeeDetails: React.FC<{
 };
 
 /**
- * The project in use and how it stands, or what is missing before there is one; below a hairline, this month's quota.
- * The settings file, when it cannot be read, takes the project's line, to be shown in Finder or File Explorer.
+ * The project in use and how it stands, or what is missing before there is one. The settings file, when it cannot be
+ * read, takes the project's line, to be shown in Finder or File Explorer.
  */
 const Overview: React.FC<{
   status: GeeView | undefined;
@@ -220,7 +219,6 @@ const SECOND_LINE_CLASS = 'typography-micro mt-0.5 h-[1.25rem] truncate leading-
 const signInFailure = (signIn: Extract<SignIn, { phase: 'failed' }>, text: GeeText) =>
   text.signInFailed(signIn.code === 'denied' ? text.denied : signIn.code === 'timeout' ? text.timedOut : signIn.reason);
 
-/** A row of the account and project: its icon, its name over a line, and what it is set with. */
 const SetupRow: React.FC<{
   icon: IconName;
   title: string;
@@ -381,7 +379,6 @@ const calmOf = (status: GeeView | undefined, text: GeeText): Calm => {
   return { kind: 'idle', line: status.status === 'signed-out' ? text.verdicts.signedOut : text.verdicts.projectMissing };
 };
 
-/** The check as GeoEngine makes it, in four steps, and its verdict with a way to put a failure right where there is one. */
 const Check: React.FC<{ status: GeeView | undefined; signedIn: boolean; text: GeeText; shared: QgisText }> = ({ status, signedIn, text, shared }) => {
   const start = useGeeSignIn((state) => state.start);
   const waiting = useGeeSignIn((state) => state.signIn.phase === 'waiting');

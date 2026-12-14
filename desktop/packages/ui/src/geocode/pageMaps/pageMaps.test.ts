@@ -42,7 +42,6 @@ const pageFrame = <Message>(count: number) => {
   return { frame, posted, all };
 };
 
-/** What a map page asks the chat for, as its kit posts it. */
 type Asked = { type: string; id: number; path: string; fields?: string[]; bands?: number[] };
 
 // Guards against a map page refused the data it asks for by a path it built, as from a folder and a name: what it reads

@@ -6,15 +6,14 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 
-/** The app bundle a macOS executable runs from, as `…/Google Chrome.app/Contents/MacOS/Google Chrome` does. */
 export const bundleOf = (executable) => {
   const at = executable.indexOf('.app/');
   return at === -1 ? null : executable.slice(0, at + '.app'.length);
 };
 
 /**
- * The bundle's icon file: the one its Info.plist names, else its first .icns, as upstream's `resolveAppIconPath` in
- * main.mjs finds one for the "Open In" menu, whose `iconToDataUrl` the conversion below follows at a larger size.
+ * As upstream's `resolveAppIconPath` in main.mjs finds one for the "Open In" menu, whose `iconToDataUrl` the conversion
+ * below follows at a larger size.
  */
 const icnsOf = async (bundle, exec) => {
   const resources = path.join(bundle, 'Contents', 'Resources');
@@ -35,10 +34,8 @@ const icnsOf = async (bundle, exec) => {
 };
 
 /**
- * The icon each browser GeoEngine found shows on this computer, as a data URL, for the Browser settings page: GeoCode
- * ships no browser's logo, and draws the one the installed app carries. macOS converts the bundle's icon with sips at
- * 64 pixels, sharp at the page's size on a Retina screen; Windows asks the system for the executable's icon. Kept per
- * executable for the app's run; null where no icon is found.
+ * For the Browser settings page: GeoCode ships no browser's logo, and draws the one the installed app carries. 64
+ * pixels are sharp at the page's size on a Retina screen.
  */
 export const createBrowserIcons = ({ platform = process.platform, getFileIcon, exec = run, tmpdir = os.tmpdir() }) => {
   const held = new Map();

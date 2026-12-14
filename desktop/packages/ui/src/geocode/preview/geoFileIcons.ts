@@ -2,8 +2,8 @@ import { geoDataFormat, type GeoDataFormat } from './geoFiles';
 
 /**
  * File-type icons for the files that open as a map, drawn as the upstream icons are (one 24 by 24 shape, flat fills)
- * in the colours of a map: land, water, a place marker and a hypsometric ramp. They are symbols in a sprite of their
- * own, beside the upstream sprite, so the upstream one stays as it ships. They reach the app only through upstream's
+ * in the colours of a map. They are symbols in a sprite of their own, beside the upstream sprite, so the upstream one
+ * stays as it ships. They reach the app only through upstream's
  * getFileTypeIconHref in lib/fileTypeIcons.ts, whose callers take its result as an in-document `#id` (UserTextPart
  * drops the `#`): a caller that resolves file icons another way shows a geographic file with upstream's icon.
  */

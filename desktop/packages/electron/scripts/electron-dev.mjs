@@ -225,7 +225,7 @@ async function stopChildTree(child) {
 }
 
 async function main() {
-  useGeoCodeDataDir(process.env); // GeoCode: first, so the app, its server and the shell loader all use the app's data directory, not ~/.config/openchamber-dev
+  useGeoCodeDataDir(process.env); // GeoCode: first, so nothing uses ~/.config/openchamber-dev
   const useBundledUi = process.env.OPENCHAMBER_ELECTRON_USE_BUNDLED_UI === '1';
   const hmrStartFile = useBundledUi ? '' : path.join(os.tmpdir(), `openchamber-hmr-${randomUUID()}`);
   const shellEnvPromise = !useBundledUi && !process.env.OPENCHAMBER_DATA_DIR?.trim() && process.platform !== 'win32'

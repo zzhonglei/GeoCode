@@ -194,7 +194,7 @@ export const useAssistantRenderedParts = ({
                     continue;
                 }
 
-                // --- GeoCode: side-by-side calls of a geo tool show as one row of its own, as does each QGIS or Earth Engine run and OSM call; new, they reveal as the rows below do ---
+                // --- GeoCode: geo tool calls get rows of their own (hasGeoRow), revealed as the rows below are ---
                 if (hasGeoRow(toolName)) {
                     rendered.push(
                         <FadeInOnReveal key={`tool-${toolPart.id}`}>

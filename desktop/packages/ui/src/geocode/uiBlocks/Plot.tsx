@@ -15,7 +15,6 @@ import { useWidth } from './useWidth';
 const HEIGHT = 250;
 // Past this many points a line is drawn alone, without a dot at each.
 const MOST_DOTS = 40;
-// Up to this many positions evenly apart, each is a tick of its own, as the years of a time series.
 const MOST_OWN_TICKS = 12;
 
 /** Whether `xs` rise by one step, as years do; the points of a scatter do not, and take round ticks. */
@@ -32,7 +31,7 @@ const segmentsOf = (xs: number[], values: (number | null)[]) => values.reduce<Po
   return [...segments.slice(0, -1), [...last, { x: xs[index], y: value }]];
 }, [[]]).filter((segment) => segment.length > 0);
 
-/** The least-squares line through `points`, with how much of y it explains; null when x does not vary, as with one point. */
+/** null when x does not vary, as with one point. */
 function leastSquares(points: Point[]) {
   const count = points.length;
   if (count < 2) return null;
@@ -50,10 +49,6 @@ const equation = (fit: NonNullable<ReturnType<typeof leastSquares>>) => (
   `y = ${fit.intercept < 0 ? '−' : ''}${significant(Math.abs(fit.intercept))} ${fit.slope < 0 ? '−' : '+'} ${significant(Math.abs(fit.slope))} x`
 );
 
-/**
- * y against x on a left and a bottom axis: lines (a dot at each point while there are few), hollow points, or the area
- * under a line. With `fit`, a least-squares line through each series, its equation, R² and n in the top-left corner.
- */
 export function Plot({ props: value }: { props: BlockValue }) {
   const plot = useProps(props.Plot, value);
   const ref = React.useRef<HTMLDivElement>(null);

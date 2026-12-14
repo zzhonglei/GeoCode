@@ -114,7 +114,7 @@ export const createMagicPromptService = ({ path, runtime, projectRuntime, listPr
   };
 
   const overridesForDirectory = async (directory: string): Promise<MagicPromptOverrides> => {
-    if (closedInGeoCode()) return {}; // GeoCode: no overrides, so the walkthrough renders the built-in prompts; neither the global file nor a repository's .openchamber/project.json reaches one, as the endpoint is closed
+    if (closedInGeoCode()) return {}; // GeoCode: no overrides, from the global file or a repository's .openchamber/project.json
     const owner = await ownerOfDirectory(directory);
     const [globalState, projectState] = await Promise.all([
       runtime.readPromptState(),

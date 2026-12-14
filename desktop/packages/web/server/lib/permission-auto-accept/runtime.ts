@@ -226,7 +226,7 @@ export function createPermissionAutoAcceptRuntime({
     if (!permission?.id || !permission?.sessionID) return 'ignored';
     const mode = await resolveLineageMode(permission.sessionID, directory);
     if (mode === 'ask') return 'ignored';
-    if (isString(permission.action) && isBrowserRequest(permission.action)) return 'held'; // GeoCode: the kernel takes a first yes to the browser as the whole project's consent, which a session's permission mode does not give
+    if (isString(permission.action) && isBrowserRequest(permission.action)) return 'held'; // GeoCode: a yes to the browser covers the whole project, more than a session's mode gives
     if (mode === 'safety') {
       const verdict = evaluatePermission ? await evaluatePermission(permission, directory) : null;
       if (verdict?.action !== 'accept') return 'held';

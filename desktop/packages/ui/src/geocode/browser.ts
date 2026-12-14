@@ -16,7 +16,6 @@ const TEXT: { en: Texts } & Partial<Record<Locale, Texts>> = {
   'zh-TW': { name: '使用瀏覽器', ask: 'GeoCode 請求使用瀏覽器。', askYours: 'GeoCode 請求使用你的瀏覽器。', allow: '允許' },
 };
 
-/** The browser's card in the interface's language. */
 export const browserText = (locale: Locale) => TEXT[locale] ?? TEXT.en;
 
 /** The name the browser's request shows beside its icon. */

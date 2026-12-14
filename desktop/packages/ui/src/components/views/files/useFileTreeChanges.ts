@@ -5,7 +5,7 @@ import { normalizePath } from '@/lib/pathNormalization';
 
 const BATCH_DELAY_MS = 2000;
 
-/* --- GeoCode: the sidebar re-lists a folder only once its names changed on disk (geocode/files/useGeoFolderWatch.ts), at most once a second, and the listing never leaves the computer ---
+/* --- GeoCode: a folder re-lists when it changes on disk (geocode/files/useGeoFolderWatch.ts) ---
 export const AUTO_RELIST_MAX_ENTRIES = 1000;
 --- /GeoCode --- */
 export const AUTO_RELIST_MAX_ENTRIES = Number.POSITIVE_INFINITY; // GeoCode: see above

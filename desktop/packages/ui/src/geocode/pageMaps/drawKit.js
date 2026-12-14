@@ -1,10 +1,8 @@
 /**
  * geocode.draw and geocode.select on a map page: the user draws shapes, or selects features of a layer the page drew,
- * and confirms; the answer goes to the agent through upstream's openchamber.submit, as a page that waits for an answer
- * sends one. A classic script, run in the page before the kit's bridge (pageMapKit.ts), which calls
- * `self.geocodeDrawKit(env)` once with what it shares: MapLibre, the kit's text and config (pageMaps.ts), and its
- * line for what went wrong. The agent reads how to call them in packages/web/server/lib/agent-tool/runtime.ts
- * (RENDER_PAGE_AWAIT_DESCRIPTION); change both together.
+ * and confirms; the answer goes to the agent through upstream's openchamber.submit. A classic script, run in the page
+ * before the kit's bridge (pageMapKit.ts), which calls `self.geocodeDrawKit(env)` once. The agent reads how to call
+ * them in packages/web/server/lib/agent-tool/runtime.ts (RENDER_PAGE_AWAIT_DESCRIPTION); change both together.
  */
 self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
   const DRAW_TOOLS = ['polygon', 'rectangle', 'point'];
@@ -157,9 +155,8 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
   let used = false;
 
   /**
-   * What both lay over the map, once it has loaded: zoom and full screen, the tip at the pointer, the summary and the
-   * confirm button, a badge once answered. `onReady(welcome)` runs when the chat has said whether this is the full
-   * screen frame and handed what the other frame drew.
+   * What draw and select both lay over the map, once it has loaded. `onReady(welcome)` runs when the chat has said
+   * whether this is the full screen frame and handed what the other frame drew.
    */
   const frame = (map, onReady) => {
     if (!document.getElementById('gk-style')) {
@@ -251,7 +248,6 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
       ui.render();
     });
   };
-  /** The footer: what is drawn or selected, or why the last answer did not go. */
   const showFoot = (ui, html, empty, ready) => {
     if (ui.busy) return;
     ui.sum.innerHTML = ui.note ? escape(ui.note) : html;
@@ -268,7 +264,6 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
     return false;
   };
 
-  // geocode.draw
   const draw = (map, options) => {
     if (!once('geocode.draw')) return;
     // The name the agent is taught for the tools it offers (agent-tool/runtime.ts).
@@ -601,7 +596,6 @@ self.geocodeDrawKit = ({ maplibregl, text: T, config, report }) => {
     render();
   };
 
-  // geocode.select
   const select = (map, layerId, options) => {
     if (!once('geocode.select')) return;
     const label = options?.label === undefined || options?.label === null ? null : String(options.label);

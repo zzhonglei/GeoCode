@@ -31,7 +31,7 @@ function hueOf(hex: string): number | null {
   return ((Math.atan2(bAxis, a) * 180) / Math.PI + 360) % 360;
 }
 
-/** Series `index`'s colour, for the current theme, or the reply's when it is drawn into an image without a theme system. */
+/** Of the current theme, or the reply's when it is drawn into an image without a theme system. */
 export function useSeriesColors(): (index: number) => string {
   const themeSystem = useOptionalThemeSystem();
   const presentation = React.useContext(MarkdownPresentationContext);

@@ -279,10 +279,9 @@ export const geoEnvironmentTitle = (): string => qgisText(useI18nStore.getState(
 /** The release without its name: "4.2.3-Belém do Pará" is 4.2.3. */
 export const releaseOf = (version: string) => version.split('-')[0];
 
-/** The release's name alone: "4.2.3-Belém do Pará" is Belém do Pará; undefined for a version without one. */
+/** The release's name alone: "4.2.3-Belém do Pará" is Belém do Pará. */
 export const codenameOf = (version: string) => version.split('-').slice(1).join('-') || undefined;
 
-/** What a ready QGIS runs with, on one line. */
 export const summaryOf = (status: Extract<QgisStatus, { status: 'ready' }>, text: QgisText) =>
   [`QGIS ${releaseOf(status.versions.qgis)}`, `GDAL ${status.versions.gdal}`, `Python ${status.versions.python}`, text.algorithms(status.algorithms)].join(' · ');
 

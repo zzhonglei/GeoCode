@@ -172,7 +172,7 @@ function getFolderConfigPaths(workingDirectory?: string | null) {
     .map((name) => realPathOrResolved(path.join(OPENCODE_CONFIG_DIR, name)));
   const isGlobal = (filePath: string) => globalFiles.includes(realPathOrResolved(filePath));
   const folders = getAncestors(workingDirectory).reverse();
-  folders.splice(0, folders.length - 1); // GeoCode: the kernel reads the project directory's own config, not its ancestors' (core/src/config/discovery.ts)
+  folders.splice(0, folders.length - 1); // GeoCode: the kernel reads no ancestor's config (core/src/config/discovery.ts)
   const configFilesIn = (folder: string) => [KERNEL_CONFIG_JSON, KERNEL_CONFIG_JSONC] // GeoCode: see globalFiles
     .map((name) => path.join(folder, name))
     .filter((filePath) => isFile(filePath) && !isGlobal(filePath));

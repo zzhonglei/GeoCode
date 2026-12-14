@@ -76,8 +76,8 @@ describe('GeoCode: folder trust', () => {
   });
 });
 
-// Guards against the refusal of a folder not yet trusted sending the user to OpenChamber, as v2.7.3's small-model client
-// words it: the Git view shows it as it is when it writes a commit message.
+// Guards against the refusal of a folder not yet trusted sending the user to OpenChamber, as upstream's small-model
+// client words it: the Git view shows it as it is when it writes a commit message.
 describe('GeoCode: the refusal of a folder not yet trusted', () => {
   it('names GeoCode and the kernel', async () => {
     const { configureOpenCodeRuntimeProviders, getSmallModelClient, getTrustRefusal } = await import('../lib/small-model/client.js');

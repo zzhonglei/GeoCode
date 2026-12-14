@@ -25,7 +25,6 @@ const CardLine: React.FC<{ children?: string }> = ({ children }) => (
   <span className="block h-lh min-w-0 truncate">{children}</span>
 );
 
-/** The QGIS a card names: its release and how many algorithms it offers, once it is ready. */
 const qgisLineOf = (status: QgisView | undefined, text: QgisText) =>
   status?.status === 'ready' ? `${releaseOf(status.versions.qgis)} · ${text.algorithms(status.algorithms)}` : undefined;
 

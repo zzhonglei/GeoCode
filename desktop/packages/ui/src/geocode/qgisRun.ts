@@ -33,7 +33,6 @@ const LEVELS = {
 
 const looksLikePath = (value: string) => value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value);
 
-/** The end of the answer: each output on success, otherwise what stopped the run and what it may have left. */
 const endingLines = (outcome: string, ending: string): Line[] => {
   if (outcome === 'finished') {
     const listed = ending.split('\n').filter((line) => line.startsWith('- '));
@@ -76,7 +75,6 @@ const endingLines = (outcome: string, ending: string): Line[] => {
   ];
 };
 
-/** What a qgisrun call's row shows. */
 export const qgisRunView = (part: ToolPart, locale: Locale) => {
   const state = part.state;
   const running = state.status === 'pending' || state.status === 'running';
@@ -98,7 +96,6 @@ export const qgisRunView = (part: ToolPart, locale: Locale) => {
   return {
     title: descriptionOf(state.input) ?? qgisRunTitle(locale),
     running,
-    /** Failed, timed out, crashed, refused or stopped. */
     bad: (outcome !== undefined && outcome !== 'finished') || error !== undefined,
     algorithm: metadata?.algorithm && qgisAlgorithmText(metadata.algorithm, locale),
     percent: running ? metadata?.percent : undefined,

@@ -9,7 +9,6 @@ const made = new Set();
 
 export const jumpListSessionArg = (sessionId) => `${ARG_PREFIX}${sessionId}`;
 
-/** The session links a launch's arguments ask for, as the jump list would have linked them. */
 export const jumpListSessionLinks = (argv) => z.array(z.unknown()).catch([]).parse(argv).flatMap((arg) => {
   const parsed = z.string().startsWith(ARG_PREFIX).safeParse(arg);
   const sessionId = parsed.success ? parsed.data.slice(ARG_PREFIX.length) : '';

@@ -24,7 +24,6 @@ export const linesOf = (text: string, tone: Tone, icon: boolean): Line[] =>
 /** Whether a call's error says it was interrupted, by whomever. */
 export const wasInterrupted = (error: string) => error.includes(INTERRUPTED) || error === CLOSED;
 
-/** Whether the user declined the call when asked about it. */
 export const wasDeclined = (error: string) => error.includes(DECLINED);
 
 /**
@@ -35,8 +34,8 @@ const seconds = (ms: number) =>
   ms < 1000 ? `${Math.max(1, Math.round(ms / 100)) / 10} s` : `${Math.round(ms / 1000)} s`;
 
 /**
- * How a call the kernel ended in an error ends its row: the error, that the user declined it, or that it was
- * interrupted. Not by whom: the words are the same whoever interrupted it, and the kernel hands GeoAgent nothing of it.
+ * How a call the kernel ended in an error ends its row. Not by whom it was interrupted: the words are the same whoever
+ * interrupted it, and the kernel hands GeoAgent nothing of it.
  */
 export const failureLines = (error: string, start: number | undefined, end: number | undefined): Line[] =>
   linesOf(
@@ -55,5 +54,4 @@ const runInput = z.object({
   description: z.string().trim().min(1).optional().catch(undefined),
 });
 
-/** What GeoAgent says the call is for, if it said. */
 export const descriptionOf = (input: ToolInput) => runInput.safeParse(input).data?.description;

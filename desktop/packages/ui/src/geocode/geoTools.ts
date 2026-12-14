@@ -20,7 +20,6 @@ export const GEO_TOOL_ACTIONS = [
   'osmgetfeatures',
 ] as const satisfies readonly GeoTool[];
 
-/** The kernel's geo tools, which the conversation shows with their own icons and titles. */
 export const GEO_TOOLS = [
   'qgisdoc',
   'readgeodata',
@@ -300,7 +299,6 @@ export const geoToolDescription = (toolName: string, input: ToolInput | undefine
 
 const webfetchInput = z.object({ url: z.url({ protocol: /^https$/, hostname: /^docs\.qgis\.org$/ }) });
 
-/** The page of the QGIS manual a webfetch call read; undefined for any other call. */
 export const qgisManualUrl = (toolName: string, input: ToolInput | undefined): string | undefined =>
   toolName === 'webfetch' ? webfetchInput.safeParse(input).data?.url : undefined;
 
@@ -318,7 +316,6 @@ export const qgisManualDevelopmentUrl = (url: string): string | undefined => {
   return parsed.href;
 };
 
-/** The title of a row of a geo tool's calls. */
 /** A geo tool's name where a call is listed by its tool alone, as in a subagent's activity. */
 export const geoToolName = (tool: GeoTool): string => (tool === 'readgeodata' ? text().running.readgeodata : text().titles[tool]);
 
@@ -348,13 +345,10 @@ export const qgisRunTitle = (locale: Locale) => textIn(locale).titles.qgisrun;
 /** geerun's title, for a row whose call GeoAgent did not label. */
 export const geeRunTitle = (locale: Locale) => textIn(locale).titles.geerun;
 
-/** What tells of Earth Engine runs in the background. */
 export const geeBackgroundText = (locale: Locale) => textIn(locale).background;
 
-/** What qgisrun's row says while the algorithm runs. */
 export const qgisRunning = (algorithm: string, locale: Locale) => textIn(locale).runs(algorithm);
 
-/** The labels and warnings the geo tools' own permission cards share. */
 export const geoCardText = (locale: Locale) => textIn(locale).card;
 
 /** How many lines of a script geerun's card shows, blank ones aside; scripts run long, so the rest is only counted. */
@@ -399,7 +393,6 @@ export const geoActivity = (messages: readonly ChatMessageEntry[], locale: Local
   ].filter((phrase) => phrase !== undefined);
 };
 
-/** A turn's description with what its geo tools did in front, as the turn's header shows it. */
 export const withGeoActivity = (description: ActivityDescription, geoLabels: readonly string[]): ActivityDescription =>
   geoLabels.length > 0 ? { ...description, labels: [...geoLabels, ...description.labels] } : description;
 
@@ -408,7 +401,6 @@ export const geoFileCount = (count: number, locale: Locale) => textIn(locale).fi
 
 export const geoFailedCount = (count: number, locale: Locale) => textIn(locale).failed(count);
 
-/** The permission card's summary for a geo tool's own action; undefined for any other action. */
 export const geoPermissionTitle = (action: string): string | undefined => (isGeoAction(action) ? text().asks[action] : undefined);
 
 const askingAlgorithm = z.object({ algorithm: qgisAlgorithm.optional().catch(undefined) });

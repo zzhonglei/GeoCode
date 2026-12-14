@@ -157,7 +157,7 @@ export const hasBackgroundWork = (sessionId: string, activeSessionIds: ReadonlyS
   || hasSelfOrDescendant(sessionId, useExtensionWaitsStore.getState().bySession)
 );
 
-type SessionTurnActivity = 'running' | 'workflow' | 'subagent' | 'shell' | 'image' | 'pullRequest' | 'extensionWait' | 'gee'; // GeoCode: see the import; a command or an image wins over it, and it over a wait on a pull request or an extension
+type SessionTurnActivity = 'running' | 'workflow' | 'subagent' | 'shell' | 'image' | 'pullRequest' | 'extensionWait' | 'gee'; // GeoCode: see the import
 
 export const resolveSessionTurnActivity = (
   status: 'running' | 'subagent' | null,
@@ -191,7 +191,7 @@ export const useSessionTurnActivity = (sessionId: string): SessionTurnActivity |
   const waitingOnImage = useBackgroundImagesStore((state) => (
     skipLower || waitingOnShell ? false : hasSelfOrDescendant(sessionId, state.sessionIds)
   ));
-  // --- GeoCode: an Earth Engine run, after a command and an image and before a pull request or an extension, see the import ---
+  // --- GeoCode: Earth Engine runs, below commands and images, above the other waits ---
   const waitingOnGee = useBackgroundGeeRuns((state) => (
     skipLower || waitingOnShell || waitingOnImage ? false : hasSelfOrDescendant(sessionId, state.sessionIds)
   ));

@@ -112,7 +112,7 @@ export const directToolsGuidance = (names: string[]) => (names.length === 1
   : `${names.join(', ')} are direct tool calls: never call them from inside a Code Mode execute script, where they do not exist.`);
 
 export const RENDER_PAGE_GUIDANCE = "The geocode_render tool draws an HTML page inline in the chat, above your reply:" // GeoCode: the tool's name in GeoCode; what a page holds follows
-  /* --- GeoCode: names no UI blocks: in GeoCode a page and a reply's blocks have nothing in common, and told together, models reached for this tool to draw a block ---
+  /* --- GeoCode: names no UI blocks: told of both, models drew blocks with this tool ---
   + " Use it for what UI blocks cannot show: how something looks (a proposed interface change, before and after, layout options),"
   + " or a custom drawing the block components do not cover. Never for data: charts, tables and comparisons are UI blocks, even when the user asks to see them."
   */
@@ -125,7 +125,7 @@ export const RENDER_PAGE_GUIDANCE = "The geocode_render tool draws an HTML page 
   */
   // --- /GeoCode ---
   + " Draw a page that only shows right before your final reply, and keep the reply to what the page does not show."
-  /* --- GeoCode: the ui form is not taught: the guidance lists no form components, so an agent sent there writes one that does not draw; a question asked in words goes to the question tool ---
+  /* --- GeoCode: no ui form: the guidance lists no form components; a question goes to the question tool ---
   + " A choice that sets the direction of the work goes through ui with awaitAnswer (see UI blocks);"
   + " a choice between visual designs, through an html page with awaitAnswer."
   + " When the rest of the task does not wait on the choice, send answerLater instead of awaitAnswer and keep working: the answer arrives later as a message.";

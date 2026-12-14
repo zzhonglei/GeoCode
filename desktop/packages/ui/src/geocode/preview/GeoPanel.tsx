@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { useRem } from '../interfaceRem';
 import type { PreviewText } from './previewText';
 
-/** A tab shows as its icon alone, as the files view's toolbar shows its actions; `label` is said where it is pointed at. */
+/** A tab shows as its icon alone; `label` is said where it is pointed at. */
 export type PanelTab = { id: string; label: string; icon: IconName; content: React.ReactNode };
 
 // The panel's height over the bottom of the map, in rem, as what it shows is set in the interface's text: as it opens,
@@ -20,10 +20,9 @@ const MAP_LEAST_REM = 10;
 const WIDTH = '21.25rem';
 
 /**
- * What goes with the map, a tab at a time. It lies over the map, never beside it, so the map keeps its size as it
- * opens and closes: along the map's bottom in a room taller than wide, as the app's side panel mostly is, where its
- * strip is dragged to size it; along the map's right where `beside` says the room is wide. It slides in from that edge
- * and out to it as the app's panels move. `room` is the map's height.
+ * It lies over the map, never beside it, so the map keeps its size as it opens and closes: along the map's bottom in a
+ * room taller than wide, as the app's side panel mostly is; along its right where `beside` says the room is wide.
+ * `room` is the map's height.
  */
 export const GeoPanel: React.FC<{
   tabs: readonly PanelTab[];

@@ -14,7 +14,6 @@ export const usePanelStore = create<{ open: Readonly<Record<string, boolean>>; s
   setOpen: (path, open) => set((state) => ({ open: { ...state.open, [path]: open } })),
 }));
 
-/** The files view's toolbar button that opens and closes the panel of the geographic file shown; none for another file. */
 export const useGeoPanelAction = (path: string | null | undefined): ToolbarAction | null => {
   const { locale } = useI18n();
   const open = usePanelStore((state) => (path ? state.open[path] === true : false));

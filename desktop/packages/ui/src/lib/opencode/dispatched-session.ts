@@ -20,7 +20,7 @@ const metadataSchema = z.object({
   title: z.string().optional(),
 })
 
-const ENVELOPE = /^\s*<geocode-session\b[^>]*>\n?([\s\S]*?)\n?<\/geocode-session>\s*$/ // GeoCode: the envelope buildDispatchResultMessage writes, which the file comment above still calls <openchamber-session>
+const ENVELOPE = /^\s*<geocode-session\b[^>]*>\n?([\s\S]*?)\n?<\/geocode-session>\s*$/ // GeoCode: as buildDispatchResultMessage writes it
 
 export function readDispatchedSessionResult(message: Message): DispatchedSessionResult | undefined {
   if (message.role !== "synthetic") return undefined

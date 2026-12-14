@@ -15,9 +15,8 @@ export const qgisProgram = (app, platform) => {
 };
 
 /**
- * Opens a file in the QGIS set up in Settings. Which QGIS is read from GeoEngine's status here, so the window names
- * only the file. Settles once QGIS is started: on macOS when `open` has handed the file over, on Windows when the
- * program has started, as QGIS then runs on its own.
+ * Which QGIS is read from GeoEngine's status here, so the window names only the file. Settles once QGIS is started: on
+ * macOS when `open` has handed the file over, on Windows when the program has started, as QGIS then runs on its own.
  */
 export const openInQgis = async (filePath, qgis, platform = process.platform) => {
   const file = (await validateLocalPath(filePath, 'File path')).path;

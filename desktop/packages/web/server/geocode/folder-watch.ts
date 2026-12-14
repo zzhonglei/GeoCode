@@ -170,7 +170,6 @@ export const createFolderWatch = ({
     }
   };
 
-  // Drops the folders no window shows and the roots no window has, and runs the safety check while any is left.
   const prune = () => {
     for (const [rootKey, root] of roots) {
       const shown = new Set<string>();
@@ -197,7 +196,6 @@ export const createFolderWatch = ({
     }
   };
 
-  /** Replaces what `client` shows: folders under `rootPath`, none to stop. */
   const register = (client: string, rootPath: string, directories: readonly string[]) => {
     clients.delete(client);
     if (directories.length > 0 && paths.isAbsolute(rooted(rootPath))) {

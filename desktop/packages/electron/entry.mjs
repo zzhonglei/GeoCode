@@ -51,8 +51,7 @@ if (userDataOverride) {
 enableMainProcessCompileCache({ packaged: app.isPackaged, userDataDir: app.getPath('userData') });
 app.setAppUserModelId(APP_USER_MODEL_ID);
 app.commandLine.appendSwitch('proxy-bypass-list', '<-loopback>;openchamber-preview.localhost');
-// GeoCode: models.dev asks Chromium to report failed requests to Cloudflare; a second disable-features switch replaces this one
-app.commandLine.appendSwitch('disable-features', 'NetworkErrorLogging');
+app.commandLine.appendSwitch('disable-features', 'NetworkErrorLogging'); // GeoCode: models.dev asks for failed-request reports to Cloudflare; another disable-features would replace this
 // external: https://www.electronjs.org/docs/latest/api/command-line-switches#ignore-connections-limitdomains Lift connection limits only for bundled UI; uncapped Vite requests overwhelm transforms, and localhost also matches preview subdomains.
 if (shouldIgnoreLoopbackConnectionLimit({
   development: isDev,

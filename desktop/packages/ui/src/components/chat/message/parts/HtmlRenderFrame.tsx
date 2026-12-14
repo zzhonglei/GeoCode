@@ -335,7 +335,7 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
     const partId = part.id;
     const messageId = part.messageID;
     const theme = useHtmlRenderTheme();
-    const loadedHtml = useGeoPageHtml(useRenderPageHtml(part, html)); // GeoCode: every page gets geocode.submit and answer; one that draws a map, MapLibre and geocode's map functions
+    const loadedHtml = useGeoPageHtml(useRenderPageHtml(part, html)); // GeoCode: GeoCode's page functions, and MapLibre for a page that draws a map
     const pageHtml = loadedHtml ?? html;
     const [height, setHeight] = React.useState(() => rememberedHeights.get(partId) ?? HTML_RENDER_MIN_HEIGHT);
     const [fullscreen, setFullscreen] = React.useState(false);

@@ -70,11 +70,7 @@ export const useGeeQuota = createGeeQuotaStore();
 
 type Tone = 'plain' | 'muted' | 'error';
 
-/**
- * The quota as both views show it, in rows that are there in every state, so a state changing changes no layout:
- * the share used, the bar, and two lines, which the settings page's overview puts beside its heading and under its
- * bar, or the status card's one.
- */
+/** The quota as both views show it, in rows that are there in every state, so a state changing changes no layout. */
 export type QuotaRows = {
   /** The share used, or that the project has no limit. */
   value: string;
@@ -105,7 +101,7 @@ const when = (iso: string, preference: TimeFormatPreference, now: Date) => {
 
 const BLANK = { text: '', tone: 'muted' } as const;
 
-/** The rows of a quota found: its share used, the hours used, and when it resets and was sampled. */
+/** The rows of a quota found. */
 const found = (
   quota: GeeQuota,
   text: GeeText['quota'],

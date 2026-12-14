@@ -1,7 +1,6 @@
 import type { StepMark } from './GeoDetailsParts';
 import type { GeeView } from './geoStatus';
 
-/** What is known of the user's sign-in. */
 export type Account = 'unknown' | 'signed-out' | 'expired' | 'signed-in';
 
 /**

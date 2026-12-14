@@ -46,10 +46,8 @@ const useRowStatus = (
 };
 
 /**
- * A geerun call's row: the Earth Engine logo and what GeoAgent says the step is for; while the run goes on, in the
- * foreground or the background, what GeoCode's functions are doing, their share done when known, and the time so far;
- * once done, the time it took, the title in the error colour unless it finished. It opens to what the script printed,
- * as it prints it, and how the run ended.
+ * A geerun call's row, for a run in the foreground or the background. It opens to what the script printed, as it
+ * prints it, and how the run ended.
  */
 export const GeeRunRow: React.FC<{ part: ToolPart }> = ({ part }) => {
   // Subscribed so the row follows a change of language.

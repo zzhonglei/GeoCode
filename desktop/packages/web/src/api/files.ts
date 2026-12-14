@@ -421,7 +421,7 @@ export const createWebFilesAPI = ({ getDirectory, searchFiles = defaultSearchFil
     return { success: Boolean((result as { success?: boolean }).success) };
   },
 
-  /* --- GeoCode: a project's files are already on this computer; saving a copy read the whole file into the window and left out the dataset's other files, such as a Shapefile's .dbf and .prj. Without it the file menus, the files view's toolbar and its previews offer no save ---
+  /* --- GeoCode: no saving a copy, which left out a dataset's other files, such as a Shapefile's .dbf ---
   async downloadFile(path: string, options): Promise<void> {
     const target = normalizePath(path);
     const params = new URLSearchParams({ path: target, download: 'true' });

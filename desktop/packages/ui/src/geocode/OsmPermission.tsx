@@ -68,7 +68,6 @@ const Places: React.FC<{ places: readonly string[]; names: Names; words: OsmText
     </React.Fragment>
   ));
 
-/** Where a call looks, worded for the user. */
 const Area: React.FC<{ area: string; names: Names; words: OsmText['card']; home: string }> = ({
   area,
   names,
@@ -90,11 +89,7 @@ const Area: React.FC<{ area: string; names: Names; words: OsmText['card']; home:
   );
 };
 
-/**
- * An OSM tool's permission card, line by line. A download's says why GeoAgent asks, warns of a
- * write outside the project, then what it downloads and where it writes; a search's and a look's say in a line what
- * they look for and where.
- */
+/** An OSM tool's permission card, line by line. */
 export const OsmPermissionBody: React.FC<{
   permission: PermissionRequest;
   names: Names;

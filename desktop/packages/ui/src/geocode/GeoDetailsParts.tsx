@@ -9,9 +9,8 @@ import { cn } from '@/lib/utils';
 import type { Light } from './geoStatus';
 
 /**
- * The parts the settings pages of QGIS, Google Earth Engine and the browser share: the overview's backdrop, the check
- * drawn step by step with its verdict, and what GeoCode uses the software for. Each part keeps its height whatever the
- * state.
+ * The parts the settings pages of QGIS, Google Earth Engine and the browser share. Each part keeps its height whatever
+ * the state.
  */
 
 /** The colour of a light, for the overview's texture and glow; `ready` is the software's own. */
@@ -218,7 +217,6 @@ export const Verdict: React.FC<{
   );
 };
 
-/** A check's frame: its steps, then its verdict. */
 export const CheckFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="rounded-xl border border-[var(--interactive-border)] px-4 pb-3 pt-4">{children}</div>
 );

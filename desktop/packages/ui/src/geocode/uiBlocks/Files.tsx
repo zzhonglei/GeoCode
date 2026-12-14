@@ -98,18 +98,12 @@ function FileRow({ file, missing, indented, delay, mode }: RowProps) {
   );
 }
 
-/**
- * The files a piece of work produced, listed at the end of the agent's report: each its type's icon, as the file tree
- * shows it, its name and the agent's sentence on it; opened in a Files tab, where geographic data shows as a map, or
- * shown in the system's file manager. By folder when they lie in several. A file that is not there says so, in red,
- * rather than the agent's sentence on a file the user cannot have.
- */
+/** A file that is not there says so, in red, rather than the agent's sentence on a file the user cannot have. */
 export function Files({ props: value }: { props: BlockValue }) {
   const image = React.useContext(MarkdownPresentationContext)?.purpose === 'image';
   return image ? <FilesPicture value={value} /> : <LiveFiles value={value} />;
 }
 
-/** The files by folder, each folder under its heading but for files the project's folder holds itself. */
 function Listing({ groups, directory, home, row }: {
   groups: FileGroup[];
   directory: string | undefined;

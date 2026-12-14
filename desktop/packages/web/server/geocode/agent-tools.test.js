@@ -28,8 +28,8 @@ const pluginSource = async () => {
 };
 
 describe('GeoCode: agent tools', () => {
-  // Guards against an upstream merge sending the agent back to the browser panel for websites: it cannot download, and
-  // the agent then turned to curl or the user's own browser instead of GeoCode's browser (Playwright MCP).
+  // Guards against an upstream merge sending the agent back to the browser panel for websites: it cannot download,
+  // and the agent then turns to curl rather than GeoCode's browser.
   it('keeps the browser panel to the pages the agent builds, and sends it elsewhere for websites', async () => {
     const source = await pluginSource();
     const entry = source.slice(source.indexOf('name: "geocode_web"'));

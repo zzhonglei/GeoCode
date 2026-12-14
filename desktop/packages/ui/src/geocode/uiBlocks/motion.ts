@@ -54,7 +54,6 @@ export function useEntrance(key: string): 'hidden' | 'enter' | 'still' {
   return decided.current;
 }
 
-/** The class and delay of one part's entrance, or none when the figure is still. */
 export const entrance = (mode: 'enter' | 'still', name: string, delay = 0) => (mode === 'enter'
   ? { className: name, style: { animationDelay: `${delay}ms` } }
   : { className: undefined, style: undefined });

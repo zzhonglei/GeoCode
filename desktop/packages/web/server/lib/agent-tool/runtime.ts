@@ -350,7 +350,7 @@ const RENDER_PAGE_LATER_DESCRIPTION = [
 ].join(' ');
 
 const RENDER_PARAMETER_PROPERTIES = {
-  /* --- GeoCode: ui is not shown to the agent: the guidance lists no form components, so it would write forms that do not draw ---
+  /* --- GeoCode: no ui: the guidance lists no form components, so its forms would not draw ---
   ui: { type: 'string', description: RENDER_PAGE_UI_DESCRIPTION },
   */
   // --- /GeoCode ---

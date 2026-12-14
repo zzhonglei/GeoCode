@@ -18,7 +18,6 @@ const IN_APP = new Set(['qgisrun', 'geerun', 'osmgetobjects', 'osmgetfeatures'])
 // BROWSER_TRAY_LABEL in ui/src/geocode/browser.ts know them.
 export const isBrowserRequest = (action: string) => action.startsWith('playwright_');
 
-/** What a notification says of a geo tool's or the browser's request; undefined for any other. */
 export const geoPermissionLabel = (action: string, resources: JsonValue | undefined) => {
   if (isBrowserRequest(action)) return 'Use a browser';
   const title = TITLES.get(action);

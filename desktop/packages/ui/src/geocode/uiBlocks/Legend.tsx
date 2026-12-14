@@ -1,4 +1,3 @@
-/** Above a figure of several series: each one's colour, as a square for bars and a short line for lines. */
 export function Legend({ names, color, lines = false }: { names: string[]; color: (index: number) => string; lines?: boolean }) {
   return (
     <div className="mb-1 flex flex-wrap gap-x-4 gap-y-1 typography-meta">

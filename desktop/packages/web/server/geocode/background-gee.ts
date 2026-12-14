@@ -21,7 +21,7 @@ interface KernelRequest {
 /**
  * Adds the kernel's Earth Engine runs in the background to a directory's running commands: an agent waits on one as on
  * a command. A run reads as started now, so a goal and the worktree cleanup wait for it to end rather than taking it
- * for a server left running; GeoEngine stops a run that goes quiet. Null when either list cannot be read.
+ * for a server left running; GeoEngine stops a run that goes quiet.
  */
 export const withRunningGeeRuns = (
   fetchRunningShells: (directory: string) => Promise<RunningSessionShell[] | null>,

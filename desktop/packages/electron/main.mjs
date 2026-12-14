@@ -752,7 +752,7 @@ const isLocalRuntimeUrl = (targetUrl) => {
 };
 
 const readDesktopHostsConfig = () => {
-  // GeoCode: the app only connects to its own local shell, whatever the settings file holds; the windows and notifications for other hosts look them up here
+  // GeoCode: only the local shell, whatever the settings hold; every lookup of hosts comes here
   return { hosts: [], defaultHostId: LOCAL_HOST_ID, initialHostChoiceCompleted: true };
   const root = readSettingsRoot();
   const hostsRaw = Array.isArray(root.desktopHosts) ? root.desktopHosts : [];
@@ -1341,7 +1341,7 @@ import { dropInheritedAppVariables } from './geocode/inherited-env.mjs'; // GeoC
 import { assertDesktopCommandOpen } from './geocode/closed-commands.mjs'; // GeoCode: see handleInvoke
 import { isMadeJumpListLink, jumpListSessionLinks } from './geocode/jump-list.mjs'; // GeoCode: see handleDeepLinks
 import { localServerPassword } from './geocode/local-access.mjs'; // GeoCode: see spawnLocalServer
-import { geoEngineFailure, geoEngineRequest, geoEngineStatuses, onGeoEngineStatus, startGeoEngine, stopGeoEngine } from './geocode/geoengine.mjs'; // GeoCode: see resolveInitialUrl, shutdownBackgroundServices, handleInvoke, startWebUiServer and the startup failure
+import { geoEngineFailure, geoEngineRequest, geoEngineStatuses, onGeoEngineStatus, startGeoEngine, stopGeoEngine } from './geocode/geoengine.mjs'; // GeoCode: GeoEngine's start, stop, requests and statuses
 import { browserIcons } from './geocode/browser-icons.mjs'; // GeoCode: see handleInvoke
 import { openInQgis } from './geocode/open-in-qgis.mjs'; // GeoCode: see handleInvoke
 
@@ -2024,7 +2024,7 @@ const isMainWindowReadyForDeepLink = () =>
   && !state.mainWindow.webContents.isLoading();
 
 const handleDeepLinks = (urls) => {
-  if (!urls.every(isMadeJumpListLink)) return; // GeoCode: openchamber:// links are ignored, whether from argv, a second instance or open-url; the jump list's, made from its own argument, pass
+  if (!urls.every(isMadeJumpListLink)) return; // GeoCode: no openchamber:// links, only the jump list's own
   for (const raw of urls) {
     const parsed = parseDeepLink(raw);
     if (!parsed) continue;
@@ -3070,7 +3070,7 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   })) {
     log.warn(`[startup] ${line}`);
   }
-  startGeoEngine({ log, onFailure: () => emitToAllWindows('geocode:geoengine-failed') }); // GeoCode: after the login shell's environment is merged, in parallel with the kernel, and before spawnLocalServer loads the shell server, whose outbound proxy rewrites this process's NO_PROXY: a NO_PROXY of "*" alone reaches GeoEngine as the user wrote it (geocode/engine-proxy.mjs)
+  startGeoEngine({ log, onFailure: () => emitToAllWindows('geocode:geoengine-failed') }); // GeoCode: here, see startGeoEngine
   const startupProbePlan = resolveStartupUrlProbePlan({
     development: isDev,
     packagedUi: usePackagedUi,

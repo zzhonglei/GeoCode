@@ -57,8 +57,7 @@ export const EnvironmentVariablesSettings: React.FC = () => {
     }
   }, [t]);
 
-  // --- GeoCode: the whole app restarts, since the geo engine reads the variables only as it starts. As the app's other
-  // restart buttons do, the button stays at "Restarting…" until the app exits, and after a failure it stays to retry ---
+  // --- GeoCode: the whole app restarts: the geo engine reads the variables only as it starts ---
   const handleRestart = React.useCallback(async () => {
     setRestarting(true);
     if (await restartDesktopApp()) return;

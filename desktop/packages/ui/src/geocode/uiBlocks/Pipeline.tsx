@@ -25,9 +25,8 @@ const MARK = {
 };
 
 /**
- * A record of a piece of work: each step on a line, its status, what it was, the tool and what it gave; why a failed
- * one failed under it. Written once in a reply, so it never shows a step as running: progress as it happens is the
- * tool rows' and the background strip's.
+ * Written once in a reply, so it never shows a step as running: progress as it happens is the tool rows' and the
+ * background strip's.
  */
 export function Pipeline({ props: value }: { props: BlockValue }) {
   const pipeline = useProps(props.Pipeline, value);

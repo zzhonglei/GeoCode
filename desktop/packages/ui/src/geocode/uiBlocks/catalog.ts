@@ -4,9 +4,9 @@ import { defineComponent, type DefinedComponent } from '@openuidev/lang-core';
 import type { BlockValue } from '@/components/chat/uiBlocks/catalog';
 
 /**
- * GeoCode's UI block components: what a reply holds between its paragraphs, as a paper holds its tables and figures.
- * Upstream's catalog (`components/chat/uiBlocks/catalog.ts`) takes them in beside its own, and one of an upstream
- * component's name takes that one's place; the guidance lists only these and the Stack every block opens with.
+ * GeoCode's UI block components. Upstream's catalog (`components/chat/uiBlocks/catalog.ts`) takes them in beside its
+ * own, and one of an upstream component's name takes that one's place; the guidance lists only these and the Stack
+ * every block opens with.
  */
 
 export const cell = z.union([z.string(), z.number()]);
@@ -14,9 +14,8 @@ export const cell = z.union([z.string(), z.number()]);
 const matrixRow = z.tuple([z.string()]).rest(z.number().nonnegative());
 
 /**
- * A confusion matrix as the agent wrote it: its classes, and its rows in their order, each a class then a count per
- * class. null when the rows do not make one. The diagonal is read by position, so rows named for the classes in
- * another order are put in theirs; a corner cell over the row names, as a table's header has, is let go.
+ * null when the rows do not make a confusion matrix. The diagonal is read by position, so rows named for the classes
+ * in another order are put in theirs; a corner cell over the row names, as a table's header has, is let go.
  */
 export function matrixOf(columns: string[], rows: z.infer<typeof cell>[][]) {
   const cornered = columns.length === rows.length + 1 && rows.every((row) => row.length === columns.length);
@@ -38,7 +37,6 @@ export const stepStatus = z.enum(['done', 'failed']);
 
 /** Their props, as upstream's `blockProps` holds its own: what the renderers and the finished-block check read. */
 export const props = {
-  // A matrix's columns are the reference classes; each row is a mapped class, then its counts.
   Table: z.object({ columns: z.array(z.string()), rows: z.array(z.array(cell)), matrix: z.boolean().optional() }),
   Bars: z.object({ labels: axisValues, series: nodes, axis: z.string(), whole: z.boolean().optional(), stacked: z.boolean().optional() }),
   Plot: z.object({
@@ -112,14 +110,14 @@ const lengths = (series: BlockValue[]) => series.map((node) => seriesLength.safe
 const increasing = (values: number[]) => values.every((value, index) => index === 0 || value > values[index - 1]);
 const numbers = z.array(z.number());
 
-/**
- * Plot's x as numbers: numbers, or strings that each read as one, as "2015" does; agents often quote years. null for
- * names, which space their points evenly.
- */
 // A string that reads as a number, as "2015"; a blank one does not, though Number('') is 0.
 const numberText = z.string().trim().min(1).pipe(z.coerce.number<string>().finite());
 const numericValues = z.array(z.union([z.number(), numberText]));
 
+/**
+ * Plot's x as numbers: numbers, or strings that each read as one, as "2015" does; agents often quote years. null for
+ * names, which space their points evenly.
+ */
 export function numericX(x: (string | number)[]): number[] | null {
   return numericValues.safeParse(x).data ?? null;
 }

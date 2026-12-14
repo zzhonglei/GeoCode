@@ -22,7 +22,7 @@ interface PermissionActionAliases {
   [action: string]: string;
 }
 
-const defaultGlobalConfigDirectories = () => [OPENCODE_CONFIG_DIR]; // GeoCode: the kernel's, as the shell resolves it; the kernel reads no machine-wide directory (server/src/geocode/profile.ts), and no XDG variable moves it
+const defaultGlobalConfigDirectories = () => [OPENCODE_CONFIG_DIR]; // GeoCode: the kernel's alone: it reads no machine-wide directory, and no XDG variable moves it
 /* --- GeoCode: see the line above ---
 const defaultGlobalConfigDirectories = () => {
   const configHome = process.env.XDG_CONFIG_HOME?.trim() || path.join(os.homedir(), '.config');
@@ -218,7 +218,7 @@ const documentSchema = z.object({
   plugin: listOf(pluginSpecSchema).optional(),
   plugins: listOf(pluginSpecSchema).optional(),
   --- /GeoCode --- */
-  mcp: z.preprocess((mcp) => ({ ...recordSchema.parse(mcp), ...recordSchema.parse(recordSchema.parse(mcp).servers) }), namedOf(commandSchema)).optional(), // GeoCode: also the servers under mcp.servers, which the settings page writes and the kernel runs; an entry named servers or timeout stays, as the kernel runs one that has a type
+  mcp: z.preprocess((mcp) => ({ ...recordSchema.parse(mcp), ...recordSchema.parse(recordSchema.parse(mcp).servers) }), namedOf(commandSchema)).optional(), // GeoCode: also the servers under mcp.servers, which the kernel runs too
   lsp: namedOf(commandSchema).optional(),
   formatter: namedOf(commandSchema).optional(),
   shell: z.string().trim().min(1).optional().catch(undefined),
@@ -441,8 +441,7 @@ const agentFileItems = async (fsPromises: TrustFileSystem, opencodeDirectory: st
 
 const userRestrictions = async (fsPromises: TrustFileSystem, homeDirectory: string, globalDirectories: Set<string>) => {
   const home = homeDirectory ? path.resolve(homeDirectory) : null;
-  // --- GeoCode: the kernel reads the user's configuration from its global directory alone, never the home folder or
-  // ~/.opencode, which is OpenCode's ---
+  // --- GeoCode: the kernel reads the user's configuration from its global directory alone ---
   const levels = [...globalDirectories];
   /*
   const levels = [...globalDirectories, ...(home ? [home, path.join(home, '.opencode')] : [])];

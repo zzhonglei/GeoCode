@@ -34,7 +34,6 @@ afterAll(async () => { await act(() => root.unmount()); browser.happyDOM.abort()
 // SAFETY: UiBlock reads only `currentTheme` from the theme system.
 const themeSystem = { currentTheme: getDefaultTheme(false) } as React.ContextType<typeof ThemeSystemContext>;
 
-/** Draws `source` as a reply's block, finished or still streaming, inside `around` when a test gives one. */
 export const draw = (source: string, complete = true, around: (block: React.ReactNode) => React.ReactNode = (block) => block) => act(() => root.render(
   <I18nProvider>
     <ThemeSystemContext.Provider value={themeSystem}>
@@ -43,8 +42,6 @@ export const draw = (source: string, complete = true, around: (block: React.Reac
   </I18nProvider>,
 ));
 
-/** The text of a drawn figure's SVG, label by label. */
 export const texts = () => [...host.querySelectorAll('text')].map((text) => text.textContent);
 
-/** Whether a finished block of `source` is refused rather than drawn. */
 export const invalid = (source: string) => parseUiBlock(source, true).kind === 'invalid';

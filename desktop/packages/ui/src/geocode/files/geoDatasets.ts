@@ -7,12 +7,11 @@ import { datasetText } from './datasetText';
 import { claimSidecars, sidecarClaims } from './geoSidecars';
 
 /**
- * Renaming, moving and deleting a geographic dataset as one, as QGIS and ArcGIS do: its main file takes the sidecars
- * it alone owns, read from its folder at the time, so none is left behind hidden or split from the data it describes.
- * A sidecar keeps what follows the main file's stem (`roads.shp.xml` becomes `streets.shp.xml`), as GDAL renames a
- * dataset; QGIS keeps only the last suffix and loses those of two parts. The file trees reach these only through
- * moveWorkspacePath, their create and delete dialogs and useFileTreeUpload: another way to rename, write, upload or
- * delete there acts on the file alone.
+ * Renaming, moving and deleting a geographic dataset as one: its main file takes the sidecars it alone owns, so none
+ * is left behind hidden or split from the data it describes. A sidecar keeps what follows the main file's stem
+ * (`roads.shp.xml` becomes `streets.shp.xml`), as GDAL renames a dataset; QGIS keeps only the last suffix. The file
+ * trees reach these only through moveWorkspacePath, their create and delete dialogs and useFileTreeUpload: another way
+ * to rename, write, upload or delete there acts on the file alone.
  */
 
 // A drive's root keeps its slash: `C:` alone, as a file tree may spell the root, is the drive's current folder to
@@ -135,7 +134,7 @@ const readStale = async (files: FilesAPI, directory: string, names: readonly str
   return stale;
 };
 
-/** Before an upload's pass: the old sidecars its main files would leave, read by the first pass, kept for the second. */
+/** Before an upload's pass: the old sidecars its main files would leave. */
 export const staleBeforeUpload = async (
   directory: string,
   uploads: readonly File[],

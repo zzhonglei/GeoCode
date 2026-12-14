@@ -57,9 +57,8 @@ export const Warning: React.FC<{ children: React.ReactNode }> = ({ children }) =
 );
 
 /**
- * qgisrun's permission card, line by line: why GeoAgent asks, what the algorithm does, what to heed, then its inputs,
- * parameters and outputs a line each, the paths wrapped whole and the parameters cut short where they run long. An
- * output outside the project, or one that is no file, shows in the warning colour.
+ * qgisrun's permission card, line by line. An output outside the project, or one that is no file, shows in the warning
+ * colour.
  */
 export const QgisRunPermission: React.FC<{ permission: PermissionRequest }> = ({ permission }) => {
   // Subscribed so the card follows a change of language.

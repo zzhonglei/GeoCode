@@ -96,7 +96,7 @@ export function useComposerLanguage({
     const knownSlashNames = React.useMemo(() => {
         const names = reservedComposerCommandNames(availableCommands);
         if (isMobile || isVSCodeRuntime()) names.delete('handoff-review');
-        // GeoCode: no /review in the kernel, and no /summary, /workspace-review, /handoff-review, /schedule-task, /catch-up, /debug, /weigh or /explore (see slashCommands); a user's own command by one of these names stays
+        // GeoCode: commands GeoCode lacks (see slashCommands), unless the user has one by the name
         for (const name of ['review', 'summary', 'workspace-review', 'handoff-review', 'schedule-task', 'catch-up', 'debug', 'weigh', 'explore']) if (!availableCommands.some((command) => command.name.toLowerCase() === name)) names.delete(name);
         return names;
     }, [availableCommands, isMobile]);

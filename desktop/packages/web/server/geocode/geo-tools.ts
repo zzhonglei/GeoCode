@@ -57,7 +57,6 @@ type StreamLine =
 
 const canFlush = (res: Response): res is Response & { flush(): void } => 'flush' in res && typeof res.flush === 'function';
 
-/** Answers with lines of JSON, a long request's progress and then its result; a request closed early cancels it. */
 export const streamGeoEngine = async (res: Response, geoEngine: GeoEngine | undefined, method: string, params: JsonValue | undefined) => {
   const controller = new AbortController();
   const cancel = () => {

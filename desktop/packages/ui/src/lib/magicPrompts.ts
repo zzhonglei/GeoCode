@@ -1086,7 +1086,7 @@ const request = async <T>(
 
 const promptPath = (id: MagicPromptId) => `${API_ENDPOINT}/${encodeURIComponent(id)}`;
 
-// --- GeoCode: no overrides, so every operation renders the built-in prompts; the endpoint is closed, and a failed read throws ---
+// --- GeoCode: no overrides: the endpoint is closed, and a failed read would throw ---
 const fetchOverrides = async (_sessionDirectory?: string): Promise<MagicPromptOverrides> => new Map();
 /*
 const fetchOverrides = async (sessionDirectory?: string): Promise<MagicPromptOverrides> => (

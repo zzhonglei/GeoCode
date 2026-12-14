@@ -22,7 +22,6 @@ const ask = createRenderPageAction({
 
 const page = (...scripts) => `<!doctype html>\n<html>\n<body>\n<div id="map"></div>\n${scripts.join('\n')}\n</body>\n</html>`;
 
-/** The lines of the page the refusal names, in order. */
 const refusedLines = async (html) => {
   const refusal = await render(html).then(
     () => null,

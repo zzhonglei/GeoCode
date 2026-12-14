@@ -337,8 +337,7 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
     return trimmed;
   };
 
-  // --- GeoCode: GeoCode's own kernel, and nothing else. As bundled, ensureOpencodeCliEnv neither exports OPENCODE_BINARY
-  // nor puts its folder on PATH, which terminals and the kernel's shells would inherit ---
+  // --- GeoCode: GeoCode's own kernel, kept out of the environment its shells inherit ---
   const geocodeKernel = () => {
     const kernel = bundledKernelCandidates().find((candidate) => isExecutable(candidate));
     if (!kernel) return null;

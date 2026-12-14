@@ -383,7 +383,7 @@ export const OpenChamberToolsSettings: React.FC = () => {
         />
         </Closed>
         {/* --- /GeoCode --- */}
-        {/* --- GeoCode: the agent does not run the user's project actions, see includeActions in managed-config-file.ts --- */}
+        {/* --- GeoCode: the agent runs no project actions (includeActions) --- */}
         <Closed>
         <ToolRow
           icon="play"

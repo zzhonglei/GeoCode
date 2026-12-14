@@ -24,10 +24,7 @@ type Layout = {
 
 const valueOf = (value: number | null | undefined) => value ?? 0;
 
-/**
- * Bars from zero: side by side for several series, or stacked; bin edges for labels make a histogram, its bins
- * touching on a continuous axis. With `whole`, one series of parts of a whole, each bar shows its share.
- */
+/** Bin edges for labels make a histogram, its bins touching on a continuous axis. */
 export function Bars({ props: value }: { props: BlockValue }) {
   const bars = useProps(props.Bars, value);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -71,12 +68,10 @@ const stackedBases = (series: Series[], index: number): number[] => {
 
 const categoryIndexes = (series: Series[]) => Array.from({ length: Math.max(...series.map((item) => item.values.length)) }, (_, index) => index);
 
-/** The largest a bar reaches: the tallest stack of positive parts, or the tallest bar. */
 const highest = (series: Series[], stacked: boolean) => Math.max(0, ...categoryIndexes(series).map((index) => (stacked
   ? series.reduce((sum, item) => sum + Math.max(0, valueOf(item.values[index])), 0)
   : Math.max(...series.map((item) => valueOf(item.values[index]))))));
 
-/** The lowest a bar reaches: the deepest stack of negative parts, or the lowest bar. */
 const lowest = (series: Series[], stacked: boolean) => Math.min(0, ...categoryIndexes(series).map((index) => (stacked
   ? series.reduce((sum, item) => sum + Math.min(0, valueOf(item.values[index])), 0)
   : Math.min(...series.map((item) => valueOf(item.values[index]))))));

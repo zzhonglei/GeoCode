@@ -24,7 +24,6 @@ import { stilled } from './stilled';
 // Its own chunk: the map library is loaded when the first geographic file is opened.
 const GeoMap = React.lazy(() => import('./GeoMap'));
 
-/** What is known of the data a preview was last asked to show: its description, or the code it was refused with. */
 type Known = { target: Target } & ({ description: GeoDescription } | { code: string });
 
 /** The refusals of a tile that say the whole layer cannot be drawn, not that one tile failed. */
@@ -46,7 +45,6 @@ const formsOf = (description: GeoDescription | null): [Form, number][] => {
   return counted ? FORMS.flatMap((form): [Form, number][] => (counted[form] ? [[form, counted[form]]] : [])) : [];
 };
 
-/** The line above the map: the two or three facts that say what the data is; the rest is in the panel. */
 const factsOf = (description: GeoDescription, text: PreviewText): string[] => {
   const locale = getCurrentIntlLocale();
   if (description.kind === 'vector') {
@@ -69,19 +67,16 @@ const Pointer: React.FC<{ listen: (tell: (at: readonly [number, number] | null) 
 };
 
 /**
- * A geographic dataset shown as a map in a file tab, with a panel of what goes with it. `revision` changes when the
- * file does; `visible` is false while the tab is hidden, when the map is let go: a window holds only so many maps at
- * once. `download` is offered where the file cannot be shown, as it is for any other file that cannot.
+ * A geographic dataset shown as a map in a file tab. `visible` is false while the tab is hidden, when the map is let
+ * go: a window holds only so many maps at once.
  */
 export const GeoPreview: React.FC<{ path: string; revision: number; visible: boolean; download?: React.ReactNode }> = ({ path, revision, visible, download }) => {
   const { locale } = useI18n();
   const text = previewText(locale);
   const [layer, setLayer] = React.useState<string | undefined>(undefined);
-  // Those of the layer's points, lines and polygons that are not drawn.
   const [hidden, setHidden] = React.useState<readonly Form[]>([]);
   const [known, setKnown] = React.useState<Known | null>(null);
   const [picked, setPicked] = React.useState<FoundFeature | null>(null);
-  // The pixel of a raster that was last clicked.
   const [pixel, setPixel] = React.useState<FoundPixel | null>(null);
   // How a raster is drawn, once the preview says and until its data is another's: none leaves it to the reader.
   const [look, setLook] = React.useState<GeoLook | null>(null);
@@ -94,7 +89,6 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   // What was measured of the raster under a stamp without `blank`, or the code that was refused with.
   const [measured, setMeasured] = React.useState<{ target: Target; stamp: string; blank: number | null; outcome: { statistics: GeoStatistics } | { code: string } } | null>(null);
   const [mapFailed, setMapFailed] = React.useState(false);
-  // The code a tile or a click was last refused with, and whether it was a click.
   const [refused, setRefused] = React.useState<{ code: string; clicked: boolean } | null>(null);
   // Raised when the reader says the data is no longer what was described.
   const [changes, setChanges] = React.useState(0);
@@ -104,7 +98,6 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   const open = usePanelStore((state) => state.open[path] === true);
   const setPanel = usePanelStore((state) => state.setOpen);
   const setOpen = (next: boolean) => setPanel(path, next);
-  // The room the map and the panel share.
   const [room, setRoom] = React.useState({ width: 0, height: 0 });
   const rem = useRem();
   const view = React.useRef<MapView | null>(null);
@@ -217,8 +210,6 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   const name = path.split(/[/\\]/).pop() ?? path;
   const beside = room.width >= BESIDE_REM * rem && room.width > room.height * BESIDE_RATIO;
 
-  // A raster is measured: the numbers go under its histogram and into the table of its bands, and name what it is
-  // offered to be drawn by.
   const gauged = description?.kind === 'raster' && !description.unplaced ? description.stamp : null;
   React.useEffect(() => {
     if (gauged === null || !visible) return;
@@ -244,7 +235,6 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   // Hidden only while there is a way to show it again: a file may come to hold one form alone.
   const shown = React.useMemo<readonly Form[]>(() => (several ? FORMS.filter((form) => !hidden.includes(form)) : FORMS), [hidden, several]);
 
-  // The file's layers and, of a layer of several forms, which of them are drawn.
   const layerMenu = description && (description.layers.length > 1 || several) ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild nativeButton={false}>
@@ -284,7 +274,6 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
     </DropdownMenu>
   ) : null;
 
-  // What picks a feature and moves the map to it, where there is a map to show it on.
   const mapped = Boolean(description && bounds && !unshown);
   const stamp = description?.stamp;
   const pick = mapped && stamp !== undefined ? (fid: number) => {
@@ -299,7 +288,6 @@ export const GeoPreview: React.FC<{ path: string; revision: number; visible: boo
   const lies = picked?.bounds;
   const reachPicked = mapped && lies ? () => reach.current?.(lies) : undefined;
 
-  // What was measured of the raster as it is now, none while it is being measured.
   const measuredNow = measured && measured.target === target && measured.stamp === gauged && measured.blank === blank ? measured.outcome : null;
   const tabs: PanelTab[] = !description ? [] : [
     ...(description.kind === 'vector' ? [

@@ -19,7 +19,6 @@ import { QgisLogo } from './QgisLogo';
 import { QgisStatusDetails } from './QgisStatusDetails';
 import { QGIS_STATUS, qgisText } from './qgisText';
 
-/** One environment's indicator: its logo with a coloured dot, opening its status and diagnostics. */
 const GeoIndicator: React.FC<{
   name: string;
   /** What a screen reader says, where `name` is an abbreviation it would spell out. */

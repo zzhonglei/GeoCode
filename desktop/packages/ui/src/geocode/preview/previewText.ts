@@ -15,42 +15,30 @@ export type PreviewText = {
   zoomOut: string;
   /** Back to where the whole of the data shows. */
   whole: string;
-  /** The panel beside the map: what its tabs are called, and what opens and closes it. */
   tabs: { feature: string; table: string; look: string; pixel: string; info: string };
   /** Shown where a clicked pixel's values go, before any is clicked. */
   pixelHint: string;
-  /**
-   * What is said of a pixel: where it is in the raster's grid, and of a band without data there; the headings of
-   * where it is, of its values as a line and of its values; and what the colour its value is drawn in stands for.
-   */
   pixel: { column: string; row: string; noData: string; place: string; profile: string; values: string; drawnAs: string };
-  /** What one band is coloured by: its classes, or a ramp by the reader's name for it; a ramp this has no word for goes by that name. */
+  /** By the reader's name for a ramp; a ramp this has no word for goes by that name. */
   ramps: Record<string, string>;
-  /**
-   * What a band's values are drawn between: all but the 2% at each end, all, two deviations about the mean, as they
-   * are, or as the lines were dragged. The 2% is the reader's, CUT in geoengine/python/geocodekit/preview/_raster.py.
-   */
+  /** The 2% is the reader's, CUT in geoengine/python/geocodekit/preview/_raster.py. */
   stretches: { cut: string; minmax: string; deviation: string; none: string; custom: string };
   /** What each of those short names is in full, said where it is pointed at. */
   stretchHints: { cut: string; minmax: string; deviation: string; none: string };
-  /** What the custom range says of itself: how it comes to be offered, before any line is dragged, and once one has been. */
+  /** `hint` before any line is dragged, `back` once one has been. */
   custom: { hint: string; back: string };
   ramp: string;
   /** What runs every ramp from its high end to its low. */
   reverse: string;
   stretch: string;
-  /** How a raster of several bands is drawn: three of them as red, green and blue, or one alone. */
   mode: string;
   modes: { composite: string; single: string };
   band: string;
-  /** What the columns of the table of bands are headed: the values that leave out 2% at each end, the mean, and the band drawn alone. */
+  /** `low` and `high` leave out 2% at each end; `drawn` marks the band drawn alone. */
   columns: { low: string; high: string; mean: string; drawn: string };
-  /** What the button says that draws a band as red, green or blue. */
   bandAs: (band: number, channel: 0 | 1 | 2) => string;
-  /** What the button says that draws a band alone. */
   bandAlone: (band: number) => string;
   measures: { min: string; max: string; mean: string; std: string };
-  /** The heading of what is measured of a band. */
   statistics: string;
   /** Said of what is measured: it is of a sample of the raster, not of every pixel. */
   sampled: string;
@@ -63,16 +51,10 @@ export type PreviewText = {
   nth: (position: string, total: string) => string;
   /** The rows a page of the table holds; all three are counts as the locale writes them. */
   rows: (first: string, last: string, total: string) => string;
-  /** Moves the map to where the picked feature is. */
   reach: string;
   previousPage: string;
   nextPage: string;
-  /** What the rows of the info tab are called. */
   info: { layer: string; geometry: string; features: string; fields: string; size: string; bands: string };
-  /**
-   * The headings of the information of a layer or a raster, the corners its extent is given by, the columns of its
-   * table of fields or of bands, how many overviews a raster has, and the size of its pixels with the word for metres.
-   */
   about: {
     overview: string;
     place: string;
@@ -88,11 +70,8 @@ export type PreviewText = {
     metres: string;
   };
   /**
-   * What a raster has no data by, under that title: what is said where its file declares no value, of a value it
-   * declares, of the value the preview takes for no data besides and of what that changes, the button to add one,
-   * the field it is typed in and what takes it; what takes it back; and the hint of a border of no data the file does
-   * not declare, `share` of the pixels at the `least` end of the values or the greatest, with what takes the value
-   * for no data and what says it is not one.
+   * `suspect` hints at a border of no data the file does not declare, `share` of the pixels at the `least` end of the
+   * values or the greatest.
    */
   blank: {
     title: string;
@@ -396,7 +375,7 @@ const TEXT: { en: PreviewText } & Partial<Record<Locale, PreviewText>> = {
 
 export const previewText = (locale: Locale): PreviewText => TEXT[locale] ?? TEXT.en;
 
-/** A longitude and a latitude as a map reads them out, in every language, to the ten metres or so that four decimals tell apart. */
+/** In every language, to the ten metres or so that four decimals tell apart. */
 export const placeText = (longitude: number, latitude: number): string =>
   `${Math.abs(longitude).toFixed(4)}°${longitude < 0 ? 'W' : 'E'}, ${Math.abs(latitude).toFixed(4)}°${latitude < 0 ? 'S' : 'N'}`;
 

@@ -10,12 +10,11 @@ import drawKitSource from './drawKit.js?raw';
 
 /**
  * What a page in the chat that draws a map gets before its own scripts: MapLibre as the global `maplibregl`, from the
- * app's own copy, so a map draws offline; `geocode.vector` and `geocode.raster`, which read data through the chat
- * (pageMaps.ts), and `geocode.basemap`, the app's basemap read the same way; `geocode.draw` and `geocode.select`, which have the user
- * draw or select on the map and send it as the page's answer (drawKit.js); and a line at the top of the page that shows what went
- * wrong, titled in the interface's language (self.geocodeKitText and self.geocodeKitConfig, set before the kit by pageMaps.ts). Loaded only for such a page, as it weighs what MapLibre
- * does. The agent reads how to use them in packages/web/server/geocode/map-pages.ts, and draw and select in
- * packages/web/server/lib/agent-tool/runtime.ts (RENDER_PAGE_AWAIT_DESCRIPTION); change them together.
+ * app's own copy, so a map draws offline; `geocode.vector`, `geocode.raster` and `geocode.basemap`, read through the
+ * chat (pageMaps.ts); `geocode.draw` and `geocode.select` (drawKit.js); and a line at the top of the page that shows
+ * what went wrong. Loaded only for such a page, as it weighs what MapLibre does. The agent reads how to use them in
+ * packages/web/server/geocode/map-pages.ts, and draw and select in packages/web/server/lib/agent-tool/runtime.ts
+ * (RENDER_PAGE_AWAIT_DESCRIPTION); change them together.
  */
 
 // As a string in a script: `</` could close the script it stands in.
@@ -133,7 +132,6 @@ out.width=g.width;out.height=g.height;out.coordinates=g.coordinates;if(g.palette
 
 let kit: string | undefined;
 
-/** The script a map page gets, made once. */
 export const pageMapKit = (): string => {
   // The drawing kit as it is written; only a `</script` could end its element early.
   kit ??= `<script>${asClassicScript(maplibreSource)}</script><script>${drawKitSource.replaceAll('</script', '<\\/script')}</script><script>${BRIDGE}</script>`;

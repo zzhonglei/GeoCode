@@ -26,8 +26,8 @@ afterAll(() => {
   useUIStore.setState({ sessionWorkEnabled: false, sessionWorkAutoDoneDays: 0 });
 });
 
-// Guards against In work's automatic Done, new in v2.8.2, taking a session whose only work is an Earth Engine run: the run
-// can take hours, and the session's turn has ended long before.
+// Guards against In work's automatic Done taking a session whose only work is an Earth Engine run: the run can take
+// hours, and the session's turn has ended long before.
 test('GeoCode: a session with an Earth Engine run in the background stays in work', async () => {
   await readHostBlockingRequestsSnapshot(async () => ({ sessions: {}, pending: {}, serverTime: NOW }), () => null);
   useGlobalSessionsStore.getState().applySnapshot([session], []);

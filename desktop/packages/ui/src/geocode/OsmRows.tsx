@@ -102,7 +102,6 @@ const Notes: React.FC<{ notes: readonly Note[] }> = ({ notes }) => (
   </>
 );
 
-/** A button that unfolds what was folded away. */
 const More: React.FC<{ label: string; onClick: () => void }> = ({ label, onClick }) => (
   <button
     type="button"
@@ -257,7 +256,7 @@ const Steps: React.FC<{ steps: readonly StepRow[] }> = ({ steps }) => (
   </div>
 );
 
-/** The file a download wrote: its name and folder, each layer's features, how current the data is and its columns. */
+/** The file a download wrote. */
 const Written: React.FC<{ file: FileCard }> = ({ file }) => (
   <>
     <div className="flex min-w-0 items-center gap-2 px-1.5 py-1">
@@ -285,10 +284,7 @@ const Written: React.FC<{ file: FileCard }> = ({ file }) => (
   </>
 );
 
-/**
- * A search's or a look's row: the OSM logo, the tool's title, dimmed while the call runs and red once it failed, what
- * it is about, and what it waits for when it does; once it has ended, it opens to a panel of its own.
- */
+/** A search's or a look's row: once it has ended, it opens to a panel of its own. */
 const OsmCallRow: React.FC<{
   part: ToolPart;
   title: string;
@@ -435,8 +431,8 @@ const OsmProbeRow: React.FC<{ part: ToolPart }> = ({ part }) => {
 };
 
 /**
- * A download's row, as qgisrun's: the OSM logo and GeoAgent's label; while it runs, its step and the time so far,
- * opening to every step; once done, how many features it wrote, opening to its file or to why there is none.
+ * A download's row, as qgisrun's: while it runs it opens to every step; once done, to its file or to why there is
+ * none.
  */
 const OsmDownloadRow: React.FC<{ part: ToolPart }> = ({ part }) => {
   const locale = useI18nStore((state) => state.locale);

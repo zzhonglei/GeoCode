@@ -11,7 +11,6 @@ const OUTPUT_WAIT_MS = 500;
 const isId = (value) => Number.isInteger(value) && value > 0;
 const isText = (value) => String(value) === value;
 
-// Resolves with the promise's value, or with 'timeout' once ms have passed.
 const within = (promise, ms) => new Promise((resolve) => {
   const timer = setTimeout(() => resolve('timeout'), ms);
   promise.then((value) => {
@@ -217,7 +216,6 @@ export const createSupervisor = ({
     }, readyTimeoutMs);
   };
 
-  /** Resolves with the engine's response; rejects when the engine is not there to answer. */
   const request = (method, params, { signal, onProgress } = {}) => new Promise((resolve, reject) => {
     if ((phase !== 'starting' && phase !== 'ready') || !child) {
       reject(new Error(failure ? `GeoEngine is not available: ${failure.message}` : 'GeoEngine is not running.'));

@@ -415,7 +415,7 @@ const BtwMessages: React.FC<{
     const { t } = useI18n();
     const runtimeKey = React.useSyncExternalStore(subscribeRuntimeEndpointChanged, getRuntimeKey, getRuntimeKey);
     useDropSettledFormDrafts({ sessionId: sessionRef.btwSessionId, directory: sessionRef.directory }, data.sessionForms, data.sessionRecoveredQuestions, runtimeKey);
-    // --- GeoCode: publishes the panel's runs of geo tool calls, as the chat's turns do, so side-by-side calls show as one row ---
+    // --- GeoCode: side-by-side geo tool calls show as one row, as in the chat ---
     const showReasoningTraces = useUIStore((state) => state.showReasoningTraces);
     usePublishGeoToolRuns(data.messageRecords, showReasoningTraces, data.sessionIsWorking);
     // --- /GeoCode ---

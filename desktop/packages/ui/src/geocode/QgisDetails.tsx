@@ -53,7 +53,6 @@ export const LightPill: React.FC<{ light: Light | undefined; text: QgisText }> =
   light ? <SettingsCardPill tone={TONE[light]}>{text.lights[light]}</SettingsCardPill> : null
 );
 
-/** The QGIS settings page: what is in use and how it is, its check, what GeoCode uses it for, and every QGIS found. */
 export const QgisDetails: React.FC<{ status: QgisView | undefined; revision: number; onBack: () => void }> = ({ status, revision, onBack }) => {
   const { locale } = useI18n();
   const text = qgisText(locale);
@@ -193,7 +192,6 @@ const locationOf = (status: QgisView | undefined) => {
   return status.diagnostics.file ?? status.diagnostics.app ?? status.diagnostics.path;
 };
 
-/** The QGIS in use, named by its release and its release's name, its location, and three facts once it is ready. */
 const Overview: React.FC<{ status: QgisView | undefined; listedVersion: string | undefined; text: QgisText; onRecheck: () => void }> = ({
   status,
   listedVersion,
@@ -321,7 +319,6 @@ const stepsOf = (status: QgisView | undefined, text: QgisText): { mark: Mark; de
   });
 };
 
-/** The check as GeoEngine makes it, step by step, with what it found or why it stopped on the line under it. */
 const Check: React.FC<{ status: QgisView | undefined; text: QgisText }> = ({ status, text }) => {
   const steps = stepsOf(status, text).map((step, i) => ({ ...step, name: text.steps[i] }));
   const shown = status?.status ?? 'unconfigured';
@@ -336,7 +333,6 @@ const Check: React.FC<{ status: QgisView | undefined; text: QgisText }> = ({ sta
   );
 };
 
-/** What the agent does with QGIS, one tile for each of its tools. */
 const usesOf = (text: QgisText): Use[] => [
   { key: 'lookup', icon: 'book-open', tool: 'qgisdoc', ...text.uses.lookup },
   { key: 'run', icon: 'play', tool: 'qgisrun', ...text.uses.run },

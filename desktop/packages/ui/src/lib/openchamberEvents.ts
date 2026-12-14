@@ -536,7 +536,7 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
     return;
   }
 
-  // --- GeoCode: GeoEngine's statuses, see geocode/GeoStatusButtons.tsx; folders changed on disk, see geocode/files/useGeoFolderWatch.ts ---
+  // --- GeoCode: GeoEngine's statuses, and folders changed on disk ---
   if (envelope.type === GEO_STATUS_EVENT) {
     const parsed = geoStatusEventSchema.safeParse(envelope.properties);
     if (parsed.success) for (const listener of listeners) listener({ type: 'geo-status', ...parsed.data });

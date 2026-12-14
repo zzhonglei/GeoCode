@@ -1,6 +1,5 @@
 /**
- * The files that open as a map, by the names such files go by, with their format: it picks a file's icon and the
- * sidecars that belong to it. The reader opens only the formats these name: DRIVERS in
+ * The files that open as a map, with their format. The reader opens only the formats these name: DRIVERS in
  * geoengine/python/geocodekit/preview/_source.py lists them by their drivers. GeoJSON is among them though it is text:
  * as text, a file is not opened past a size that geographic data often has.
  */

@@ -8,7 +8,6 @@ import { geoPermissionLabel } from './geo-permissions.js';
 const geocode = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'ui', 'src', 'geocode');
 const source = (file) => fs.readFileSync(path.join(geocode, file), 'utf8');
 
-/** The quoted names in the list a pattern finds. */
 const names = (text, pattern) => [...text.match(pattern)[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
 
 describe('GeoCode: geo permission notifications', () => {

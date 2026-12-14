@@ -33,7 +33,6 @@ const VECTOR_DEPTH = 20;
 const BACK = 500;
 // The deepest a feature is zoomed to: a point has no size to fit the map to.
 const REACH_DEPTH = 17;
-// The map's layers that draw each of a vector layer's forms.
 const DRAWN_AS = { points: ['point'], lines: ['line', 'small-line'], polygons: ['fill', 'outline', 'thin-polygon', 'small-polygon'] } satisfies Record<Form, readonly string[]>;
 
 const show = (map: MapLibreMap, shown: readonly Form[]) => {
@@ -43,9 +42,8 @@ const show = (map: MapLibreMap, shown: readonly Form[]) => {
 };
 
 /**
- * Draws a raster from these tiles, as the `order`th drawing of it, over those before it, which go once this one is
- * whole: taken away first, they would leave the map blank until its tiles came. `latest` says which drawing is the
- * last, by then.
+ * Draws a raster over the drawings before it, which go once this one is whole: taken away first, they would leave the
+ * map blank until its tiles came. `latest` says which drawing is the last, by then.
  */
 const drawRaster = (map: MapLibreMap, order: number, tiles: string, resolution: number | null, bounds: GeoBounds, latest: () => number) => {
   const id = `raster-${order}`;
@@ -62,7 +60,7 @@ const drawRaster = (map: MapLibreMap, order: number, tiles: string, resolution: 
   });
 };
 
-/** Marks the pixel of these corners over the raster: its edge, and a dot at its middle for where it is too small to see. */
+/** The pixel's edge, and a dot at its middle for where it is too small to see. */
 const markPixel = (map: MapLibreMap, corners: readonly (readonly [number, number])[] | null) => {
   for (const layer of ['pixel-edge', 'pixel-dot']) {
     if (map.getLayer(layer)) map.removeLayer(layer);
@@ -85,7 +83,6 @@ const markPixel = (map: MapLibreMap, corners: readonly (readonly [number, number
   map.addLayer({ id: 'pixel-dot', type: 'circle', source: 'pixel', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': MARK, 'circle-radius': 3, 'circle-stroke-color': MARK_EDGE, 'circle-stroke-width': 1.5 } });
 };
 
-/** Marks the one feature these tiles are of, over all the map draws; nothing with no tiles. */
 const mark = (map: MapLibreMap, tiles: string | null) => {
   for (const layer of map.getStyle().layers) {
     if ('source' in layer && layer.source === 'mark') map.removeLayer(layer.id);
@@ -139,13 +136,11 @@ const GeoMap: React.FC<{
   bounds: GeoBounds;
   /** Those of a vector layer's points, lines and polygons that are drawn, and so can be clicked. */
   shown: readonly Form[];
-  /** The number of the feature that is picked, which the map marks. */
   marked: number | null;
   /** How a raster is drawn, none while that is left to the reader. */
   look: GeoLook | null;
   /** A value a raster's bands are taken to have no data by besides their own, none where the preview takes none. */
   blank: number | null;
-  /** The pixel of a raster that is clicked, which the map marks. */
   pixel: FoundPixel | null;
   /** A raster was clicked: the pixel under the click, or none where the raster does not reach. */
   onPixel: (found: FoundPixel | null) => void;
@@ -156,9 +151,8 @@ const GeoMap: React.FC<{
   onPick: (found: FoundFeature | null) => void;
   /** Where the pointer is over the map, as a longitude and a latitude, or that it has left. */
   onPointer: (at: readonly [number, number] | null) => void;
-  /** A tile was refused, with the code it was refused with. */
   onRefused: (code: string) => void;
-  /** What a click was to find could not be read, with the code it was refused with. */
+  /** What a click was to find could not be read. */
   onMissed: (code: string) => void;
   /** The map could not be made at all, as on a computer without WebGL. */
   onFailed: () => void;
@@ -170,7 +164,6 @@ const GeoMap: React.FC<{
   const room = React.useRef<HTMLDivElement>(null);
   const container = React.useRef<HTMLDivElement>(null);
   const made = React.useRef<MapLibreMap | null>(null);
-  // Holds, for as long as there is a map, what sends it back to where the whole of the data shows.
   const back = React.useRef<(() => void) | null>(null);
   // The map is made once for the data it shows; what it tells goes to whoever listens now, and a click looks among
   // what is shown now.
@@ -215,12 +208,10 @@ const GeoMap: React.FC<{
         container: within,
         style: basemap ?? { version: 8, sources: {}, layers: [] },
         ...(before && !before.whole ? { center: before.center, zoom: before.zoom } : { bounds, fitBoundsOptions: { padding: 24 } }),
-        // The basemap's credit, written small in the corner; none without it.
         attributionControl: basemap ? { compact: false } : false,
         // Sized below, once its room has stopped changing: drawn whole again for every frame of a panel sliding,
-        // it would make the slide drop frames. Meanwhile it stays as it was drawn, centred in its room, whose moving
-        // edges cover and uncover it; a map that follows its room keeps its centre in the same way, so nothing
-        // jumps when it is drawn again.
+        // it would make the slide drop frames. Meanwhile it stays centred in its room, so nothing jumps when it is
+        // drawn again.
         trackResize: false,
         dragRotate: false,
         pitchWithRotate: false,
@@ -232,10 +223,8 @@ const GeoMap: React.FC<{
     map.touchZoomRotate.disableRotation();
     made.current = map;
     reach.current = (to) => map.fitBounds(to, { padding: 48, maxZoom: REACH_DEPTH });
-    // Whether the map shows the whole of the data: as it is made, unless it is made where another was looked at,
-    // and until it is next moved. While it does, it is fitted again to each size it is given: the panel under it
-    // opens at a click and takes a third of its room, and the whole of the data fitted to the room before would
-    // then be cut off, and not be where the button that shows all of it leads.
+    // Whether the map shows the whole of the data, until it is next moved. While it does, it is fitted again to each
+    // size it is given: the panel under it opens at a click and takes a third of its room, cutting the data off.
     let whole = !before || before.whole;
     // In `moving` milliseconds; at once when its size has changed, which is no move to follow.
     const fitWhole = (moving: number) => {
@@ -290,9 +279,7 @@ const GeoMap: React.FC<{
         });
         return;
       }
-      // A vector tile's layers: polygons, lines and points as they are, and a dot for each line and polygon too small
-      // to be seen as one at the tile's zoom. Their names are given by `tile` in
-      // geoengine/python/geocodekit/preview/_cut.py; `mark` reads them too.
+      // The tile's layers are named by `tile` in geoengine/python/geocodekit/preview/_cut.py; `mark` reads them too.
       // Asked of every tile in view, not only those within the bounds: a file's own record of its extent may be out of
       // date, and what lies outside it would never be drawn.
       map.addSource('data', { type: 'vector', tiles: [tiles], maxzoom: VECTOR_DEPTH });
@@ -307,7 +294,6 @@ const GeoMap: React.FC<{
       show(map, showing.current);
       mark(map, marking.current === null ? null : tileAddress(target, description.stamp, { fid: marking.current }));
       map.on('click', (event) => {
-        // With nothing shown there is nothing to click.
         if (showing.current.length === 0) return;
         const click = (clicks += 1);
         const at = MercatorCoordinate.fromLngLat(event.lngLat.wrap());

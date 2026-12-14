@@ -56,10 +56,7 @@ function ThreeLines({ columns, rows, numeric }: { columns: string[]; rows: Row[]
 // Sums of areas or shares carry float noise, as 0.1 + 0.2 does.
 const sum = (values: number[]) => Number(values.reduce((total, value) => total + value, 0).toPrecision(12));
 
-/**
- * A confusion matrix, completed with its totals, the accuracies by class and overall, and kappa. null until its rows
- * make one, as a streaming block's last row does not yet.
- */
+/** null until its rows make a confusion matrix, as a streaming block's last row does not yet. */
 function matrixRows(written: string[], rows: Cell[][], text: UiBlockText) {
   const matrix = matrixOf(written, rows);
   if (!matrix) return null;
@@ -94,7 +91,6 @@ export function Table({ props: value }: { props: BlockValue }) {
     if (!matrix) return null;
     return <ThreeLines columns={matrix.columns} rows={matrix.rows} numeric={matrix.columns.map((_, index) => index > 0)} />;
   }
-  // A column is numeric when every row gives it a number.
   const numeric = table.columns.map((_, index) => table.rows.length > 0 && table.rows.every((row) => number.safeParse(row[index]).success));
   return <ThreeLines columns={table.columns} rows={table.rows.map((cells) => ({ cells }))} numeric={numeric} />;
 }

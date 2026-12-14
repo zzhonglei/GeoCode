@@ -31,7 +31,6 @@ export type OsmText = {
   downloadFeatures: string;
   /** The permission card's summary of what each tool asks to do. */
   asks: Record<'osmsearch' | 'osmprobe' | 'osmgetobjects' | 'osmgetfeatures', string>;
-  /** The lines of the tools' permission cards. */
   card: {
     objects: string;
     tags: string;

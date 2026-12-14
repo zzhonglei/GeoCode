@@ -56,7 +56,7 @@ export type VectorDescription = Extract<GeoDescription, { kind: 'vector' }>;
 export type RasterDescription = Extract<GeoDescription, { kind: 'raster' }>;
 export type GeoBounds = NonNullable<GeoDescription['bounds']>;
 
-/** An attribute's value as it is shown: text as it is, anything else as JSON writes it; no value stays none, told from empty text. */
+/** No value stays none, told from empty text. */
 const shownValue = z.union([z.string(), z.null(), z.unknown().transform((value) => JSON.stringify(value))]);
 
 const foundSchema = z.object({
@@ -96,10 +96,7 @@ const statisticsSchema = z.object({
     bands: z.array(measuredSchema.nullable()),
     /** What one band may be coloured through, each the colours it passes from its low end to its high. */
     ramps: z.record(z.string(), z.array(z.string())),
-    /**
-     * The classes of a band that has them, which it is drawn by unless the preview names a ramp: each with its
-     * colour and the share of the raster that is of it.
-     */
+    /** The classes of a band that has them, which it is drawn by unless the preview names a ramp. */
     classes: z.array(z.object({ value: z.number(), color: z.array(z.number()), share: z.number(), name: z.string().nullable() })).optional(),
     /** The classes' shares are of a sample of the raster, which is too large to count through. */
     sampled: z.boolean().optional(),
@@ -115,9 +112,8 @@ export type GeoStatistics = z.infer<typeof statisticsSchema>['statistics'];
 export type Measured = z.infer<typeof measuredSchema>;
 
 /**
- * How the preview has a raster drawn, where it does not leave that to the reader: its bands, numbered from one, the
- * values each is drawn between, without which they are drawn as they are, and the ramp one band is coloured through,
- * or BY_CLASS in its place, `reversed` to run it from its high end to its low.
+ * How the preview has a raster drawn: its bands, numbered from one, the values each is drawn between, without which
+ * they are drawn as they are, and the ramp one band is coloured through, or BY_CLASS in its place.
  */
 export type GeoLook = { bands: number[]; ranges?: [number, number][]; ramp?: string; reversed?: boolean };
 
@@ -145,7 +141,6 @@ const pixelSchema = z.object({
 
 export type FoundPixel = NonNullable<z.infer<typeof pixelSchema>['pixel']>;
 
-/** A page of a layer's table: the row it begins at, and the numbers and the values of its features, a row each. */
 const rowsSchema = z.object({ offset: z.number(), fids: z.array(z.number()), rows: z.array(z.array(shownValue)) });
 
 export type GeoRows = z.infer<typeof rowsSchema>;
@@ -161,7 +156,6 @@ export const refusalCode = async (response: Response): Promise<string> =>
 /** A refusal carries the reader's code for it, which the preview words; it is never read as an empty answer. */
 export type Outcome<T> = { ok: true; value: T } | { ok: false; code: string };
 
-/** A dataset, or one layer of it, as the routes are told which. */
 export type Target = { path: string; layer?: string };
 
 const targetQuery = (target: Target): string => {
@@ -199,27 +193,23 @@ export const findGeoFeature = (target: Target, stamp: string, fid: number): Prom
 export const readGeoRows = (target: Target, stamp: string, row: number, signal?: AbortSignal): Promise<Outcome<GeoRows>> =>
   request(`${PREVIEW_PATH}/rows?${targetQuery(target)}&stamp=${encodeURIComponent(stamp)}&row=${row}`, rowsSchema, signal);
 
-/**
- * A value the raster's bands are taken to have no data by besides their own, as an address asks for it: encoded, as
- * the `+` of a value written with its power of ten, as -3.4e+38 is, would else be read as a space.
- */
+/** Encoded: the `+` of a value written with its power of ten, as -3.4e+38 is, would else be read as a space. */
 const blankQuery = (blank: number | null): string => (blank === null ? '' : `&blank=${encodeURIComponent(blank)}`);
 
-/** The raster's pixel at a place in the map's plane, or none where the raster does not reach; a band holding `blank` has no data there. */
+/** None where the raster does not reach; a band holding `blank` has no data there. */
 export const readGeoPixel = (target: Target, stamp: string, at: { x: number; y: number }, blank: number | null): Promise<Outcome<FoundPixel | null>> =>
   request(`${PREVIEW_PATH}/pixel?${targetQuery(target)}&stamp=${encodeURIComponent(stamp)}&x=${at.x}&y=${at.y}${blankQuery(blank)}`, pixelSchema)
     .then((outcome) => (outcome.ok ? { ok: true, value: outcome.value.pixel } : outcome));
 
-/** What a raster's bands measure, without the value `blank` where the preview takes one for no data, and what it may be drawn with. */
+/** What a raster's bands measure without the value `blank`, and what it may be drawn with. */
 export const readGeoStatistics = (target: Target, stamp: string, blank: number | null, signal?: AbortSignal): Promise<Outcome<GeoStatistics>> =>
   request(`${PREVIEW_PATH}/statistics?${targetQuery(target)}&stamp=${encodeURIComponent(stamp)}${blankQuery(blank)}`, statisticsSchema, signal)
     .then((outcome) => (outcome.ok ? { ok: true, value: outcome.value.statistics } : outcome));
 
 /**
  * The address of the tiles of the data under `stamp`, with the tile's own numbers left for the map to fill in. With
- * `fid`, the tiles are of that one feature alone; with `look`, a raster's are drawn as it says, and with `blank`,
- * without the pixels all its bands drawn hold that value in. They come last: tiles are told apart by how their
- * addresses begin.
+ * `fid`, the tiles are of that one feature alone. `fid`, `look` and `blank` come last: tiles are told apart by how
+ * their addresses begin.
  */
 export const tileAddress = (target: Target, stamp: string, asked: { fid?: number; look?: GeoLook | null; blank?: number | null } = {}): string => {
   const fid = asked.fid === undefined ? '' : `&fid=${asked.fid}`;
@@ -255,8 +245,8 @@ const gridSchema = z.object({
 export type GeoGrid = z.infer<typeof gridSchema>;
 
 /**
- * A raster's values on a grid of the map's plane, for a page in the chat: the grid's size, corners and class colours,
- * and the bands' 32-bit floats, read from the body the grid route in web/server/geocode/geo-preview.ts writes.
+ * A raster's values on a grid of the map's plane, for a page in the chat, as 32-bit floats: read from the body the
+ * grid route in web/server/geocode/geo-preview.ts writes.
  */
 export const readGeoGrid = async (target: Target, bands: readonly number[]): Promise<{ ok: true; grid: GeoGrid; bytes: ArrayBuffer } | PageRefusal> => {
   const read = await forPage(`${PREVIEW_PATH}/grid?${targetQuery(target)}&bands=${encodeURIComponent(JSON.stringify(bands))}`);

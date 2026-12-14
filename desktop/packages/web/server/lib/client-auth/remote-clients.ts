@@ -242,7 +242,7 @@ export const createRemoteClientAuthRuntime = ({ fsPromises, path, crypto, storeP
       return null;
     }
     if (isDesktopLocalClientRequest(token, req)) return { ok: true, clientId: DESKTOP_LOCAL_CLIENT_ID, sessionToken: DESKTOP_LOCAL_CLIENT_ID, client: desktopLocalClient() };
-    if (closedInGeoCode()) return null; // GeoCode: the window's token alone; remote clients are closed, and a record an older build left must not let one in
+    if (closedInGeoCode()) return null; // GeoCode: remote clients are closed, even one an older build recorded
     const transport = hasRelayProvenance(req) ? 'relay' : 'direct';
     return withStoreMutation(async () => {
       const tokenHash = hashToken(token);

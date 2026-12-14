@@ -12,7 +12,6 @@ const instanceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-agent-tool-co
 
 afterAll(() => fs.rmSync(instanceDir, { recursive: true, force: true }));
 
-/** The agent tools the kernel is given for these settings. */
 const toolsGiven = async (settings) => {
   const asked = [];
   const runtime = createManagedConfigRuntime({

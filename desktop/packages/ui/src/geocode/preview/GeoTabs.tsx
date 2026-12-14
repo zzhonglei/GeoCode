@@ -10,7 +10,6 @@ import type { FoundFeature, FoundPixel, GeoDescription, GeoLook, GeoStatistics, 
 import { placeText, valueText, type PreviewText } from './previewText';
 import { bandLook, CHANNEL_NAMES, CHANNELS, classColour, drawnColour, rampColours } from './rasterLook';
 
-/** One of the panel's actions, as an icon alone: what it does is said by its label. */
 export const Action: React.FC<{ icon: IconName; label: string; disabled?: boolean; onClick: () => void }> = ({ icon, label, disabled, onClick }) => (
   <Button variant="ghost" size="xs" className="size-[1.625rem] px-0 text-muted-foreground" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
     <Icon name={icon} />
@@ -20,10 +19,7 @@ export const Action: React.FC<{ icon: IconName; label: string; disabled?: boolea
 /** A field without a value, as GIS software writes it, in every language. */
 export const NoValue: React.FC = () => <span className="italic text-muted-foreground">NULL</span>;
 
-/**
- * The feature that is picked: which of the layer's `total` it is and its attributes, or what to do to pick one.
- * `onReach` moves the map to it, where there is a map and the feature has a place on it.
- */
+/** `onReach` moves the map to the feature, where there is a map and the feature has a place on it. */
 export const FeatureTab: React.FC<{ picked: FoundFeature | null; total: number; text: PreviewText; onReach?: () => void }> = ({ picked, total, text, onReach }) => {
   if (!picked) return <div className="p-3 typography-meta text-muted-foreground">{text.pickHint}</div>;
   const locale = getCurrentIntlLocale();
@@ -57,14 +53,12 @@ const roundedPast = (value: number): number => {
   return Math.ceil(value / step) * step;
 };
 
-// The spectral profile's drawing, in the units it is drawn in: its width and height, and the room left of it for the
-// scale's values and under it for the bands' numbers.
+// The spectral profile's drawing, in the units it is drawn in.
 const PROFILE = { width: 300, height: 118, left: 44, right: 8, top: 6, bottom: 18 };
 
 /**
- * A pixel's values band after band as a line, broken at a band without data there, on a scale from none, or the
- * least of them where that is less, to the greatest; the bands drawn are marked as the map draws them, in red, green
- * and blue, or as the band drawn alone is marked in the table of bands.
+ * A pixel's values band after band as a line, on a scale from none, or the least of them where that is less, to the
+ * greatest; the bands drawn are marked as the map draws them.
  */
 const Profile: React.FC<{ values: readonly (number | null)[]; drawn: readonly number[]; composite: boolean; text: PreviewText }> = ({ values, drawn, composite, text }) => {
   const locale = getCurrentIntlLocale();
@@ -110,24 +104,19 @@ const Profile: React.FC<{ values: readonly (number | null)[]; drawn: readonly nu
   );
 };
 
-/** That a band is drawn as red, green or blue, as a square of that colour with its letter. */
 const ChannelMark: React.FC<{ channel: 0 | 1 | 2 }> = ({ channel }) => (
   <span className="inline-flex size-4 items-center justify-center rounded font-mono text-[0.625rem] font-semibold text-white" style={{ backgroundColor: CHANNELS[channel] }}>
     {CHANNEL_NAMES[channel]}
   </span>
 );
 
-/** A colour as a square of it, as a ramp's or a class's colours are shown. */
 const Swatch: React.FC<{ colour: string; label: string }> = ({ colour, label }) => (
   <span role="img" aria-label={label} title={label} className="inline-block size-3.5 shrink-0 rounded-[0.1875rem] border border-edge-muted align-middle" style={{ backgroundColor: colour }} />
 );
 
 /**
- * The pixel that is clicked: where it is in the raster's grid and in the raster's own coordinates; its values band
- * after band as a line, where there are several; and each band's value as the file holds it, the bands drawn marked
- * as the map draws them, a band drawn alone by the colour its value is drawn in and the name of its class where it
- * has one. Or what to do to click one. `statistics` say what a band is drawn through, once measured; `look` is how
- * the preview has the raster drawn, none where that is left to the reader. In two columns where the panel is wide.
+ * `statistics` say what a band is drawn through, once measured; `look` is how the preview has the raster drawn, none
+ * where that is left to the reader.
  */
 export const PixelTab: React.FC<{ pixel: FoundPixel | null; description: RasterDescription; statistics: GeoStatistics | null; look: GeoLook | null; text: PreviewText }> = ({ pixel, description, statistics, look, text }) => {
   if (!pixel) return <div className="p-3 typography-meta text-muted-foreground">{text.pixelHint}</div>;
@@ -136,7 +125,6 @@ export const PixelTab: React.FC<{ pixel: FoundPixel | null; description: RasterD
   const coordinate = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: Math.abs(value) < 1000 ? 6 : 2 });
   const drawn = look?.bands ?? description.shown;
   const composite = drawn.length > 1;
-  // How the map shows a value of the band drawn alone: in the colour it is drawn in, and as its class where it has one.
   const shownAs = (number: number, value: number): React.ReactNode => {
     const band = statistics?.bands[number - 1];
     if (!statistics || !band) return null;
@@ -209,9 +197,8 @@ export const PixelTab: React.FC<{ pixel: FoundPixel | null; description: RasterD
 };
 
 /**
- * A field's or a band's type by GDAL's name for it, coloured as code is coloured by kind, so that the numbers stand
- * out among the text at a glance: text, whole numbers, other numbers and dates; any other type, such as a band of
- * complex numbers, in grey.
+ * Coloured as code is coloured by kind, so that the numbers stand out among the text at a glance; any other type,
+ * such as a band of complex numbers, in grey.
  */
 const TYPE_COLOURS = new Map([
   ['String', 'var(--syntax-string)'],
@@ -236,7 +223,6 @@ const FieldType: React.FC<{ type: string }> = ({ type }) => (
   </span>
 );
 
-/** A part of a tab under its title, and what is chosen in it at the title's end where it says so. */
 export const Section: React.FC<{ title: string; aside?: React.ReactNode; children: React.ReactNode }> = ({ title, aside, children }) => (
   <section className="min-w-0">
     <h4 className="mb-1 flex justify-between gap-3 font-medium text-muted-foreground">
@@ -247,7 +233,6 @@ export const Section: React.FC<{ title: string; aside?: React.ReactNode; childre
   </section>
 );
 
-/** Labels and their values, a pair a line, a long value wrapping under itself. */
 const Pairs: React.FC<{ pairs: readonly (readonly [string, React.ReactNode])[] }> = ({ pairs }) => (
   <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
     {pairs.map(([label, value]) => (
@@ -259,7 +244,6 @@ const Pairs: React.FC<{ pairs: readonly (readonly [string, React.ReactNode])[] }
   </div>
 );
 
-/** Where the data lies: its coordinate system, by name and code, and the corners of its extent. */
 const Place: React.FC<{ description: GeoDescription; text: PreviewText }> = ({ description, text }) => {
   const bounds = description.bounds;
   return (
@@ -284,10 +268,6 @@ const Place: React.FC<{ description: GeoDescription; text: PreviewText }> = ({ d
   );
 };
 
-/**
- * What a vector layer is: an overview, its coordinate system and extent, and its fields as a table, in two columns
- * where the panel is wide enough and one under the other where it is not.
- */
 const VectorInfo: React.FC<{ description: VectorDescription; text: PreviewText }> = ({ description, text }) => {
   const locale = getCurrentIntlLocale();
   const forms = description.forms
@@ -334,10 +314,6 @@ const VectorInfo: React.FC<{ description: VectorDescription; text: PreviewText }
   );
 };
 
-/**
- * The size of a raster's pixels as its file has it, across and down, in its unit: metres and degrees as the locale
- * writes them, any other unit by GDAL's name for it.
- */
 const cellText = (cell: NonNullable<RasterDescription['cell']>, text: PreviewText, locale: string): string => {
   const [across, down] = [valueText(cell.width, locale), valueText(cell.height, locale)];
   if (cell.unit === 'degree') return `${across}° × ${down}°`;
@@ -345,11 +321,6 @@ const cellText = (cell: NonNullable<RasterDescription['cell']>, text: PreviewTex
   return unit ? `${across} × ${down} ${unit}` : `${across} × ${down}`;
 };
 
-/**
- * What a raster is: an overview, its coordinate system and extent, and its bands as a table, with the colour each
- * holds as the file says, its value of no data and `blank`, the one the preview takes for no data besides, and the
- * bands drawn marked as the map draws them; laid out as a vector layer's is. `drawn` is the bands it is drawn from.
- */
 const RasterInfo: React.FC<{ description: RasterDescription; drawn: readonly number[]; blank: number | null; text: PreviewText }> = ({ description, drawn, blank, text }) => {
   const locale = getCurrentIntlLocale();
   const composite = drawn.length > 1;
@@ -420,8 +391,8 @@ const RasterInfo: React.FC<{ description: RasterDescription; drawn: readonly num
 };
 
 /**
- * What the data is, at more length than the line above the map has room for. `drawn` is the bands a raster is drawn
- * from, where the preview has chosen them; `blank` is a value it takes for no data besides the bands' own.
+ * `drawn` is the bands a raster is drawn from, where the preview has chosen them; `blank` is a value it takes for no
+ * data besides the bands' own.
  */
 export const InfoTab: React.FC<{ description: GeoDescription; text: PreviewText; drawn?: readonly number[]; blank?: number | null }> = ({ description, text, drawn, blank }) =>
   description.kind === 'vector'

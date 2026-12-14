@@ -84,9 +84,8 @@ const reports = (status: BasemapStatus, change: BasemapChange) =>
   && (change.tianditu?.layer === undefined || status.tianditu.layer === change.tianditu.layer);
 
 /**
- * The basemap's settings page: every basemap and every style of one in a list, each row as tall as the others, and the
- * world as the chosen one draws it below. Tianditu's key and a custom address are set in dialogs, so the list never
- * grows; what keeps the basemap from being drawn is laid over the preview.
+ * The basemap's settings page: each row as tall as the others. Tianditu's key and a custom address are set in dialogs,
+ * so the list never grows; what keeps the basemap from being drawn is laid over the preview.
  */
 export const BasemapDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { locale } = useI18n();
@@ -199,7 +198,6 @@ export const BasemapDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   );
 };
 
-/** A row of the list: the radio, the name over one line, and what the basemap is set with on the right. */
 const Row: React.FC<{
   source: Source;
   status: BasemapStatus | undefined;
@@ -459,7 +457,6 @@ const KeyDialog: React.FC<{ open: boolean; text: BasemapText; onClose: () => voi
   );
 };
 
-/** A custom basemap's address and credit, starting from those set. */
 const CustomDialog: React.FC<{
   open: boolean;
   current: BasemapStatus['custom'];

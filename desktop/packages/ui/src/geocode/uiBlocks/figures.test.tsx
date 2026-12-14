@@ -42,7 +42,7 @@ describe('GeoCode: Bars', () => {
   });
 
   // Guards against stacked negative parts running past the axis, and against a negative part drawn over a positive one
-  // of its category, as when every part was stacked on the one before.
+  // of its category.
   test('stacks positive parts upward and negative ones downward, the axis reaching both', async () => {
     await draw('root = Stack([b])\nb = Bars(["Loss", "Gain"], [Series("Forest", [-5, 4]), Series("Crop", [-5, -3])], "Change (km²)", false, true)');
     expect(texts().some((text) => /^[−-]10$/.test(text ?? ''))).toBe(true);

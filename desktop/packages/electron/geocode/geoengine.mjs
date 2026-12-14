@@ -12,8 +12,8 @@ import { createSupervisor } from './geoengine-supervisor.mjs';
 const MACHINE_FILE = 'machine.json';
 const TASK_GRACE_MS = 3_000;
 
-// The variables of Settings' environment page, which the kernel takes too, from the file the shell server's
-// environmentStore keeps (web/server/runtime.ts); read as the engine starts, so a change applies once the app restarts.
+// The variables of Settings' environment page, which the kernel takes too; read as the engine starts, so a change
+// applies once the app restarts.
 const settingsVariables = (log) => {
   try {
     return withoutDirectoryVariables(createEnvironmentStore({
@@ -55,7 +55,6 @@ const fork = (log) => {
     `--data=${kernelDataDir()}`,
     // And its state directory, among whose lock files the OSM tools keep when Nominatim was last asked.
     `--state=${kernelStateDir()}`,
-    // And its cache directory, where a preview keeps the overviews it makes for a large raster.
     `--cache=${kernelCacheDir()}`,
     `--basemap=${basemapPath()}`,
     // The browser MCP server and what runs it, for the kernel to start (geoengine/src/browser/index.ts).
@@ -105,7 +104,11 @@ let supervisor = null;
 let stopped = false;
 const statusListeners = new Set();
 
-/** Starts GeoEngine once per launch; onFailure runs if it cannot start or dies on its own. */
+/**
+ * Starts GeoEngine once per launch; onFailure runs if it cannot start or dies on its own. Called once the login shell's
+ * environment is merged, and before spawnLocalServer loads the shell server, whose outbound proxy rewrites NO_PROXY in
+ * this process: GeoEngine gets the NO_PROXY the user wrote, a "*" alone included (engine-proxy.mjs).
+ */
 export const startGeoEngine = ({ log, onFailure }) => {
   // A quit can come before startup gets this far.
   if (stopped) return;
@@ -118,11 +121,9 @@ export const startGeoEngine = ({ log, onFailure }) => {
   supervisor.start();
 };
 
-/** Resolves with GeoEngine's response; rejects when it is not there to answer. */
 export const geoEngineRequest = (method, params, options) =>
   supervisor ? supervisor.request(method, params, options) : Promise.reject(new Error('GeoEngine has not started.'));
 
-/** The latest status of each domain, empty until GeoEngine reports one. */
 export const geoEngineStatuses = () => supervisor?.statuses() ?? {};
 
 // Taken before GeoEngine starts too: the shell server can start first.

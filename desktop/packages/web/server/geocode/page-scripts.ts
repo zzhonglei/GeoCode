@@ -22,7 +22,6 @@ const CLASSIC = /^(?:|(?:text|application)\/(?:x-)?(?:javascript|ecmascript)|tex
 // imports or exports, which a page has nothing for, is left unchecked rather than refused.
 const MODULE_ONLY = /^\s*(?:import(?:\s*[{*'"]|\s+[\w$])|export\b)|\bimport\s*\.\s*meta\b/m;
 
-/** The script's error as the agent reads it, with its line in the page; null when it compiles. */
 const compileError = (code: string, line: number, module: boolean) => {
   const wrapped = module ? `(async function () { "use strict";\n${code}\n})` : code;
   try {
@@ -34,7 +33,6 @@ const compileError = (code: string, line: number, module: boolean) => {
   }
 };
 
-/** Refuses a page whose inline scripts do not compile, as a call the agent can fix: it hears each script's first error. */
 export const refuseBrokenPageScripts = (html: string) => {
   const errors: string[] = [];
   for (const match of html.matchAll(SCRIPT)) {

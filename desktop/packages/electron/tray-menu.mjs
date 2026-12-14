@@ -65,7 +65,7 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
         return {
           label: approvalLabel(approval, locale),
           submenu: [
-            ...(approval.reviewInApp ? [] : [ // GeoCode: a QGIS or Earth Engine run, or an OSM download, is approved only on its card, see reviewInApp in ui/src/geocode/geoTools.ts
+            ...(approval.reviewInApp ? [] : [ // GeoCode: geo runs are approved only on their card (reviewInApp)
             { label: t('allowOnce'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'once' }) },
             ...(approval.canSave ? [{ label: t('allowAlways'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'always' }) }] : []),
             { type: 'separator' },

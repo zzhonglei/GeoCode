@@ -58,7 +58,6 @@ const noticeAnswer = (notice: SyntheticMessage, { task, state }: z.infer<typeof 
 export const isGeeRunNotice = (message: Message): boolean =>
   message.role === 'synthetic' && noticeMetadata.safeParse(message.metadata).success;
 
-/** The notification that ended a call's run in the background, among a conversation's messages. */
 export const geeRunNotice = (messages: readonly Message[], callID: string) =>
   messages.find(
     (message): message is SyntheticMessage =>
@@ -178,7 +177,7 @@ export const firstShown = (statuses: readonly Status[], now: number): Shown => {
 
 /**
  * What a row shows next: the statuses not yet taken in, a new text queued and a new share done of the same text
- * updated in place, moving on to the next once the one shown has stayed its time, the shorter the more wait.
+ * updated in place, moving on to the next once the one shown has stayed its time.
  */
 export const nextShown = (shown: Shown, statuses: readonly Status[], now: number): Shown => {
   let { seq, current, idleSince } = shown;
@@ -223,11 +222,7 @@ export const rowStatus = (
   return { doing: current?.text ?? (waiting ? WAITING : undefined), percent: percent > 0 ? percent : undefined };
 };
 
-/**
- * When the row next changes by itself, as nextShown and rowStatus decide it, or nothing when no change waits: the status
- * shown moves on once it has stayed its time while others wait their turn; with no function doing anything, it gives way
- * to the wait for Earth Engine once it has stayed its time, and goes once that has lasted.
- */
+/** When the row next changes by itself, as nextShown and rowStatus decide it, or nothing when no change waits. */
 export const movesOnAt = (shown: Shown, now: number): number | undefined => {
   if (shown.queue.length) return shown.since + stayOf(shown.queue.length);
   if (shown.idleSince === undefined || shown.current === undefined) return undefined;

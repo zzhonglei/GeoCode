@@ -4,9 +4,8 @@ export type Margin = { top: number; right: number; bottom: number; left: number 
 export type Tick = { at: number; label: string };
 
 /**
- * The frame of a figure, as a paper draws one: a left and a bottom axis with ticks outward, light lines across at the
- * value ticks, and each axis titled with its quantity and unit. `horizontal` puts the value ticks on the bottom axis,
- * for bars that lie down. Its lines keep their width however much larger the figure is shown (`useZoom`).
+ * `horizontal` puts the value ticks on the bottom axis, for bars that lie down. Its lines keep their width however
+ * much larger the figure is shown (`useZoom`).
  */
 export function Axes({ width, height, margin, valueTicks, categoryTicks, valueTitle, categoryTitle, horizontal = false }: {
   width: number;

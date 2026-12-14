@@ -19,7 +19,6 @@ const draw = (source: string, complete = true) =>
 const files = (...paths: string[]) => paths.map((path) => ({ path, note: `about ${path}` }));
 const listing = (groups: ReturnType<typeof groupFiles>) => groups.map((group) => [group.folder, group.files.map((file) => file.name)]);
 
-/** Answers the stat route as `answer` says for each path, and keeps the paths asked. */
 const serve = (answer: (path: string) => Response | Promise<Response>) => {
   const asked: string[] = [];
   const realFetch = globalThis.fetch;
@@ -32,7 +31,6 @@ const serve = (answer: (path: string) => Response | Promise<Response>) => {
   };
   return { asked, restore: () => { globalThis.fetch = realFetch; } };
 };
-/** What the stat route answers: a file, nothing there with `optional`, or why it could not say. */
 type StatAnswer = { path: string; isFile: true; size: number } | { path: string; exists: false } | { error: string };
 const json = (value: StatAnswer, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 

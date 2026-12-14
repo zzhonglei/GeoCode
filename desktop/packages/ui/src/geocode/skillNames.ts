@@ -13,7 +13,6 @@ const TEXT = {
   'zh-TW': (name: string) => `「${name}」是 GeoCode 保留的名稱，請換一個。`,
 };
 
-/** Why a new skill may not take `name`, in the interface's language; null for any other name. */
 export const reservedSkillName = (name: string): string | null => {
   if (!RESERVED_SKILL_NAMES.has(name)) return null;
   const { locale } = useI18nStore.getState();

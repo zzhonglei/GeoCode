@@ -53,9 +53,8 @@ const useBrowserIcons = (status: BrowserStatus | undefined) => {
 };
 
 /**
- * The browser's settings page: what the agent browses with and how it stands, the two ways to choose between, and the
- * steps that set up the user's own browser. Every part keeps its place and height whatever the state; a change of state
- * changes colours and words, never the layout.
+ * The browser's settings page. Every part keeps its place and height whatever the state; a change of state changes
+ * colours and words, never the layout.
  */
 export const BrowserDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { locale } = useI18n();
@@ -187,7 +186,6 @@ export const BrowserDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   );
 };
 
-/** What the agent browses with in a line, its second line, and three facts below a hairline. */
 const Overview: React.FC<{
   status: BrowserStatus | undefined;
   fault: BrowserFault | undefined;
@@ -250,9 +248,8 @@ const Overview: React.FC<{
 };
 
 /**
- * One of the two ways to browse: its picture, the radio with its name, what it means, and its browsers below. The
- * picture stands outside the radio's button, whose drawings the app's buttons would fill with the text's colour; a
- * click on it chooses all the same.
+ * One of the two ways to browse. The picture stands outside the radio's button, whose drawings the app's buttons would
+ * fill with the text's colour; a click on it chooses all the same.
  */
 const Choice: React.FC<{
   chosen: boolean;

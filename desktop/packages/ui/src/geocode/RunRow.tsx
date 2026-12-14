@@ -104,10 +104,8 @@ const Log: React.FC<{ lines: readonly Line[] }> = ({ lines }) => {
 };
 
 /**
- * A run of a geo tool, as one row: its logo and what GeoAgent says the step is for, and `after` it what the run made;
- * while it runs, what it is doing, its percentage when known, and the time so far; once done, the time it took, the
- * title in the error colour when `bad`. It opens to the run's lines, and `note` under them, or to a `panel` of its
- * own that slides open.
+ * A run of a geo tool, as one row: its logo and what GeoAgent says the step is for, and `after` it what the run made.
+ * It opens to the run's lines, and `note` under them, or to a `panel` of its own that slides open.
  */
 export const RunRow: React.FC<{
   id: string;

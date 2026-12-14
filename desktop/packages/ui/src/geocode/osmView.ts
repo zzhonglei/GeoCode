@@ -90,10 +90,6 @@ const stateOf = (part: ToolPart) => {
   };
 };
 
-/**
- * How a call ended in an error: as the kernel kept its failure, else declined or interrupted, else in the kernel's
- * words.
- */
 const failureNote = (
   words: OsmText,
   failed: z.infer<typeof failure> | undefined,
@@ -126,8 +122,6 @@ const failureNote = (
   if (failed.code === 'not-ready') return { tone: 'error', text: words.failures.notReady };
   return { tone: 'error', text: words.failures.other };
 };
-
-// --- Search ---
 
 const candidate = z.object({
   id: z.string(),
@@ -168,7 +162,6 @@ export type Candidate = {
   readonly transit: boolean;
 };
 
-/** What a search's row shows: notes on how the search went, then its candidates, best first. */
 export const osmSearchView = (part: ToolPart, locale: Locale) => {
   const words = osmText(locale);
   const { running, error, metadata } = stateOf(part);
@@ -206,8 +199,6 @@ export const osmSearchView = (part: ToolPart, locale: Locale) => {
     candidates,
   };
 };
-
-// --- Probe ---
 
 const looked = z.union([
   z.object({
@@ -265,7 +256,6 @@ export type Counts = {
   readonly foot?: string;
 };
 
-/** What a look's row shows at `now`: what it waits on while it does; then its counts, and how it went. */
 export const osmProbeView = (part: ToolPart, locale: Locale, now: number) => {
   const words = osmText(locale);
   const { running, error, metadata } = stateOf(part);
@@ -332,8 +322,6 @@ export const osmProbeView = (part: ToolPart, locale: Locale, now: number) => {
     notes,
   };
 };
-
-// --- Downloads ---
 
 const gap = z.union([
   z.object({ part: z.array(z.number()), said: z.string() }),
@@ -437,10 +425,6 @@ const gapNote = (words: OsmText, missing: z.infer<typeof gap>): Note => {
   return { tone: 'warning', text: words.serverStopped, said: missing.said };
 };
 
-/**
- * What a download's row shows at `now`: while it runs, its step on the row and every step when opened; once it has
- * ended, how many features it wrote on the row and its file when opened, or why there is none.
- */
 export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => {
   const words = osmText(locale);
   const { running, error, metadata, end } = stateOf(part);
@@ -547,8 +531,6 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
     notes,
   };
 };
-
-// --- Permission cards ---
 
 const OSM_ID = /^[nwr]\d+$/i;
 

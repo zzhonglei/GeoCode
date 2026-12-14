@@ -28,7 +28,6 @@ const widthOf = (value: string): number => {
   return width;
 };
 
-/** Each column as wide as the longest value the page has in it. */
 const widthsOf = (names: readonly string[], rows: GeoRows['rows']): number[] => {
   const widths = names.map(widthOf);
   for (const row of rows) {
@@ -41,12 +40,9 @@ const widthsOf = (names: readonly string[], rows: GeoRows['rows']): number[] => 
 };
 
 /**
- * A vector layer's attributes as a table, a page at a time, however many features the layer has. Drawn as the app
- * draws a CSV file, in TableArtifact: a header that stays, cells in a monospace font, columns as wide as their
- * values, and only the rows in view in the page. Unlike it, the rows are numbered in a column that stays, a field
- * without a value says so, and the row of the feature that is picked is marked as the map marks the feature.
- * `onPick` picks the feature of a row and `onReach` moves the map to the one that is picked, each where there is a
- * map to show it on; `onChanged` says the data is no longer what was described.
+ * A vector layer's attributes as a table, a page at a time, drawn as the app draws a CSV file in TableArtifact.
+ * `onPick` and `onReach` are given where there is a map to show the feature on; `onChanged` says the data is no
+ * longer what was described.
  */
 export const GeoTable: React.FC<{
   target: Target;

@@ -10,7 +10,6 @@ import { RENDER_PAGE_GUIDANCE } from '../lib/session-knowledge/runtime.js';
 const instanceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-ui-blocks-'));
 afterAll(() => fs.rmSync(instanceDir, { recursive: true, force: true }));
 
-/** The render tool as the plugin hands it to the agent: its description and its parameters' schemas. */
 const renderTool = async () => {
   const runtime = createAgentToolRuntime({ crypto, fsPromises: fs.promises, path, instanceDir, getActivePort: () => 1 });
   const source = fs.readFileSync(path.join(await runtime.materializePlugin({ includeRender: true }), 'index.js'), 'utf8');
@@ -21,9 +20,8 @@ const renderTool = async () => {
 };
 
 describe('GeoCode: the render tool', () => {
-  // Guards against an upstream merge bringing back the ui form, which the guidance no longer teaches: an agent would
-  // write forms that do not draw.
-  // answerLater asks on an html page as awaitAnswer does (maintainer, 2026-12-01); share stays off.
+  // Guards against an upstream merge bringing back the ui form, which the guidance does not teach: an agent would
+  // write forms that do not draw. answerLater asks on an html page as awaitAnswer does; share stays off.
   it('takes no ui', async () => {
     expect(Object.keys((await renderTool()).parameters).sort()).toEqual(['answerLater', 'awaitAnswer', 'html', 'title']);
   });

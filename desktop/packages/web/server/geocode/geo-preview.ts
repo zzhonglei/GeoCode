@@ -30,9 +30,8 @@ const parsed = (text: Value): JsonValue | Value => {
 const bytesOf = (result: GeoEngineResult) => (result.bytes instanceof Uint8Array ? Buffer.from(result.bytes.buffer, result.bytes.byteOffset, result.bytes.byteLength) : null);
 
 /**
- * A window's preview of a geographic dataset, a map a page in the chat draws, and the basemap under both, each read by
- * GeoEngine as it is asked for. A request the window leaves is cancelled there, so a map that has moved on reads
- * nothing for where it was. Without geoEngine, as outside the desktop app, every request is refused.
+ * A request the window leaves is cancelled in GeoEngine, so a map that has moved on reads nothing for where it was.
+ * Without geoEngine, as outside the desktop app, every request is refused.
  */
 export const registerGeoPreview = (app: Application, { geoEngine }: { geoEngine: GeoEngine | undefined }) => {
   const ask = async (req: Request, res: Response, method: string, params: JsonObject) => {

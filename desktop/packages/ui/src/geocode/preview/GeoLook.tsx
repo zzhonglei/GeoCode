@@ -13,7 +13,6 @@ import { bandLook, BYTES, CHANNEL_NAMES, CHANNELS, classColour, PLAIN, rampColou
 
 type Stretch = keyof PreviewText['stretches'];
 
-/** The ranges a band is offered to be drawn between, by what they are called; `none` is for a band of bytes alone. */
 const rangesOf = (band: Measured, bytes: boolean): [Stretch, Range | null][] => {
   const offered: [Stretch, Range | null][] = [
     ['cut', band.between],
@@ -24,7 +23,6 @@ const rangesOf = (band: Measured, bytes: boolean): [Stretch, Range | null][] => 
   return offered;
 };
 
-/** One band as the preview draws it: through `ramp`, `reversed` or not, between `range`, or as it is with none. */
 const lookOf = (bands: number[], ramp: string, range: Range | null, reversed: boolean): GeoLook => {
   const look: GeoLook = { bands, ramp };
   if (range) look.ranges = [range];
@@ -32,22 +30,19 @@ const lookOf = (bands: number[], ramp: string, range: Range | null, reversed: bo
   return look;
 };
 
-/** The colours of a band's classes side by side, the first few of them, as a strip stands for a ramp. */
+/** The colours of a band's classes side by side, as a strip stands for a ramp. */
 const blocks = (classes: Classes): string => {
   const few = classes.slice(0, 6);
   return `linear-gradient(90deg, ${few.map((each, index) => `${classColour(each)} ${(index * 100) / few.length}% ${((index + 1) * 100) / few.length}%`).join(', ')})`;
 };
 
-/** A ramp as a strip from its low end to its high. */
 const strip = (colours: readonly string[]): string => `linear-gradient(90deg, ${colours.join(', ')})`;
 
 type Option<T extends string> = { value: T; label: string; off?: boolean; hint?: string };
 
 /**
- * A few options side by side, one of them chosen, drawn as the settings draw such a choice (SettingsChipGroup): the
- * options in a recessed track and the chosen one raised out of it; smaller, as the panel's other controls are. An
- * option that is `off` keeps its place, greyed, and its `hint` says how it comes to be offered. Where they `fill` the
- * row, they share it on one line, each cut short rather than any of them falling to a line of its own.
+ * A choice drawn as the settings draw one (SettingsChipGroup), smaller. An option that is `off` keeps its place, and
+ * its `hint` says how it comes to be offered. Where they `fill` the row, they share one line, each cut short.
  */
 const Segments = <T extends string>({ label, value, options, fill, onValue }: { label: string; value: T; options: readonly Option<T>[]; fill?: boolean; onValue: (value: T) => void }) => (
   <div
@@ -86,10 +81,7 @@ const Segments = <T extends string>({ label, value, options, fill, onValue }: { 
   </div>
 );
 
-/**
- * The ramps and classes a band may be coloured by, each as the strip it is, the one it is coloured by marked and
- * named; and beside its name, where it is a ramp, what runs every ramp the other way, as QGIS inverts a ramp.
- */
+/** Beside the chosen ramp's name, what runs every ramp the other way, as QGIS inverts a ramp. */
 const Ramps: React.FC<{
   value: string;
   offered: readonly { name: string; background: string }[];
@@ -143,8 +135,8 @@ const Ramps: React.FC<{
 );
 
 /**
- * What a band or a picture is drawn between to choose, under its histogram and a title of its own, on one line
- * however narrow the panel: by short names, each saying in full what it is where it is pointed at.
+ * What a band or a picture is drawn between, on one line however narrow the panel: by short names, each saying in full
+ * what it is where it is pointed at.
  */
 const StretchChoice: React.FC<{ value: Stretch; options: readonly Option<Stretch>[]; text: PreviewText; onValue: (value: Stretch) => void }> = ({ value, options, text, onValue }) => (
   <Section title={text.stretch}>
@@ -160,12 +152,11 @@ const StretchChoice: React.FC<{ value: Stretch; options: readonly Option<Stretch
 
 /**
  * That a value may be a border of no data the file does not declare, `share` of the raster at its `least` end or its
- * greatest: told, with what to do about it, to take it for no data in the preview, or to say it is not.
+ * greatest.
  */
 const Suspect: React.FC<{ value: number; share: number; least: boolean; text: PreviewText; onTake: () => void; onDismiss: () => void }> = ({ value, share, least, text, onTake, onDismiss }) => {
   const locale = getCurrentIntlLocale();
-  // In the colours the app tells of something in (as its toasts do), the words across the whole of it and what to do
-  // under them, so that neither squeezes the other.
+  // In the colours the app's toasts tell something in; what to do under the words, so that neither squeezes the other.
   return (
     <div className="flex items-start gap-1.5 rounded-md border border-[color-mix(in_srgb,var(--status-info)_12%,transparent)] bg-[color-mix(in_srgb,var(--status-info)_5%,transparent)] py-1 pe-1 ps-2">
       <Icon name="information" className="mt-[0.3125rem] size-3.5 shrink-0 text-[var(--status-info)]" />
@@ -182,7 +173,7 @@ const CHIP = 'inline-flex items-center rounded font-mono leading-[1.125rem]';
 
 /**
  * What the raster has no data by: the values its bands declare, and one the preview takes for no data besides them,
- * to add and to take back, which changes the preview alone and never the file.
+ * which changes the preview alone and never the file.
  */
 const Blanks: React.FC<{ description: RasterDescription; blank: number | null; text: PreviewText; onBlank: (blank: number | null) => void }> = ({ description, blank, text, onBlank }) => {
   const locale = getCurrentIntlLocale();
@@ -241,23 +232,19 @@ const Blanks: React.FC<{ description: RasterDescription; blank: number | null; t
 };
 
 /**
- * How a band's values are spread, with the two lines the band is drawn between, each to be dragged, and under it
- * the ramp as the map has it: its colours run between the lines, and past them it is the colour of its end, so the
- * strip is the map's legend as well. The lines follow the pointer; `onRange` is told where they are when it lets go,
- * which is when the map is drawn again.
+ * A band's histogram with the two lines it is drawn between, to drag, over the ramp as the map has it, so the strip is
+ * the map's legend as well. `onRange` is told only when the pointer lets go, which is when the map is drawn again.
  */
 const Spread: React.FC<{ band: Measured; range: Range; colours: readonly string[]; onRange: (range: Range) => void }> = ({ band, range, colours, onRange }) => {
   const locale = getCurrentIntlLocale();
   const [held, setHeld] = React.useState<{ end: 0 | 1; range: Range } | null>(null);
   const [low, high] = held?.range ?? range;
   const span = band.max > band.min ? band.max - band.min : 1;
-  // Where a value lies along the band's own range, in hundredths, and where its line is drawn: within the range.
   const along = (value: number) => ((value - band.min) / span) * 100;
   const place = (value: number) => Math.min(100, Math.max(0, along(value)));
   const [from, to] = [place(low), place(high)];
   // Their square roots: a band's most common value, as the sea is in a model of heights, would else flatten the rest.
   const peak = Math.sqrt(Math.max(1, ...band.counts));
-  // Each step at its middle, along the band's range, where its steps run from and to.
   const [first, last] = band.edges;
   const step = (last - first) / Math.max(1, band.counts.length);
   const outline = band.counts.map((count, index) => `L${along(first + (index + 0.5) * step)} ${100 - (96 * Math.sqrt(count)) / peak}`).join(' ');
@@ -278,7 +265,6 @@ const Spread: React.FC<{ band: Measured; range: Range; colours: readonly string[
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           const value = valueAt(event);
-          // The line nearer the pointer.
           const end = Math.abs(value - low) <= Math.abs(value - high) ? 0 : 1;
           setHeld({ end, range: moved(end, value) });
         }}
@@ -312,10 +298,7 @@ const Spread: React.FC<{ band: Measured; range: Range; colours: readonly string[
   );
 };
 
-/**
- * A band's classes, each with its colour and how much of the raster is of it, `sampled` where that is of a sample.
- * A class without a name, as most rasters of classes bring none, has a bar of its share where the name would be.
- */
+/** A class without a name, as most rasters of classes bring none, has a bar of its share where the name would be. */
 const ClassList: React.FC<{ classes: Classes; sampled: boolean; text: PreviewText }> = ({ classes, sampled, text }) => {
   const locale = getCurrentIntlLocale();
   const most = Math.max(...classes.map((each) => each.share));
@@ -342,10 +325,8 @@ const ClassList: React.FC<{ classes: Classes; sampled: boolean; text: PreviewTex
 type Drawing = { ramps: React.ReactNode; rest: React.ReactNode; facts: React.ReactNode; listed: boolean };
 
 /**
- * One band as it is drawn and measured: the ramps and classes it may be coloured by to choose, and then either the
- * range it is drawn between, to drag or to choose, with what is measured of it as `facts` of its own, or the list of
- * its classes, which is `listed` to stand apart where there is room. `classes` are this band's, none of a band that has none; `dragged` is
- * the range its lines were last dragged to, offered to go back to.
+ * One band as it is drawn and measured. The list of its classes is `listed` to stand apart where there is room;
+ * `dragged` is the range its lines were last dragged to, offered to go back to.
  */
 const oneBand = ({ number, bytes, statistics, classes, look, dragged, text, onLook, onDragged }: {
   number: number;
@@ -433,7 +414,6 @@ const oneBand = ({ number, bytes, statistics, classes, look, dragged, text, onLo
   };
 };
 
-/** Three bands as a picture: each band's range by what it is called, or none of them where they are drawn as they are. */
 const pictureOf = (bands: number[], statistics: GeoStatistics, stretch: Stretch): GeoLook => {
   const look: GeoLook = { bands };
   if (stretch === 'none') return look;
@@ -445,7 +425,6 @@ const pictureOf = (bands: number[], statistics: GeoStatistics, stretch: Stretch)
   return look;
 };
 
-/** How the values of the three bands of a picture are spread, a line each in the colour the band is drawn as, along one scale. */
 const Spreads: React.FC<{ bands: (Measured | null)[] }> = ({ bands }) => {
   const known = bands.flatMap((band) => (band ? [band] : []));
   if (known.length === 0) return <div className="h-[4.5rem]" />;
@@ -464,10 +443,8 @@ const Spreads: React.FC<{ bands: (Measured | null)[] }> = ({ bands }) => {
   );
 };
 
-/** Whether two pictures are drawn between the same values. */
 const sameRanges = (one: GeoLook, other: GeoLook): boolean => JSON.stringify(one.ranges ?? null) === JSON.stringify(other.ranges ?? null);
 
-/** What a picture is offered to be drawn between, by what it is called, and which of those it is drawn between. */
 type Stretches = { kinds: Stretch[]; stretch: Stretch };
 
 const stretchesOf = (description: RasterDescription, statistics: GeoStatistics, look: GeoLook): Stretches => {
@@ -476,7 +453,6 @@ const stretchesOf = (description: RasterDescription, statistics: GeoStatistics, 
   return { kinds, stretch: kinds.find((kind) => sameRanges(pictureOf(look.bands, statistics, kind), look)) ?? 'cut' };
 };
 
-/** A raster of several bands as a picture of three of them: how their values are spread, and what they are drawn between to choose. */
 const Picture: React.FC<{ description: RasterDescription; statistics: GeoStatistics; look: GeoLook; text: PreviewText; onLook: (look: GeoLook) => void }> = ({ description, statistics, look, text, onLook }) => {
   const { kinds, stretch } = stretchesOf(description, statistics, look);
   return (
@@ -489,9 +465,8 @@ const Picture: React.FC<{ description: RasterDescription; statistics: GeoStatist
 };
 
 /**
- * The bands of a raster, a row each with what is measured of it, in which the bands drawn are chosen: as red, green
- * or blue by the marks in a band's row where three are drawn as a picture, else by the band's row itself. A band is
- * named by its number and by the colour the file says it holds, where it says one.
+ * The bands drawn are chosen here: as red, green or blue by the marks in a band's row where three are drawn as a
+ * picture, else by the band's row itself.
  */
 const BandTable: React.FC<{
   description: RasterDescription;
@@ -583,12 +558,8 @@ const BandTable: React.FC<{
 /**
  * How a raster is drawn, and what is measured of it. `measured` is what the reader measured or the code it was
  * refused with, none while it is being read; `look` is how the preview has the raster drawn, none while that is left
- * to the reader, and `onLook` changes it; `dragged` is the range each band's lines were last dragged to, told to
- * `onDragged`. A raster of several bands is drawn as a picture of three of them or as one of them alone, chosen in
- * the table of its bands; one band is drawn and chosen for as a raster of one band is. Where the panel is wide, the
- * bands stand on one side and how they are drawn on the other. Under them is what the raster has no data by, with
- * `blank`, the value the preview takes for no data besides, changed by `onBlank`; above how it is drawn, a hint of a
- * border of no data the file does not declare, until `onDismiss` says it is not one.
+ * to the reader; `dragged` is the range each band's lines were last dragged to; `blank` is the value the preview takes
+ * for no data besides the file's.
  */
 export const LookTab: React.FC<{
   description: RasterDescription;
@@ -619,7 +590,6 @@ export const LookTab: React.FC<{
   const alone = (band: number): GeoLook =>
     lookOf([band], look?.ramp && look.ramp !== BY_CLASS ? look.ramp : PLAIN, statistics.bands[band - 1]?.between ?? null, look?.reversed === true);
 
-  // A picture takes three bands.
   const modes = description.bands.length >= 3 ? (
     <Segments
       label={text.mode}

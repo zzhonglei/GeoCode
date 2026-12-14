@@ -32,7 +32,7 @@ const ideaVariables = (idea: string) => ({
 });
 
 export const MAGIC_PROMPT_COMMANDS: readonly MagicPromptCommand[] = [
-    /* --- GeoCode: no /summary: /compact covers handing a long session over, and a user asks for a summary in their own words; a command of the user's own by this name then runs ---
+    /* --- GeoCode: no /summary, which /compact covers; a user's own command by the name runs ---
     {
         name: 'summary',
         visiblePrompt: 'session.summary.visible',
@@ -42,7 +42,7 @@ export const MAGIC_PROMPT_COMMANDS: readonly MagicPromptCommand[] = [
         buildVariables: summaryVariables,
     },
     --- /GeoCode --- */
-    /* --- GeoCode: no /workspace-review, a stored prompt for reviewing code changes; the review flow still uses its instructions ---
+    /* --- GeoCode: no /workspace-review, a code review prompt; the review flow still uses it ---
     {
         name: 'workspace-review',
         visiblePrompt: 'session.review.visible',
@@ -66,7 +66,7 @@ export const MAGIC_PROMPT_COMMANDS: readonly MagicPromptCommand[] = [
         requires: 'session-or-draft',
         buildVariables: ideaVariables,
     },
-    /* --- GeoCode: no /schedule-task: the user asks for a scheduled task in their own words, and the schedule tool's description carries its rule for the task's prompt; a command of the user's own by this name then runs ---
+    /* --- GeoCode: no /schedule-task: asked for in words, the schedule tool carries its rules ---
     {
         name: 'schedule-task',
         visiblePrompt: 'session.scheduleTask.visible',
@@ -76,7 +76,7 @@ export const MAGIC_PROMPT_COMMANDS: readonly MagicPromptCommand[] = [
         buildVariables: ideaVariables,
     },
     --- /GeoCode --- */
-    /* --- GeoCode: no /catch-up, /debug, /weigh or /explore: stored prompts for working on code, which a user asks for in their own words; a command of the user's own by one of these names then runs ---
+    /* --- GeoCode: no /catch-up, /debug, /weigh or /explore, prompts for working on code ---
     {
         name: 'catch-up',
         visiblePrompt: 'session.catchup.visible',
@@ -125,7 +125,7 @@ const LOCAL_ACTION_COMMANDS = new Set([
     'undo',
     'redo',
     'timeline',
-    /* --- GeoCode: no /handoff-review: a review starts from the Review button of the changes panel, where the diff it reviews is; a command of the user's own by this name then runs ---
+    /* --- GeoCode: no /handoff-review: a review starts from the changes panel's Review button ---
     'handoff-review',
     --- /GeoCode --- */
     'compact',

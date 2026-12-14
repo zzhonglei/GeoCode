@@ -26,8 +26,7 @@ const statesResponseSchema = z.object({ states: z.array(z.unknown()) });
 const REQUEST_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
-// --- GeoCode: pages are neither shared nor received: they would go through OpenChamber's relay, and data goes only where
-// the user chooses. Off as in enterprise mode, so the render tool offers no share and a pasted link stays text. ---
+// --- GeoCode: no shared pages: they would go through OpenChamber's relay, not where the user chooses ---
 export const isSharingAvailable = () => false;
 /*
 export const isSharingAvailable = () => !isEnterpriseMode() || pinnedRelayUrl() !== null;

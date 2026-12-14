@@ -12,7 +12,7 @@ const directory = '/subagent-names';
 const parent: Session = { id: 'parent', projectID: 'project', directory, title: 'Parent', cost: 0, tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }, time: { created: 1, updated: 1 } };
 const child: Session = { ...parent, id: 'child', parentID: parent.id, title: 'Roads of Taipei', agent: 'osm-downloader' };
 
-// Guards against the Subagents panel, new in v2.7.3, naming a GeoCode subagent by its ID, as its rows' tooltips did.
+// Guards against the Subagents panel naming a GeoCode subagent by its ID.
 test('GeoCode: a subagent row names the subagent as the settings do', async () => {
   // A DOM for the rows, as the upstream subagent status tests set one up.
   const win = new Window({ url: 'http://localhost' });

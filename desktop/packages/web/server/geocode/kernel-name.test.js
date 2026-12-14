@@ -58,7 +58,7 @@ describe('GeoCode: the kernel runs under its own name', () => {
     expect(runtime.resolveOpencodeCliPath()).toBe(path.join(directory, KERNEL_BINARY));
   });
 
-  // The folder PATHS.md names, under GeoCode's data directory, with upstream's folder for each installation inside it.
+  // Under GeoCode's data directory, with upstream's folder for each installation inside it.
   it('is registered in the folder GeoCode names', async () => {
     const data = temporary('geocode-kernel-data-');
     const registry = path.join(data, 'managed-kernel');

@@ -265,7 +265,7 @@ export const createEnvironmentRuntime = ({
     } catch {
       serviceVariables = {};
     }
-    return withoutAppVariables(withoutDirectoryVariables({ ...serviceVariables, ...readUserVariables() })); // GeoCode: the kernel takes none of the app's own variables, as from the user's shell, nor the home or temporary directories
+    return withoutAppVariables(withoutDirectoryVariables({ ...serviceVariables, ...readUserVariables() })); // GeoCode: none of the app's own variables, nor the home or temporary directories
   };
 
   const forClaudeQuota = () => {

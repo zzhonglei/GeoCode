@@ -13,9 +13,8 @@ import { previewText } from '../preview/previewText';
 import { TONE, TURNS } from '../uiBlocks/colors';
 
 /**
- * Maps in the pages an agent shows with geocode_render: a page that names `maplibregl`, `geocode.vector` or
- * `geocode.raster` gets MapLibre, those two, `geocode.basemap`, `geocode.draw` and `geocode.select` before its own
- * scripts (pageMapKit.ts, drawKit.js), and the chat reads the data and the basemap the page asks for through the
+ * Maps in the pages an agent shows with geocode_render: a page that draws one gets MapLibre and the map kit before its
+ * own scripts (pageMapKit.ts, drawKit.js), and the chat reads the data and the basemap the page asks for through the
  * preview's routes, which the page, sandboxed, cannot reach. Every page gets `geocode.submit` and `geocode.answer`.
  */
 
@@ -124,9 +123,9 @@ const TEXT: { en: KitText } & Partial<Record<Locale, KitText>> = {
 export const ANSWER_ELEMENT = 'oc-html-render-answer';
 
 /**
- * What drawKit.js reads besides its words: upstream's messages for the answer and the theme, named as upstream names
- * them; the series colours of the UI blocks; and what the chat takes as an answer, as render-page.js in
- * packages/web/server/lib/openchamber-control limits it (RENDER_PAGE_MAX_ANSWER_DATA_LENGTH, RENDER_PAGE_MAX_SUMMARY_LENGTH).
+ * What drawKit.js reads besides its words. The limits are what the chat takes as an answer, as render-page.js in
+ * packages/web/server/lib/openchamber-control has them (RENDER_PAGE_MAX_ANSWER_DATA_LENGTH,
+ * RENDER_PAGE_MAX_SUMMARY_LENGTH).
  */
 const KIT_CONFIG = {
   answerElement: ANSWER_ELEMENT,
@@ -140,9 +139,9 @@ const KIT_CONFIG = {
 
 /**
  * `geocode.submit` and `geocode.answer`, the names the agent is taught (packages/web/server/lib/agent-tool/runtime.ts),
- * over upstream's `openchamber.submit` and `openchamber.answer`, which every page the chat draws in a frame has and old
- * pages still use (htmlRender.ts). Looked up when used, so the order of the scripts does not matter, and a page saved
- * with the download button, which has no `openchamber`, still has `geocode`. Before the map kit, which adds its own.
+ * over upstream's `openchamber.submit` and `openchamber.answer` (htmlRender.ts). Looked up when used, so the order of
+ * the scripts does not matter, and a page saved with the download button, which has no `openchamber`, still has
+ * `geocode`. Before the map kit, which adds its own.
  */
 export const ANSWER_NAMES = '<script>self.geocode=Object.defineProperties({},{'
   + 'submit:{enumerable:true,value:function(data,summary){var o=self.openchamber;return o?o.submit(data,summary):Promise.reject(new Error("This page is not waiting for an answer"));}},'
@@ -308,12 +307,6 @@ const watchBasemap = (subscribe: PageServices['subscribe']) => {
   });
 };
 
-/**
- * Answers a page's `geocode.vector`, `geocode.raster` and `geocode.basemap`, and what its drawing tools ask, true when
- * the message was one of them. `partId` is the call the page belongs to. A page reads any data by its path, however the
- * page comes to it: what it reads goes to the user's eyes alone, never to the agent, and a page may name in full any
- * file it could build a path to.
- */
 /** What answerGeoPage reads with and listens to; a test hands it stand-ins. */
 export type PageServices = {
   readGeoFeatures: typeof readGeoFeatures;
@@ -325,6 +318,11 @@ export type PageServices = {
 
 const SERVICES: PageServices = { readGeoFeatures, readGeoGrid, readBasemapStyle, readBasemapResource, subscribe: subscribeOpenchamberEvents };
 
+/**
+ * Answers a page's `geocode.vector`, `geocode.raster` and `geocode.basemap`, and what its drawing tools ask, true when
+ * the message was one of them. A page reads any data by its path, however the page comes to it: what it reads goes to
+ * the user's eyes alone, never to the agent, and a page may name in full any file it could build a path to.
+ */
 export const answerGeoPage = (event: MessageEvent, frame: PageFrame, partId: string, services: PageServices = SERVICES): boolean => {
   if (answerDrawing(event, frame, partId)) return true;
   const replyTo = (id: number) => (answer: Answer) =>

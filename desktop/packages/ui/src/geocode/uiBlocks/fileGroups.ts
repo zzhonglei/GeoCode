@@ -23,13 +23,12 @@ const unescaped = (path: string) => path.replace(/[\b\f\n\r\t]/g, (character) =>
 // A path as two spellings of one file compare: on Windows, where the agent may write C: or c:, without case.
 const comparable = (path: string) => (/^[A-Za-z]:\//.test(path) || path.startsWith('//') ? path.toLowerCase() : path);
 
-/** Whether a path names its file wholly, from a drive, the root or a share, rather than from some directory. */
 export const isAbsolutePath = (path: string) => /^(?:[A-Za-z]:)?\//.test(path);
 
 /**
  * The files a Files block lists, by folder: each path against the session's directory, once. Each file the agent listed
  * stays, a dataset's sidecar too: the agent lists one only when the user needs it. Grouped only when they lie in
- * several folders, the folders in the order their first file came; in one, its heading would only repeat itself.
+ * several folders: in one, its heading would only repeat itself.
  */
 export function groupFiles(
   listed: { path: string; note: string }[],

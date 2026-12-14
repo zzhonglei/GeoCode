@@ -121,7 +121,7 @@ const MESSAGES = {
     'filesView.artifact.binary.descriptionWithType': 'GeoCode does not decode {extension} files. Choose "Open in default app" in its right-click menu.',
     'filesView.artifact.media.unplayable': 'This file cannot be played here. Choose "Open in default app" in its right-click menu.',
     'filesView.artifact.pdf.loadFailed': 'This PDF cannot be shown here. Choose "Open in default app" in its right-click menu.',
-    // GeoCode's own folder, config file and themes folder (docs/PATHS.md), in each language.
+    // GeoCode's own folder, config file and themes folder, in each language.
     'settings.skills.location.option.projectOpencode.description': 'Current project .geocode location',
     'settings.mcp.page.env.plainTextWarning': '⚠ Values are stored as plain text in geocode.json',
     'settings.openchamber.visual.field.themeImportInfoTooltip': 'Import custom themes from ~/.local/share/geocode/desktop/themes/',
