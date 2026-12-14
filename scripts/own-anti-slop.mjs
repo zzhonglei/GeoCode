@@ -21,11 +21,6 @@ const ACCEPTED = [
   { file: 'packages/electron/geocode/closed-commands.test.mjs', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
   // What the modules loaded before early-startup.mjs import: an order of loading, which only starting Electron runs.
   { file: 'packages/electron/geocode/data-dir.test.mjs', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
-  // The server's composition turns the untouched memory setting on; nothing a test can build reaches that line.
-  { file: 'packages/web/server/geocode/agent-tool-config.test.js', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
-  // The upstream log's wording toGeoCodeDiagnosticLog rewrites: a local log is built from the machine's own files
-  // and processes, which a test cannot stand in for; and the environment page's restart, which needs the whole page.
-  { file: 'packages/ui/src/geocode/brand.test.ts', rule: 'openchamber(no-source-text-in-tests)', count: 4 },
 ]
 
 // Upstream's code takes no comments; GeoCode's own explains its constraints and reasons in them.

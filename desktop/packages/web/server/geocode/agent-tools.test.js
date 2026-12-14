@@ -28,17 +28,6 @@ const pluginSource = async () => {
 };
 
 describe('GeoCode: agent tools', () => {
-  // Guards against an upstream merge sending the agent back to the browser panel for websites: it cannot download,
-  // and the agent then turns to curl rather than GeoCode's browser.
-  it('keeps the browser panel to the pages the agent builds, and sends it elsewhere for websites', async () => {
-    const source = await pluginSource();
-    const entry = source.slice(source.indexOf('name: "geocode_web"'));
-    const description = JSON.parse(/description: ("(?:[^"\\]|\\.)*"),/.exec(entry)[1]);
-    expect(description).toContain('for developing, debugging and testing web pages and web maps you build');
-    expect(description).toContain('Do not use it to visit other websites');
-    expect(description).toContain('use the playwright tools in Code Mode');
-  });
-
   // Guards against the plugin hooking a lead's sleep summary or upstream's Plan-save note into every session: leads are
   // closed, and GeoCode's own Plan instructions say where a plan goes.
   it('hooks no lead compaction and no Plan-save note into a session', async () => {

@@ -2,12 +2,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { createInitialUIState } from '@openchamber/ui/stores/ui/initialState';
 import { createManagedConfigRuntime } from '../lib/opencode/managed-config-file.js';
 
-const packages = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const instanceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'geocode-agent-tool-config-'));
 
 afterAll(() => fs.rmSync(instanceDir, { recursive: true, force: true }));
@@ -40,12 +38,6 @@ describe('GeoCode: agent memory', () => {
 
   it('defaults the setting to on in the interface', () => {
     expect(createInitialUIState().agentMemoryToolEnabled).toBe(true);
-  });
-
-  // Read as text: the server's composition is where no test can reach it.
-  it('defaults the setting to on where sessions are told about memory', () => {
-    const server = fs.readFileSync(path.join(packages, 'web/server/runtime.ts'), 'utf8');
-    expect(server).toContain('return settings?.agentMemoryToolEnabled !== false;');
   });
 });
 

@@ -119,31 +119,14 @@ describe('GeoCode: the diagnostic timeline', () => {
       '2026-11-03T10:21:49.971Z [Kernel] started',
     ]);
   });
-
-  test('is written in the form toGeoCodeDiagnosticLog reads', () => {
-    const source = fs.readFileSync(new URL('../lib/diagnostics/export.ts', import.meta.url), 'utf8');
-    expect(source).toContain("`OpenChamber: ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'unknown'} (${canUseElectronDesktopIPC() ? 'desktop' : 'web'})`");
-    expect(source).toContain('\\nOpenCode load: ${load}\\n');
-    expect(source).toContain("'processes not counted (Windows, or OpenCode not on this machine)'");
-    expect(source).toContain('OpenCode itself ${load.processes.openCodeMb} MB`');
-    expect(source).toContain('`HTTP ${health.http}, OpenCode running=${health.running}');
-    expect(source).toContain("'Server journal: bounded history of OpenCode lifecycle transitions");
-    expect(source).toContain("source: 'OpenCode API'");
-    const capture = fs.readFileSync(new URL('../lib/diagnostics/capture.ts', import.meta.url), 'utf8');
-    expect(capture).toContain("source: 'OpenCode process'");
-    const timeline = fs.readFileSync(new URL('../lib/diagnostics/timeline.ts', import.meta.url), 'utf8');
-    expect(timeline).toContain('`${new Date(at).toISOString()} [${source}] ${action}');
-  });
 });
 
 describe('GeoCode: the environment page', () => {
   // The geo engine reads the variables only as the app starts, so restarting the kernel alone would not reach it.
-  test('restarts the whole app, and its button and note say so in each language', () => {
+  test('its button and note say it restarts GeoCode, in each language', () => {
     for (const [locale, dict] of [['en', en], ['zh-CN', zhCN], ['zh-TW', zhTW]] as const) {
       expect(restartAppLabel(locale)).toContain('GeoCode');
       expect(toGeoCodeDictionary(locale, dict)['settings.environment.user.restartNote']).toContain('GeoCode');
     }
-    const page = fs.readFileSync(new URL('../components/sections/openchamber/EnvironmentVariablesSettings.tsx', import.meta.url), 'utf8');
-    expect(page).toContain('if (await restartDesktopApp()) return;');
   });
 });
