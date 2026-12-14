@@ -16,7 +16,6 @@ import { python3 } from "../../support/common.ts"
 
 const BOX = "bbox:24.93,121.36,24.96,121.39"
 
-/** One statement's element in Overpass's answer to `out count`. */
 const count = (total: number) => ({
   type: "count",
   id: 0,
@@ -24,10 +23,8 @@ const count = (total: number) => ({
 })
 
 const overpass = (asked: readonly Asked[]) => asked.filter((request) => request.service === "overpass")
-/** The instances asked a call's own queries, in order, and those probed. */
 const queried = (asked: readonly Asked[]) => queriesOf(asked).map(instanceOf)
 
-/** The shortest time between two queries to the same instance, in milliseconds. */
 const closest = (asked: readonly Asked[]) => {
   const times = new Map<number, number[]>()
   for (const request of queriesOf(asked))

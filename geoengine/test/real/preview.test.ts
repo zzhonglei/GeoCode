@@ -61,7 +61,6 @@ after(async () => {
 
 const file = (name: string) => path.join(folder, name)
 
-/** What the tests read of an answer: a description's facts, a tile's bytes, what a click found, or a failure's code. */
 interface Answer {
   readonly code?: string
   readonly kind?: string
@@ -120,19 +119,16 @@ interface Answer {
   }
 }
 
-/** A request's result, or the code it failed with. */
 const ask = async (method: string, params: object): Promise<Answer> => {
   const response = await engine.response(engine.send(`preview.${method}`, params), 60000)
   return response.ok ? (response.result as Answer) : { code: response.error.code }
 }
 
-/** A tile's layers, of an answer that brought one. */
 const drawn = (answer: Answer) => {
   assert.ok(answer.bytes, `no tile: ${answer.code ?? "empty"}`)
   return layers(answer.bytes)
 }
 
-/** The red, green, blue and alpha of a raster's tile at these places in it, of an answer that brought one. */
 const pixels = async (answer: Answer, name: string, places: number[][]) => {
   assert.ok(answer.bytes, `no tile: ${answer.code ?? "empty"}`)
   const image = file(name)
@@ -141,7 +137,6 @@ const pixels = async (answer: Answer, name: string, places: number[][]) => {
   return (JSON.parse(out) as number[][][])[0].slice(1)
 }
 
-/** A dataset's description and a function asking for its tiles and clicks as described. */
 const open = async (name: string, layer?: string) => {
   const target = { path: file(name), ...(layer ? { layer } : {}) }
   const described = await ask("describe", target)
@@ -150,7 +145,7 @@ const open = async (name: string, layer?: string) => {
     tile: (tile: { z: number; x: number; y: number } = TILE, fid?: number) =>
       ask("tile", { ...target, stamp: described.stamp, ...tile, ...(fid === undefined ? {} : { fid }) }),
     drawn: (look: object) => ask("tile", { ...target, stamp: described.stamp, ...TILE, look }),
-    /** The tile every dataset lies in, without the pixels that hold `blank` in all the bands drawn. */
+    /** Without the pixels that hold `blank` in all the bands drawn. */
     blanked: (blank: number) => ask("tile", { ...target, stamp: described.stamp, ...TILE, blank }),
     statistics: async (blank?: number) =>
       (await ask("statistics", { ...target, stamp: described.stamp, ...(blank === undefined ? {} : { blank }) }))
@@ -176,7 +171,6 @@ const box = (ring: readonly (readonly [number, number])[]) => [
   Math.max(...ring.map(([x]) => x)),
   Math.max(...ring.map(([, y]) => y)),
 ]
-/** The box a tile's part is expected in: from its north-west corner to its south-east, as longitudes and latitudes. */
 const boxed = (west: number, north: number, east: number, south: number) => [...at(west, north), ...at(east, south)]
 
 test("a vector layer's tile holds each shape as a display can tell it apart", { skip: missing }, async () => {
@@ -909,7 +903,6 @@ test(
   },
 )
 
-/** The bands of a page's grid as numbers, a band each. */
 const bandsOf = (answer: Answer) => {
   assert.ok(answer.grid && answer.bytes, `no grid: ${answer.code ?? "no bytes"}`)
   const values = new Float32Array(answer.bytes.slice().buffer)

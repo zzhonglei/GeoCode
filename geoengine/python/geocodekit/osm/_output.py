@@ -1,8 +1,3 @@
-"""Writing downloaded features into one GeoPackage: a layer for each family of geometry, or a road network's edges
-and nodes, each described with the attribution OSM's licence asks for, when its data is from and what was downloaded.
-The file is written beside its place under a hidden name and moved there once whole, numbered rather than over a file
-there."""
-
 import os
 import tempfile
 
@@ -19,7 +14,6 @@ class Unwritable(Exception):
 
 
 def target(path):
-    """Where a download is to go, with the extension a GeoPackage has."""
     return path if path.lower().endswith(EXTENSION) else path + EXTENSION
 
 
@@ -45,8 +39,7 @@ def describe(what, timestamp, missing):
 
 
 def write(path, layers, description):
-    """Writes the layers, each (name, columns, a list of (attributes, geometry)), into a new file at path or numbered
-    beside it, leaving out those with no features; returns the path written and how many features each layer has."""
+    """Writes the layers, each (name, columns, a list of (attributes, geometry))."""
     import geopandas
     import pyogrio
 

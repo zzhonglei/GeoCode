@@ -50,7 +50,6 @@ def parse_all(texts):
 
 
 def quoted(text):
-    """A string as Overpass's query language writes one."""
     return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"')
 
 
@@ -92,13 +91,11 @@ def meets(alternative, tags):
 
 
 def text(alternative):
-    """An alternative as the tools write one back: a single condition plainly, several in brackets."""
     written = ["%s%s%s" % (key, operator or "", value or "") for key, operator, value in alternative]
     return written[0] if len(written) == 1 else "".join("[%s]" % part for part in written)
 
 
 def keys(alternatives):
-    """The keys the filters name, in the order they first appear."""
     found = []
     for alternative in alternatives:
         for key, _operator, _value in alternative:
@@ -108,7 +105,6 @@ def keys(alternatives):
 
 
 def exact(alternative):
-    """The tags an alternative names exactly, a key alone as "*", for finding its preset; None when one is a regex."""
     if any(operator not in (None, "=") for _key, operator, _value in alternative):
         return None
     return {key: value if operator else "*" for key, operator, value in alternative}

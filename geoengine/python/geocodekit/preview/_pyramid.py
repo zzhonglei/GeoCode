@@ -37,7 +37,6 @@ def opened(vrt):
 
 
 def _build(dataset, entry):
-    """The stand-in and its overviews, made under another name and given theirs once whole."""
     band = dataset.GetRasterBand(1)
     levels = [FIRST]
     while max(dataset.RasterXSize, dataset.RasterYSize) / levels[-1] > COARSEST:

@@ -1,6 +1,5 @@
 """What GeoEngine runs for readgeodata: one read of one dataset, its request as JSON on standard input, answered with
-one line on standard output that starts with the marker the request names. The dataset is opened read-only, with
-nothing written beside it, and the process ends as soon as it has its answer."""
+one line on standard output that starts with the marker the request names."""
 
 import faulthandler
 import json
@@ -195,7 +194,6 @@ def subdataset_name(name):
     return name.rsplit(":", 1)[-1]
 
 
-# Each raster in the file, by name, with what opens it.
 def raster_layers():
     if raster is None:
         return []
@@ -265,8 +263,6 @@ def encoding_of(layer):
         if not (layer.GetMetadata_Dict("SHAPEFILE") or {}).get("SOURCE_ENCODING"):
             refuse("encoding", encoding=given)
         return dataset, layer, {"name": given, "source": "given"}
-    # The encoding the file declares, else UTF-8 when it is valid, else the likeliest of those used in GeoCode's
-    # regions, as the preview reads it too.
     facts = _encoding.detected(layer)
     if facts["source"] != "detected":
         return None, layer, facts
@@ -417,7 +413,6 @@ def attribute(feature, index, kind):
             return short(text)
         if not isinstance(parsed, (dict, list)):
             return short(restored(text))
-        # Whole while short; a long one is cut as text, as long text is.
         return parsed if len(text) <= TEXT_LIMIT else short(text)
     if kind["role"] == "time":
         return feature.GetFieldAsISO8601DateTime(index)

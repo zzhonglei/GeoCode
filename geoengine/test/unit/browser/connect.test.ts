@@ -6,9 +6,9 @@ import { test } from "node:test"
 import { connect } from "../../../src/browser/connect.ts"
 
 /**
- * A stand-in for the browser MCP server: it answers MCP's handshake, then answers the tool as `tool` says ("ok" with the
- * extension's blank tab current, "shared" with a tab the user shared current, "exits" like "ok" but exiting at the
- * close instead of answering it, "error" for a tool that failed, or "never" for an extension that never connects). It writes its pid to `pidFile` and each tool call to `pidFile.calls`.
+ * A stand-in for the browser MCP server, answering the tool as `tool` says: "ok" with the extension's blank tab
+ * current, "shared" with a tab the user shared current, "exits" like "ok" but exiting at the close instead of answering
+ * it, "error" for a tool that failed, or "never" for an extension that never connects.
  */
 const SERVER = `
 const fs = require("node:fs")
@@ -58,7 +58,6 @@ const withServer = async (
   }
 }
 
-/** Whether the process is gone, after a moment for the kill to land. */
 const gone = async (pid: number) => {
   for (let tries = 0; tries < 50; tries++) {
     try {

@@ -117,7 +117,6 @@ test(
   },
 )
 
-/** Every file under a directory with its content, to compare before and after. */
 async function snapshot(directory: string) {
   const files = await fs.readdir(directory, { recursive: true })
   const entries = await Promise.all(
@@ -126,7 +125,6 @@ async function snapshot(directory: string) {
   return Object.fromEntries(entries)
 }
 
-/** Writes the test data with the base environment's GDAL: what each reader case needs, in the shapes real files take. */
 async function makeData(directory: string) {
   const point = (name: string, coordinates: unknown, properties: object) => ({
     type: "Feature",

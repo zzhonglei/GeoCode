@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { until, python3 } from "../../support/common.ts"
 import { raise, lower, start, result } from "../../support/gee.ts"
 
-/** Writes the user's assets the stubbed earthengine-api lists, in the project "majestic", with no exports yet. */
+/** Writes the user's assets the stubbed earthengine-api lists, with no exports yet. */
 const holding = (directory: string, assets: readonly object[]) =>
   fs.writeFile(path.join(directory, "stubs", "flags", "assets.json"), JSON.stringify({ assets, operations: [] }))
 

@@ -130,10 +130,8 @@ interface Reader {
 const cancellation = () => new Engine.Failure({ code: "cancelled", message: "the request was cancelled" })
 
 /**
- * What the interface shows of a geographic dataset: its description, the tiles of its map, the feature under a click,
- * the pages of its table, what its bands measure and the pixel under a click, each read from the file by a reader
- * that stays for the next request. `pyramids` is the
- * folder the readers keep the overviews they make for large rasters in; `launch` starts a reader.
+ * What the interface shows of a geographic dataset, each read from the file by a reader that stays for the next
+ * request. `pyramids` is the folder the readers keep the overviews they make for large rasters in.
  */
 export const capability = (pyramids: string, launch: Launch = READER): Engine.Capability =>
   Effect.gen(function* () {

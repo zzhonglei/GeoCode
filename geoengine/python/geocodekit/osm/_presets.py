@@ -1,6 +1,4 @@
-"""The community's tagging conventions, as _data.json holds them (geoengine/script/osm-data.ts writes it): the iD
-editor's presets, for the tags a word names and what a feature is, its deprecated tags, and when a closed way is an
-area."""
+"""The community's tagging conventions, as _data.json holds them (geoengine/script/osm-data.ts writes it)."""
 
 import json
 import os
@@ -108,9 +106,9 @@ def match(tags, kind):
 
 
 def category(preset, tags):
-    """A feature's category as the tags its preset is matched by, with the feature's own value for a wildcard, written
-    as a tag filter is, so that a look or a download can be asked for it as it stands: the older tags of the same thing
-    when the feature carries them, as many features carry only those, and several tags each in brackets."""
+    """A feature's category as the tags its preset is matched by, written as a tag filter is, so that a look or a
+    download can be asked for it as it stands: the older tags of the same thing when the feature carries them, as many
+    features carry only those."""
     older = _older.get(preset["id"])
     if older is not None and all(_holds(tags, key, value) for key, value in older["tags"].items()):
         preset = older
@@ -131,8 +129,7 @@ def _singular(word):
 
 
 def search(term, limit):
-    """The searchable presets an English word or phrase names, best first: by name before other terms, a name starting
-    with it before one with it further on."""
+    """The searchable presets an English word or phrase names, best first."""
     wanted = [_singular(word) for word in _words(term)]
     if not wanted:
         return []
@@ -174,8 +171,7 @@ def deprecated(tags):
 
 
 def keys(tags):
-    """The keys the preset these tags name says are worth recording, as a feature of it carries them; none when no
-    preset has exactly these tags."""
+    """The keys the preset these tags name says are worth recording, as a feature of it carries them."""
     for preset in data()["presets"]:
         if preset["tags"] == tags:
             return preset["keys"]

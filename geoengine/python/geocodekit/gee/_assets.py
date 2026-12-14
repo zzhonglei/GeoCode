@@ -1,5 +1,3 @@
-"""Saving to the run's task and reading from it."""
-
 import datetime
 import hashlib
 import json
@@ -89,7 +87,6 @@ def load(name):
 
 
 def located(name):
-    """The full path of an asset gee.load names."""
     if name.startswith("projects/"):
         return name
     parts = name.split("/")
@@ -125,7 +122,6 @@ def read(path):
 
 
 def absent(path):
-    """Why an asset is not there, as far as GeoCode can tell."""
     task, _, asset = path[len(_run.root) + 1 :].partition("/")
     if not path.startswith(_run.root + "/") or not asset:
         return "There is no asset %s, or the user's account may not read it." % path
@@ -260,8 +256,6 @@ def make_folders():
 
 
 def finish(operation, path, name, made, text):
-    """Waits for an export, telling the tool row what it is doing and its progress, and reads the saved asset; a failed
-    one leaves no empty folder."""
     started = time.monotonic()
     with _tool.stage(text, 0):
         error = _outputs.failure(operation)
@@ -273,7 +267,6 @@ def finish(operation, path, name, made, text):
 
 
 def remove_empty(made):
-    """Removes the folders a failed save made, as long as nothing else was saved there since."""
     for folder in reversed(made):
         try:
             if not _run.children(folder):

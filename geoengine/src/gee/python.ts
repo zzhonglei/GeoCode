@@ -28,7 +28,6 @@ export function program(script: string, request: unknown) {
   return `REQUEST = ${JSON.stringify(JSON.stringify(request))}\n${script}`
 }
 
-/** The payloads of the marked lines in the output, in order. */
 export function marked(output: string): unknown[] {
   return output.split(/\r?\n/).flatMap((line) => {
     const payload = markedLine(line)
@@ -36,7 +35,6 @@ export function marked(output: string): unknown[] {
   })
 }
 
-/** The payload of one marked line; undefined for any other line. */
 export function markedLine(line: string): unknown {
   if (!line.startsWith(MARKER)) return
   try {

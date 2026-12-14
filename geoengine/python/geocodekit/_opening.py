@@ -1,5 +1,3 @@
-"""Opening a dataset read-only with nothing written beside it, as GeoCode's readers of geographic data do."""
-
 import os
 
 from osgeo import gdal

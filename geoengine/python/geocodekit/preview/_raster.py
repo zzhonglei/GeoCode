@@ -1,5 +1,3 @@
-"""A raster's tiles: the part of it under a tile of the map, drawn as an image."""
-
 import colorsys
 import math
 import uuid
@@ -70,8 +68,6 @@ def _ramp(name):
 
 
 def shown(dataset):
-    """The bands drawn, numbered from one: red, green and blue where the bands say which they are, else the first
-    three, or the first alone."""
     count = dataset.RasterCount
     if count < 3:
         return [1]
@@ -81,7 +77,6 @@ def shown(dataset):
 
 
 def _sampled(band):
-    """The width and the height of the sample of a band."""
     scale = max(band.XSize, band.YSize) / SAMPLE
     if scale <= 1:
         return band.XSize, band.YSize
@@ -89,8 +84,8 @@ def _sampled(band):
 
 
 def _sample(band, blank=None):
-    """The values of a sample of a band that are data, and not `blank`, a value the interface takes for no data
-    besides the band's own; GDAL reads the sample from an overview when one fits."""
+    """The values of a sample of a band that are data, and not `blank`; GDAL reads the sample from an overview when
+    one fits."""
     width, height = _sampled(band)
     values = band.ReadAsArray(buf_xsize=width, buf_ysize=height)
     valid = band.GetMaskBand().ReadAsArray(buf_xsize=width, buf_ysize=height) != 0
@@ -210,7 +205,6 @@ def _counted(band, sure):
 
 
 def _valid_rows(band):
-    """The band's valid pixels, as its mask has them, a run of whole rows at a time."""
     rows = max(1, CHUNK // band.XSize)
     mask = band.GetMaskBand()
     for top in range(0, band.YSize, rows):
@@ -231,11 +225,9 @@ def _distinct(count):
 
 
 def _measured(band, blank=None):
-    """What a sample of a band says of its values: their least and greatest, mean and deviation, the values that
-    leave out CUT of them at each end, how many fall into each step of its histogram and the values the steps run
-    from and to, its `edges`, the share of them that the least and the greatest each are, and the values the band is
-    drawn `between` when the interface names none. None of a band without data. Of the values that are not `blank`,
-    where the interface takes it for no data besides the band's own."""
+    """What a sample of a band says of its values: the values that leave out CUT of them at each end, how many fall
+    into each step of its histogram and the values the steps run from and to, its `edges`, the share of them that the
+    least and the greatest each are, and the values the band is drawn `between` when the interface names none."""
     return _measure(_sample(band, blank))
 
 
@@ -339,11 +331,7 @@ class Look:
         return None if found is None else {"value": found[0], "share": found[1]}
 
     def statistics(self, dataset, blank=None):
-        """What the interface shows of the raster's values and offers to draw them with: each band as measured, the
-        ramps, and the classes of a band that has them, each with its colour, how many pixels are of it and the
-        share that is, with whether those were `sampled` rather than counted through; all of them without `blank`,
-        where the interface takes it for no data besides the bands' own. And a value that may be a border of no
-        data the file does not declare, other than `blank`, where one is `suspect`."""
+        """What the interface shows of the raster's values and offers to draw them with; all of them without `blank`."""
         rest = [index for index in range(1, dataset.RasterCount + 1) if (index, blank) not in self._measured]
         for index, sample in _samples(dataset, rest, blank):
             self._measured[(index, blank)] = _measure(sample)
@@ -397,11 +385,8 @@ def native(dataset):
 
 def pixel(dataset, x, y, blank=None):
     """The pixel under a place in the map's plane: its `column` and `row`, counted from none; its `values`, one for
-    each band as the file holds it, None where the band has no data there; its `centre` in the raster's own
-    coordinates, None of a raster that is placed by other means than a grid; and its `outline`, the four corners as
-    longitudes and latitudes. None for a place outside the raster. `blank` is a value the interface takes for no data
-    besides the bands' own, as `tile` takes it: none of the values are data where all the bands hold it, and a band
-    that holds it alone, as blue may in a shadow, is read out as it is."""
+    each band as the file holds it; its `centre` in the raster's own coordinates; and its `outline`, the four corners
+    as longitudes and latitudes. `blank` is taken as `tile` takes it."""
     across = gdal.Transformer(dataset, None, ["DST_SRS=EPSG:3857"])
     reached, at = across.TransformPoint(1, x, y)
     if not reached or not (math.isfinite(at[0]) and math.isfinite(at[1])):
@@ -443,7 +428,6 @@ def _nodata(band):
 
 
 def _encoded(image, lossless):
-    """A picture of four bands of bytes, as WebP."""
     held = gdal.GetDriverByName("MEM").Create("", image.shape[2], image.shape[1], 4, gdal.GDT_Byte)
     held.WriteArray(image)
     name = "/vsimem/geocode-preview-%s.webp" % uuid.uuid4().hex

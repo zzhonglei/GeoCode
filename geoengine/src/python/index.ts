@@ -273,7 +273,6 @@ const EXTERNALLY_MANAGED =
 /** How the names of the files GeoEngine writes before moving them into place start; a start cut short leaves them. */
 const WRITING = ".writing-"
 
-/** geocodekit's dist-info folders, of any version. */
 const DIST_INFO = new RegExp(`^${Geocodekit.NAME}-.+\\.dist-info$`)
 
 /** Both from the main process. */
@@ -315,7 +314,6 @@ export type State =
 
 class Failed extends Data.TaggedError("GeoEnginePythonFailed")<Diagnostics> {}
 
-/** The folders and interpreters under the data directory. */
 export const layout = (data: string) => {
   const root = path.join(data, "python")
   const base = path.join(root, "base")
@@ -339,10 +337,8 @@ export const layout = (data: string) => {
 }
 
 /**
- * Prepares GeoCode's Python environment in the background as the engine starts: installs
- * the bundled one when the data directory has another or none, brings the files GeoEngine writes into it to this
- * GeoCode's, makes the working environment when it is missing, and warms the environment up before calling it ready.
- * A failure is left for the next start to try again.
+ * Prepares GeoCode's Python environment in the background as the engine starts. A failure is left for the next start
+ * to try again.
  */
 export const capability = (places: Places): Engine.Capability =>
   Effect.gen(function* () {
@@ -426,7 +422,6 @@ export const capability = (places: Places): Engine.Capability =>
         yield* expect("environment", "venv", result, result.stderr || result.stdout)
       })
 
-    // What the shell needs to run the working environment, and the base's packages, through the base's interpreter.
     const describe = (version: string) =>
       Effect.gen(function* () {
         const site = path.join(where.stdlib(version), "site-packages")
@@ -548,7 +543,6 @@ function attempt<A>(step: Step, run: () => Promise<A>) {
   })
 }
 
-/** Fails unless the command ran to a clean exit. */
 function expect(step: Step, what: string, result: Runtime.Result, output: string) {
   if (result.reason === "exit" && result.code === 0) return Effect.void
   const ended =

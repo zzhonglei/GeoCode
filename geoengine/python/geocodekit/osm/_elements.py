@@ -1,6 +1,3 @@
-"""OSM elements as the tools name them, R123 for a relation, W123 for a way and N123 for a node, and the Overpass
-statements that select them."""
-
 import re
 
 REF = re.compile(r"^\s*([NWRnwr])(\d+)\s*$")
@@ -21,7 +18,6 @@ def parse(text):
 
 
 def name(ref):
-    """An element's id as the tools write it, from its type and number."""
     kind, number = ref
     return "%s%d" % (LETTERS[kind], number)
 
@@ -31,7 +27,6 @@ def ref(element):
 
 
 def select(refs):
-    """The Overpass union selecting the elements, to end with ";" or to put in a set."""
     statements = []
     for kind in ("node", "way", "relation"):
         ids = [str(number) for found, number in refs if found == kind]

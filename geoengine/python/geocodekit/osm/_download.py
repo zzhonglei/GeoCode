@@ -1,9 +1,3 @@
-"""The two downloads: OSM objects by id, and the features of a theme, or meeting tag filters, in an area. A
-download's first query counts its features, and brings them too when one request can: one with more is split into parts
-by the counts of a grid of cells the same query gives, a part that still fails is split again, and one too large for
-the public services altogether is refused before anything is downloaded. The parts are downloaded on every Overpass
-instance free at once, one part each at a time."""
-
 import threading
 from collections import deque
 from datetime import datetime, timezone
@@ -66,7 +60,6 @@ def _quarters(box):
 
 
 def _tree(box, depth=0):
-    """A box with its quarters, each with theirs, GRID splits deep."""
     return box, [_tree(quarter, depth + 1) for quarter in _quarters(box)] if depth < GRID else []
 
 
@@ -76,7 +69,6 @@ def _cells(node):
 
 
 def _geometries(theme, named=""):
-    """What a query gives of the features it selects: their geometry, and a network's tagged nodes."""
     return "out geom;" + (NODES % named if theme.network else "")
 
 
@@ -199,7 +191,7 @@ def plan(area, theme):
 def _counted(area, theme, total, tasks):
     """The parts the boxes of the tasks are downloaded in, counting each and, when it has too many for one request, its
     quarters; with how many features there are: `total`, or, when it is None, what the parts count, as long as every
-    part was counted. A feature crossing a part's edge is counted in each."""
+    part was counted."""
     parts = []
     summed = 0
     uncounted = False
@@ -261,8 +253,7 @@ def _missing(gaps):
 
 def _download(area, theme, parts, first):
     """The elements of the parts, each once and in Overpass's order, what is missing and the times of their data. A part
-    the server stopped early is split again; the tool row is told how many parts are done as each is. The first query's
-    answer, when it brought them all, is the only part's."""
+    the server stopped early is split again. The first query's answer, when it brought them all, is the only part's."""
     found, gaps, stamps = {}, [], []
     lock = threading.Lock()
     # Each part's downloads not yet done, its quarters among them once it is split.
@@ -350,7 +341,6 @@ def _features(elements, exact, points=False):
 
 
 def _layers(features, named, worth, asked, geometry):
-    """The features' layers, one for each family of geometry or one of points, and what the answer says of them."""
     extra = ["original_geometry"] if geometry == "point" else []
     chosen, dropped = _records.columns(features, named, worth, asked, extra)
     columns = _records.CORE + extra + chosen
@@ -367,9 +357,6 @@ def _layers(features, named, worth, asked, geometry):
 
 
 def _network_layers(roads, tagged, named, worth, asked):
-    """The roads' network, its edges, each with its way's attributes, the nodes it runs from and to and its length in
-    metres, and those nodes; with what the answer says of it: how many connected pieces it makes, the share of its
-    length the longest holds, and its length by highway value."""
     features = [feature for feature, _way in roads]
     extra = ["u", "v", "length_m"]
     chosen, dropped = _records.columns(features, named, worth, asked, extra)
@@ -399,7 +386,6 @@ def _network_layers(roads, tagged, named, worth, asked):
 
 
 def _save(path, layers, told, what, stamps, gaps):
-    """Writes the layers and says what was written."""
     missing = _missing(gaps)
     timestamp = min(stamps)
     _steps.step("write")
@@ -408,7 +394,6 @@ def _save(path, layers, told, what, stamps, gaps):
 
 
 def objects(request):
-    # Each object once, however often it is named.
     refs = list(dict.fromkeys(_elements.parse(text) for text in request["ids"]))
     if not refs:
         raise _elements.Invalid("ids lists no OSM object")

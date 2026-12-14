@@ -35,7 +35,6 @@ export interface Downloader {
   readonly trim: () => Promise<void>
 }
 
-/** Runs no more than `size` at once; the rest wait their turn. */
 const limiter = (size: number) => {
   let active = 0
   const waiting: (() => void)[] = []
@@ -54,9 +53,8 @@ const limiter = (size: number) => {
 }
 
 /**
- * Downloads the files of online basemaps into `folder`, each request carrying `agent` as its User-Agent, as
- * OpenStreetMap's tile policy asks. Through the proxy the environment names when the engine runs with
- * NODE_USE_ENV_PROXY, as desktop/packages/electron/geocode/geoengine.mjs starts it.
+ * Each request carries `agent` as its User-Agent, as OpenStreetMap's tile policy asks, through the environment's proxy
+ * as desktop/packages/electron/geocode/geoengine.mjs starts the engine with NODE_USE_ENV_PROXY.
  */
 export const downloader = (folder: string, agent: string): Downloader => {
   const hosts = new Map<string, ReturnType<typeof limiter>>()

@@ -1,5 +1,3 @@
-"""Finding a dataset's images over the study region, by acquisition."""
-
 import json
 
 import ee

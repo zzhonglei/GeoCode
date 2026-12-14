@@ -1,6 +1,6 @@
-"""A tile of a vector layer, and the feature under a click. A tile keeps what a display can tell apart: a part
-smaller than a cell of the tile's grid is drawn as a dot, one a cell at most, and a larger one keeps one vertex a
-cell; a polygon longer than a cell and narrower than one, as the line it is then."""
+"""A tile keeps what a display can tell apart: a part smaller than a cell of the tile's grid is drawn as a dot, one a
+cell at most, and a larger one keeps one vertex a cell; a polygon longer than a cell and narrower than one, as the line
+it is then."""
 
 import numpy
 import shapely
@@ -149,7 +149,6 @@ def tile(layer, z, x, y, cancelled):
     layers = []
 
     def dots(name, bounds):
-        """A dot where each of the parts too small to draw lies."""
         layers.append(_mvt.points(name, *thinned((bounds[:, :2] + bounds[:, 2:]) / 2)))
 
     points = layer.points

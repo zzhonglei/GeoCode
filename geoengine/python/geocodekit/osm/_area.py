@@ -1,7 +1,3 @@
-"""The areas the OSM tools look in, as the agent writes one: ids of OSM areas, bbox:,
-around: a point or objects, or file: a local boundary. An area becomes what a query filters by, and, when it is a
-polygon, the polygon itself, which features are kept within once Overpass has answered."""
-
 import math
 import os
 
@@ -40,11 +36,9 @@ class Area:
         self.superset = superset
 
     def select(self, alternatives, cell=None, elements=None):
-        """The union of the features meeting any alternative in the area, each of the kinds of element given for it
-        as Overpass writes them, every kind when none is, within a cell of the area when given one. With them, the
-        areas holding a point inside a part: one holding the whole part has none of its ways in it, so no box or
-        polygon filter finds it, as a lake around a study area on it. A point is asked in the cell holding it, so that
-        an area many cells lie in is downloaded once."""
+        """The features meeting any alternative, and the areas holding a point inside a part: one holding the whole
+        part has none of its ways in it, so no box or polygon filter finds it, as a lake around a study area on it. A
+        point is asked in the cell holding it, so that an area many cells lie in is downloaded once."""
         within = "" if cell is None else "(%s)" % ",".join("%.7f" % value for value in cell)
         kinds = elements or ["nwr"] * len(alternatives)
         statements = [
@@ -99,7 +93,6 @@ def _point(latitude, longitude, whole):
 
 
 def parse(text):
-    """The area a text names, looking up the OSM objects it names and reading the file it names."""
     text = text.strip()
     lower = text.lower()
     if lower.startswith("bbox:"):
@@ -157,10 +150,8 @@ def _bounds_of(element):
 
 
 def _found(refs):
-    """The objects the ids name, each as its id, its kind and its geometry, or the box around it when it has none, as
-    a relation of another kind: from Nominatim, and from Overpass those Nominatim lacks. An
-    id neither has was written wrong, unless the server stopped early: then its own words say why the object is not
-    there."""
+    """An id neither Nominatim nor Overpass has was written wrong, unless the server stopped early: then its own
+    words say why the object is not there."""
     from shapely.geometry import box
 
     from geocodekit.osm import _geometry, _lookup

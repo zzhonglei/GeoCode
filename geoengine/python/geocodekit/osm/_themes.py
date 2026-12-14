@@ -1,6 +1,5 @@
-"""The themes a look or a download by area may name instead of tag filters: the kinds of data
-most asked for, each the filters that find it, the kinds of OSM element they select, the kinds of geometry kept and
-how it is written. A call naming tags is a theme of its own, made of them."""
+"""The themes a look or a download by area may name instead of tag filters. A call naming tags is a theme of its own,
+made of them."""
 
 from geocodekit.osm import _filters
 from geocodekit.osm._elements import Invalid
@@ -110,12 +109,10 @@ def _key(key):
 
 
 def _excluding(key, values):
-    """A key, but for the values given."""
     return ((key, "!~", "^(%s)$" % "|".join(values)),)
 
 
 def _place(key, unnamed=()):
-    """A key places are tagged with, but for the furniture it also tags, and for the values of `unnamed`."""
     left_out = FURNITURE.get(key, ()) + unnamed
     return _excluding(key, left_out) if left_out else (_key(key),)
 
@@ -182,14 +179,12 @@ THEMES = {
 
 
 def named(name):
-    """A theme by its name."""
     if name not in THEMES:
         raise Invalid('"%s" is not a theme: write one of %s' % (name, ", ".join(THEMES)))
     return THEMES[name]
 
 
 def asked(request):
-    """The theme a download names, or one of its tag filters: exactly one of the two is given."""
     if bool(request.get("tags")) == bool(request.get("theme")):
         raise Invalid("give exactly one of tags and theme")
     if request.get("theme"):

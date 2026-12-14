@@ -28,9 +28,8 @@ def _raw_text(layer):
 
 
 def detected(layer):
-    """What the text of a Shapefile's `layer`, as GDAL opened it, is in: the encoding's name and where it came from
-    ("cpg", "ldid", "utf-8" or "detected"); one detected comes with whether it is a guess (`weak`) and the encoding
-    a .cpg claimed, if any. Only a detected one needs the layer opened again with it as `ENCODING`."""
+    """What the text of a Shapefile's `layer`, as GDAL opened it, is in, and where that came from. Only a detected
+    one needs the layer opened again with it as `ENCODING`."""
     declared = layer.GetMetadata_Dict("SHAPEFILE") or {}
     claimed = declared.get("SOURCE_ENCODING")
     source = "cpg" if declared.get("ENCODING_FROM_CPG") else "ldid"

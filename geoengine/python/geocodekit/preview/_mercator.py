@@ -1,5 +1,3 @@
-"""Web Mercator, the plane the map is drawn in, and its tiles."""
-
 import math
 
 import numpy
@@ -23,7 +21,6 @@ def plane(longitude, latitude):
 
 
 def degrees(x, y):
-    """The longitude and latitude of a place in the plane."""
     return x * (180 / HALF), math.degrees(2 * math.atan(math.exp(y * (math.pi / HALF))) - math.pi / 2)
 
 

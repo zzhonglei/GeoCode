@@ -1,5 +1,3 @@
-"""Reading the study region from a local vector file."""
-
 import os
 
 import ee
@@ -111,7 +109,7 @@ def region(path, layer=None):
 
 
 def wkt1(crs):
-    """The system as WKT1, the only text Earth Engine reads besides EPSG codes, or None for one WKT1 cannot hold."""
+    """The system as WKT1, the only text Earth Engine reads besides EPSG codes."""
     from pyproj.exceptions import CRSError
 
     try:

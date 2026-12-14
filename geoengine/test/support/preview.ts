@@ -1,9 +1,6 @@
 import assert from "node:assert/strict"
 
-/**
- * A reader's stand-in, run by Node in place of the Python: it answers as the reader does, and how it answers a tile
- * is chosen by the tile's `z`. A description tells what it was opened with, its process and the cancels it was sent.
- */
+/** A reader's stand-in, run by Node in place of the Python: how it answers a tile is chosen by the tile's `z`. */
 export const STAND_IN = `
 const fs = require("fs")
 let opened
@@ -37,10 +34,6 @@ export const SILENT = 2
 export const FATAL = 3
 export const FATAL_ONCE = 4
 
-/**
- * A layer of a vector tile as read back: what its one feature is, and its parts, each a run of vertices in tile
- * units.
- */
 export interface TileLayer {
   /** 1 for points, 2 for lines, 3 for rings. */
   readonly kind: number
@@ -128,7 +121,6 @@ export const area = (ring: readonly (readonly [number, number])[]) =>
 
 const HALF = 20037508.342789244
 
-/** Where a longitude and latitude lie in the map's plane, in metres. */
 export const plane = (longitude: number, latitude: number): [number, number] => [
   (longitude * HALF) / 180,
   (Math.log(Math.tan(((90 + latitude) * Math.PI) / 360)) * HALF) / Math.PI,
@@ -441,10 +433,6 @@ made.GetRasterBand(1).SetNoDataValue(127)
 made = None
 `
 
-/**
- * Prints, as JSON, each image's size and its pixels at the places asked for, with Pillow. Its one argument is JSON: a
- * list of images, each a file and its places.
- */
 export const PIXELS = String.raw`
 import json, sys
 from PIL import Image

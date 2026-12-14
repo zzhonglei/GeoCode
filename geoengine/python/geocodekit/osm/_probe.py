@@ -1,6 +1,3 @@
-"""Looking at what an area holds before downloading: the tags an English word names and how
-many of each, how many features tag filters or a theme meet, or which values some keys take."""
-
 from collections import Counter
 
 from geocodekit.osm import _area, _filters, _http, _presets, _themes
@@ -29,7 +26,6 @@ def _counted(area, alternatives):
 
 
 def _tallied(answer):
-    """The counts of an answer to `out count`, one for each statement the server got to, in order."""
     return [
         {kind: int(element["tags"][kind]) for kind in ("nodes", "ways", "relations", "total")}
         for element in answer["elements"]
@@ -37,8 +33,6 @@ def _tallied(answer):
 
 
 def _rows(term):
-    """The tags to count for a word: each preset's own, the tags its new features get besides, and the deprecated
-    tags that mean the same."""
     rows = []
     seen = set()
     for preset in _presets.search(term, PRESETS):

@@ -15,7 +15,6 @@ const engine = (name: string) =>
 
 type Described = { opened: { path: string; layer?: string; pyramids: string }; pid: number; cancels: number[] }
 
-/** The engine's answer to a request, a success's result or a failure's code. */
 const answered = async (running: Awaited<ReturnType<typeof engine>>, method: string, params: object) => {
   const response = await running.response(running.send(`preview.${method}`, params))
   return response.ok ? { result: response.result } : { code: response.error.code }

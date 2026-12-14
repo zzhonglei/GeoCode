@@ -1,5 +1,3 @@
-"""Compositing a dataset's images over the study region, and finding where the composite leaves it without data."""
-
 import json
 
 import ee
@@ -121,7 +119,6 @@ def composite(images, region, dates=None, method=None, mask=True, min_coverage=0
 
 
 def picked(entry):
-    """The images of a day, or of one acquisition as gee.images lists it."""
     if len(entry) == 10:
         return ee.Filter.date(entry, ee.Date(entry).advance(1, "day"))
     # A row copied from the table is spaced out to its columns.

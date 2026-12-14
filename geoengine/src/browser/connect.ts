@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process"
 import { Option, Schema } from "effect"
 
-/** How a connection test ended: the extension answered, or why it did not. */
 export type Outcome =
   | { readonly ok: true }
   | { readonly ok: false; readonly code: "timeout" | "cancelled" | "refused" | "failed"; readonly message: string }
@@ -21,8 +20,7 @@ const CLIENT = { name: "geocode", version: "1" }
 /**
  * Starts the browser MCP server as the kernel would for the user's browser, and asks it to list the browser's tabs:
  * the server opens the extension's connect page in the browser and waits there for the user, and it answers only once
- * the extension is connected. Speaks MCP over the server's stdio, one JSON-RPC message a line. The server is stopped
- * however the test ends.
+ * the extension is connected.
  */
 export const connect = (
   command: readonly string[],

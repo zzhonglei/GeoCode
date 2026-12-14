@@ -90,7 +90,6 @@ export const executable = (name: Channel, disk: Disk) => {
   return roots.find(disk.exists) ?? null
 }
 
-/** The browsers installed, Chrome before Edge. */
 export const installed = (disk: Disk) => NAMES.filter((name) => executable(name, disk) !== null)
 
 /** The folder the browser keeps its profiles in, where Playwright looks for the extension. */
@@ -110,7 +109,6 @@ const attempt = <A>(read: () => A, otherwise: A): A => {
   }
 }
 
-/** A file's text, or nothing where it is missing or the system refuses it. */
 const readable = (disk: Disk, file: string) => attempt(() => disk.read(file), undefined) ?? ""
 
 const LocalState = Schema.fromJsonString(
@@ -178,13 +176,9 @@ const Change = Schema.Struct({
 })
 
 /**
- * The mode chosen; the browsers installed, with each one's executable, from which the app reads its icon; the browser
- * the user's mode drives, null without one; the profile in it found holding the extension and the name the browser
- * shows for it, null where none is found or the browser's data cannot be read, as macOS keeps it from every other
- * program; whether that browser passed a connection test; `invalid` while the block is written wrong. The user's mode
- * is ready once connected, and the server keeps to GeoCode's profile until then: only a connection shows the extension
- * there, and without it the server would wait for good. desktop/packages/ui/src/geocode/geoStatus.ts reads it; change
- * both together.
+ * `executables` are where the app reads each browser's icon; `yours` is the browser the user's mode drives;
+ * `extension` is null where none is found or the browser's data cannot be read, as macOS keeps it from every other
+ * program. desktop/packages/ui/src/geocode/geoStatus.ts reads it; change both together.
  */
 export interface State {
   readonly mode: Mode
@@ -227,7 +221,6 @@ export const stateOf = (block: Config.BlockState<Block>, disk: Disk): State => {
   }
 }
 
-/** The block without its record of a passed connection test. */
 const withoutConnection = (written: Block | undefined): Block => {
   const { mode, yours } = written ?? {}
   return { ...(mode ? { mode } : {}), ...(yours ? { yours } : {}) }
@@ -299,7 +292,6 @@ const disk: Disk = {
   read: (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined),
 }
 
-/** Waits for an abort of the signal, and fails as a cancelled call. */
 function cancelled(signal: AbortSignal) {
   return Effect.callback<never, Engine.Failure>((resume) => {
     const abort = () =>
@@ -334,7 +326,7 @@ export const capability = (places: Places): Engine.Capability =>
     return {
       domain: DOMAIN,
       methods: {
-        // The kernel asks as each project, chat or worktree starts, and again at each change its watch hears of.
+        // The kernel asks as each project, chat or worktree starts.
         server: () => Effect.map(look, (state) => server(places, state, fs.existsSync)),
         // Held open by each running place's kernel, which asks for the server again at each change of the status.
         watch: (_params, context) =>

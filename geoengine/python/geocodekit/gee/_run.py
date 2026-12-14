@@ -1,6 +1,3 @@
-"""The task a run works in, set before GeoAgent's script starts; what GeoCode's folder holds, for the answer's header;
-and geedim, as GeoCode's functions use it."""
-
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -38,9 +35,8 @@ def plural(count, noun):
 
 
 def start(project, folder, name, new, started):
-    """Sets up the run's task and reads what GeoCode's folder holds, for the answer's header. A new task whose name is
-    taken, or a task to continue that has no folder and was not started in this conversation, ends the run before the
-    script starts."""
+    """A new task whose name is taken, or a task to continue that has no folder and was not started in this
+    conversation, ends the run before the script starts."""
     global root, task
     root = "projects/%s/assets/%s" % (project, folder)
     task = name
@@ -82,7 +78,6 @@ def start(project, folder, name, new, started):
 
 
 def kind(path):
-    """An asset's type, or None when there is none."""
     try:
         return ee.data.getAsset(path).get("type")
     except ee.EEException:
@@ -125,7 +120,6 @@ def details(listed):
 
 
 def exports():
-    """GeoCode's exports in the project, latest first, by what their descriptions name."""
     found = []
     for operation in ee.data.listOperations():
         metadata = operation.get("metadata", {})

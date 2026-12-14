@@ -1,5 +1,5 @@
-"""What the GeoCode tool running the script sets up before it starts: which tool it is, and how a status reaches the
-tool row. A script that no tool runs, such as one GeoAgent runs in its shell, has neither, and statuses go nowhere."""
+"""A script that no GeoCode tool runs, such as one GeoAgent runs in its shell, has no `name` or `report`, and
+statuses go nowhere."""
 
 import contextlib
 import itertools
@@ -32,7 +32,6 @@ def stage(text, progress=None):
 
 
 def update(text=None, progress=None):
-    """Changes what the innermost stage says, with its share done if known, or only its share done."""
     if text is not None:
         doing[-1] = {"text": text, "progress": progress}
     else:

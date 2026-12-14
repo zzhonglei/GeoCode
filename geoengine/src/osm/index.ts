@@ -333,7 +333,6 @@ export const capability = (locks: string, services: Services = SERVICES, timing:
 
 const cancellation = () => new Engine.Failure({ code: "cancelled", message: "the call was cancelled" })
 
-/** Waits for an abort of the signal, and fails as a cancelled call. */
 function cancelled(signal: AbortSignal) {
   return Effect.callback<never, Engine.Failure>((resume) => {
     const abort = () => resume(Effect.fail(cancellation()))

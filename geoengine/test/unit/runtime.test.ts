@@ -336,8 +336,6 @@ test("closing the runtime's scope ends the tasks still running", async () => {
   assert.equal(alive(pid), false)
 })
 
-// A worker that answers each line as the line asks: `size` bytes of `fill` after a line naming them, or `raw` as it
-// is, and then exits when asked to.
 const ANSWERING = `require("readline").createInterface({ input: process.stdin }).on("line", (line) => {
   const asked = JSON.parse(line)
   const answer = asked.raw !== undefined
@@ -351,7 +349,6 @@ const ANSWERING = `require("readline").createInterface({ input: process.stdin })
 
 type Frame = readonly [header: unknown, bytes: Uint8Array]
 
-/** Opens a worker, hands it and the answers it gives to `use`, and returns how it ended. */
 const serve = (
   use: (worker: Runtime.Worker, frames: Frame[], runtime: Runtime.Interface) => Promise<void>,
   options: { script?: string; idle?: Duration.Input; ledger?: Runtime.Ledger; onFrame?: () => void } = {},

@@ -55,7 +55,6 @@ const PRINTED_LINES = 20
 /** The Google Cloud project's ID, the whole of the block. */
 const Block = Schema.String
 
-/** What the settings page writes. */
 const ConfigureParams = Schema.Struct({ project: Schema.String })
 
 /**
@@ -147,7 +146,6 @@ export type Failed =
 /** Why Google refused, by the credentials or by what its answer gives as the reason. */
 export type Refusal = "credentials-invalid" | "project-not-found" | "no-permission" | "api-disabled" | "other"
 
-/** The facts for locating a problem. */
 export interface Diagnostics {
   readonly message: string
   /** machine.json, when it is the file at fault. */
@@ -507,7 +505,6 @@ function settledState(status: Status.Interface, stale?: State) {
   )
 }
 
-/** Waits for an abort of the signal, and fails as a cancelled run. */
 function cancelled(signal: AbortSignal) {
   return Effect.callback<never, Engine.Failure>((resume) => {
     const abort = () => resume(Effect.fail(new Engine.Failure({ code: "cancelled", message: "the run was cancelled" })))

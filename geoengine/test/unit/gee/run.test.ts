@@ -65,7 +65,6 @@ test(
         assert.equal(done.outcome, "failed")
         return done.output
       }
-      // geocodekit's and the standard library's frames.
       const misused = await run("import json\nimport geocodekit.gee as gee\njson.loads('{')\n")
       assert.match(misused, /^Traceback \(most recent call last\):\n {2}File "<script>", line 3, in <module>\n/)
       assert.match(misused, /JSONDecodeError/)

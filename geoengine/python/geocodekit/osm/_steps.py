@@ -1,5 +1,5 @@
-"""What a download tells its tool row as it goes: the step it is on, and how far it has got.
-Each is progress, so a download moving on is never stopped for having made none."""
+"""What a download tells its tool row as it goes. Each is progress, so a download moving on is never stopped for
+having made none."""
 
 from geocodekit import _tool
 from geocodekit.osm import _http
@@ -17,8 +17,6 @@ def step(name):
 
 
 def counted(features, parts):
-    """How many features there are, None when the server could not count them, and in how many parts they are
-    downloaded."""
     _tell({"type": "counted", "features": features, "parts": parts})
 
 

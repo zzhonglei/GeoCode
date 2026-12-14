@@ -27,10 +27,7 @@ import {
 
 const DOMAIN = "basemap"
 
-/**
- * The files of the offline basemap, as scripts/stage-basemap.mjs stages them: OpenFreeMap's styles draw the
- * OpenMapTiles vector tiles over Natural Earth's relief, with OpenFreeMap's icons.
- */
+/** The files of the offline basemap, as scripts/stage-basemap.mjs stages them. */
 const ARCHIVES = { vector: "openmaptiles-z6.pmtiles", relief: "relief-z6.pmtiles" }
 const SPRITES = ["ofm.json", "ofm.png", "ofm@2x.json", "ofm@2x.png"]
 
@@ -38,9 +35,8 @@ const SPRITES = ["ofm.json", "ofm.png", "ofm@2x.json", "ofm@2x.png"]
 const AGENT = `GeoCode/${Geocodekit.PACKAGE.version} (+https://github.com/zzhonglei/GeoCode)`
 
 // Of the online basemaps built in, Tianditu alone needs a key, which the user applies for: in mainland China it is the
-// only one that opens reliably with no offset in its coordinates. Any other is built in only if its terms allow its use
-// without a key. The terms of Esri's, Google's and the like bar third-party software from building them in: a user adds
-// one as a custom basemap and answers for its terms, as in QGIS.
+// only one that opens reliably with no offset in its coordinates. Others only if their terms allow use without a key:
+// Esri's, Google's and the like bar third-party software from building them in, so a user adds one as a custom basemap.
 // The kinds and styles, as desktop/packages/ui/src/geocode/geoStatus.ts reads them in the status; change both together.
 const SOURCES = ["offline", "openfreemap", "versatiles", "osm", "tianditu", "custom", "none"] as const
 const OPENFREEMAP = ["liberty", "bright", "positron", "fiord"] as const
@@ -138,8 +134,8 @@ const SpriteParams = Schema.Struct({
 })
 
 /**
- * The basemap the settings choose and how each kind is set; whether the app holds the offline basemap's files; `invalid`
- * while the block is written wrong. Tianditu's key is told only by its fingerprint, which changes with it.
+ * `available`: whether the app holds the offline basemap's files; `invalid` while the block is written wrong.
+ * Tianditu's key is told only by its fingerprint, which changes with it.
  */
 export interface State {
   readonly source: Block["source"]
@@ -188,7 +184,6 @@ const filled = (template: string, z: number, x: number, y: number) =>
  */
 const fingerprint = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 8)
 
-/** The kind of basemap a layer of the scheme belongs to. */
 const kindOf = (name: string) => name.split(".")[0]
 
 /**
@@ -242,7 +237,6 @@ const rasterStyle = (chosen: Block) => {
   return undefined
 }
 
-/** Reads an archive by ranges from its file. */
 const fileSource = (file: string): Source => ({
   getKey: () => file,
   getBytes: async (offset, length) => {

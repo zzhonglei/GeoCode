@@ -12,7 +12,6 @@ const HOME = "/Users/me"
 const CHROME_PROFILES = "/Users/me/Library/Application Support/Google/Chrome"
 const EDGE_PROFILES = "/Users/me/Library/Application Support/Microsoft Edge"
 
-/** A disk holding `files` with their text and `folders` with their entries, every other path missing. */
 const diskOf = (
   files: Record<string, string>,
   folders: Record<string, string[]> = {},
@@ -165,7 +164,7 @@ test("a browser whose data cannot be read is still found, its extension unknown"
 // Guards against a server started by anything but the app's own executable, which the user may have no Node for; the
 // user's browser driven before a connection showed the extension there, where the server would wait for good; the
 // agent left without a browser meanwhile; Playwright looking for the extension in the browser's data, which macOS
-// keeps from it and which it then reports as missing; and the agent's pages in the user's browser not marked as GeoCode's.
+// keeps from it; and the agent's pages in the user's browser not marked as GeoCode's.
 test("the server runs in the app's executable, with the user's browser only once it has connected", () => {
   const places = { mcp: "/app/browser-mcp", electron: "/app/GeoCode" }
   const cli = path.join("/app/browser-mcp", "server", "node_modules", "@playwright", "mcp", "cli.js")
@@ -191,7 +190,6 @@ test("the server runs in the app's executable, with the user's browser only once
     environment: { ELECTRON_RUN_AS_NODE: "1" },
     profile: "user",
   })
-  // The profile found holding the extension, where the browser's data can be read.
   const found = state({ mode: "yours", connected: true, extension: { profile: "Profile 1", name: "Work" } })
   assert.deepEqual(Browser.server(places, found, has)?.command, [
     "/app/GeoCode",

@@ -1,5 +1,3 @@
-"""A dataset as the preview reads it: opened for one answer and closed again, with nothing left beside it."""
-
 import hashlib
 import os
 
@@ -39,8 +37,8 @@ _encodings = {}
 
 
 def opened(path, flags, table=None):
-    """The dataset, or None when no driver of that kind reads it. `table` names one of the several rasters a
-    GeoPackage may hold. A Shapefile's text is read in the encoding readgeodata reads it in."""
+    """`table` names one of the several rasters a GeoPackage may hold. A Shapefile's text is read in the encoding
+    readgeodata reads it in."""
     try:
         options = _opening.untouched(path, flags, drivers=DRIVERS) + ([] if table is None else ["TABLE=" + table])
         dataset = gdal.OpenEx(path, flags | gdal.OF_READONLY, allowed_drivers=DRIVERS, open_options=options)

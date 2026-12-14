@@ -1,6 +1,3 @@
-"""Exporting an image within its bounds, on its own grid unless told otherwise: to a local GeoTIFF, to Google Drive,
-or, by gee.save, to the task."""
-
 import contextlib
 import math
 import os
@@ -18,9 +15,8 @@ from geocodekit.gee import _run
 # which also tells GeoEngine the run is alive.
 LOOK_SECONDS = 1
 REPORT_SECONDS = 5
-# How long a share done that does not move is still reported: past it the download is stuck, as on a request that never
-# answers, and the run's idle limit ends it. As long as one request is reported for (LONGEST_REQUEST_SECONDS in
-# geoengine/src/gee/python.ts).
+# How long a share done that does not move is still reported: past it the download is stuck, and the run's idle limit
+# ends it. As long as one request is reported for (LONGEST_REQUEST_SECONDS in geoengine/src/gee/python.ts).
 STALLED_SECONDS = 10 * 60
 # How often an export is asked about: its share done moves on the tool row about as often.
 POLL_SECONDS = 3
@@ -41,8 +37,6 @@ def without_region(grid):
 
 
 def prepared(image, grid):
-    """The image ready to export, within its own bounds: on the grid given as geedim's prepareForExport takes it, or
-    else on the grid of its finest band."""
     image, grid = measured(image, grid)
     if "crs_transform" in grid and "shape" in grid:
         # A window of its own: with a region too, Earth Engine would stretch the region to the shape instead.
@@ -51,8 +45,7 @@ def prepared(image, grid):
 
 
 def measured(image, grid):
-    """The image with only the bands kept, and the grid given or else that of its finest band; one without bounds, or
-    without a grid of its own, is refused."""
+    """The image with only the bands kept, and the grid given or else that of its finest band."""
     _run.geedim()
     without_region(grid)
     # As the signature the agent is shown has it: an argument given as None is not given.
@@ -158,7 +151,7 @@ def to_drive(image, name, folder="GeoCode", **grid):
 
 
 def failure(operation):
-    """Waits for an export, telling the stage its share done; why it failed, or None when it succeeded."""
+    """Waits for an export: why it failed, or None when it succeeded."""
     done = 0
     while True:
         status = ee.data.getOperation(operation)
@@ -175,7 +168,6 @@ def failure(operation):
 
 
 def destination(path):
-    """Where path saves to, with .tif added when it has none, and a note when that is not path's folder."""
     target = os.path.abspath(os.path.expanduser(path))
     if os.path.isdir(target):
         raise ValueError("%s is a folder; name the file in it, such as %s." % (path, os.path.join(path, "image.tif")))

@@ -49,7 +49,6 @@ class Lines:
         self.size = _size(self.bounds)
 
     def taken(self, chosen):
-        """The vertices of the lines chosen and how many each has."""
         length = self.length[chosen]
         return self.xy[ranges(self.start[chosen], length)], length
 
@@ -115,7 +114,6 @@ class Layer:
         }
 
     def row(self, fid):
-        """Where a feature comes in the layer's table, or None when the layer has no such feature."""
         found = numpy.flatnonzero(self.order == fid)
         return int(found[0]) if found.size else None
 
@@ -173,7 +171,6 @@ def _straight(value):
 
 
 def _single(wkb, fid):
-    """The geometries of a batch as single parts, each with the number of its feature."""
     try:
         shapes = shapely.from_wkb(wkb, on_invalid="ignore")
     except NotImplementedError:
@@ -192,8 +189,6 @@ def _single(wkb, fid):
 
 
 class _Projection:
-    """From the layer's coordinates to the map's plane."""
-
     def __init__(self, srs):
         self._degrees = pyproj.Transformer.from_crs(pyproj.CRS.from_wkt(srs.ExportToWkt()), "EPSG:4326", always_xy=True)
 
@@ -314,7 +309,6 @@ def load(path, name, cancelled):
 
 
 def _plain(value):
-    """An attribute's value as JSON carries it."""
     if value is None or isinstance(value, (str, int)):
         return value
     if isinstance(value, float):

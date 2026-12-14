@@ -1,6 +1,3 @@
-"""What a dataset is, as the interface shows it before any tile: its kind, its layers or bands, and where on the map
-it lies, or why it has no place there."""
-
 import math
 import os
 
@@ -29,7 +26,6 @@ def _number(value):
 
 
 def _geographic(west, south, east, north):
-    """The part of the map the bounds cover, or why they cover none."""
     if not all(math.isfinite(value) for value in (west, south, east, north)):
         return {"unplaced": "unprojectable"}
     south, north = max(south, -LATITUDE), min(north, LATITUDE)
@@ -132,10 +128,9 @@ def _raster_place(dataset, srs):
 
 
 def _cell(dataset, srs):
-    """The size of the raster's pixels in its own coordinates, across and down, and the unit they are in: its
-    coordinate system's, by GDAL's name for it (`metre` and `degree` most often), none where it has no coordinate
-    system; None for a raster placed by other means than a grid. As the file has it, unlike `resolution`, which is
-    of the map's plane and grows away from the equator."""
+    """The size of the raster's pixels in its own coordinates, across and down, and the unit they are in, by GDAL's
+    name for it (`metre` and `degree` most often). As the file has it, unlike `resolution`, which is of the map's
+    plane and grows away from the equator."""
     grid = dataset.GetGeoTransform(can_return_null=True)
     if grid is None:
         return None
@@ -186,8 +181,7 @@ def _rasters(dataset):
 
 def describe(path, layer=None):
     """The description of one layer of the dataset at `path`, with the layers it holds, and the files it is made of.
-    A layer is a vector layer or a raster, and a GeoPackage may hold several of both. Asked for none, the first vector
-    layer that can be drawn is described, a raster where there is none."""
+    Asked for none, the first vector layer that can be drawn is described, a raster where there is none."""
     if not os.path.exists(path):
         raise _source.Unshown("missing")
     vector = _source.opened(path, gdal.OF_VECTOR)

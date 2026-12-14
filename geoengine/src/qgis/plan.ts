@@ -361,7 +361,6 @@ export const taken = async (found: readonly Slot[]) => {
   return undefined
 }
 
-/** Why a run did not start, its output having been taken while the user was asked. */
 export const takenWhileAsked = (output: string) =>
   `${output} was taken while the run waited for approval, so nothing was run. Run it again to get a free name.`
 
@@ -392,8 +391,8 @@ export const crashed = (ms: number, left: readonly string[]) =>
   [`QGIS exited unexpectedly after ${seconds(ms)}.`, ...incomplete(left)].join("\n")
 
 /**
- * Whole seconds, or tenths below one, as the kernel writes the durations of its own answers
- * (kernel/packages/core/src/geocode/answer.ts) and the interface shows them (desktop/packages/ui/src/geocode/runLines.ts).
+ * As the kernel writes the durations of its own answers (kernel/packages/core/src/geocode/answer.ts) and the interface
+ * shows them (desktop/packages/ui/src/geocode/runLines.ts).
  */
 const seconds = (ms: number) =>
   ms < 1000 ? `${Math.max(1, Math.round(ms / 100)) / 10} s` : `${Math.round(ms / 1000)} s`
@@ -574,7 +573,6 @@ function remove(target: string) {
   return fsp.rm(target, { recursive: true, force: true }).catch(() => {})
 }
 
-/** What a folder holds, as paths; none when it is not there. */
 function entries(folder: string) {
   return fsp.readdir(folder).then(
     (names) => names.map((name) => path.join(folder, name)),

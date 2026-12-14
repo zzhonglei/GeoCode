@@ -66,8 +66,6 @@ class Reader:
         return described
 
     def _current(self, stamp, placed=True):
-        """The description, when the data is still what the request was made for and, unless `placed` is False, has a
-        place on the map."""
         with self._lock:
             # A reader started for a preview already open has described nothing yet.
             if self._known is None:
@@ -126,7 +124,6 @@ class Reader:
         )
 
     def _opened(self, described, stand_in):
-        """The raster, through its stand-in where it has one that is still there."""
         dataset = stand_in and _pyramid.opened(stand_in)
         dataset = dataset or _source.opened(self._path, gdal.OF_RASTER, described["table"])
         if dataset is None:
@@ -134,8 +131,6 @@ class Reader:
         return dataset
 
     def _raster(self, described, cancelled):
-        """The stand-in a raster's tiles are read through, None for one read as it is, and how the tiles look."""
-
         def ready():
             stand_in = _pyramid.stand_in(self._path, described["table"], described["stamp"], self._pyramids)
             return stand_in, _raster.Look(self._opened(described, stand_in))
@@ -156,8 +151,6 @@ class Reader:
         return _cut.tile(layer.only(request["fid"]) if "fid" in request else layer, z, x, y, cancelled)
 
     def identify(self, request, cancelled):
-        """The feature under a click, or the one of the number asked for: where it comes in the layer's table, its
-        attributes and where it lies."""
         described = self._current(request["stamp"])
         if described["kind"] != "vector":
             return None
@@ -182,8 +175,6 @@ class Reader:
         return {"fid": fid, "row": row, "attributes": found, "bounds": layer.only(fid).bounds()}
 
     def statistics(self, request, cancelled):
-        """What is measured of a raster's bands, and what it may be drawn with; without the value `blank`, where the
-        interface takes one for no data besides the bands' own."""
         described = self._current(request["stamp"])
         if described["kind"] != "raster":
             return None
@@ -191,7 +182,6 @@ class Reader:
         return look.statistics(self._opened(described, stand_in), request.get("blank"))
 
     def pixel(self, request, cancelled):
-        """The raster's pixel under a click."""
         described = self._current(request["stamp"])
         if described["kind"] != "raster":
             return None
@@ -199,7 +189,6 @@ class Reader:
         return _raster.pixel(self._opened(described, stand_in), request["x"], request["y"], request.get("blank"))
 
     def features(self, request, cancelled):
-        """A vector layer as GeoJSON for a page in the chat, with only the fields asked for, as the file is now."""
         from geocodekit.preview import _page
 
         described, _ = self._described()
@@ -207,7 +196,6 @@ class Reader:
         return _page.features(self._path, described, chosen, request["fields"], cancelled, request["id"])
 
     def grid(self, request, cancelled):
-        """A raster's values on a grid for a page in the chat, read through the overviews the preview's tiles use."""
         from geocodekit.preview import _page
 
         known = self._described()
@@ -223,8 +211,7 @@ class Reader:
         return _page.grid(opened, described, self._layer is not None, request["bands"], cancelled)
 
     def rows(self, request):
-        """The page of the layer's table that holds the row asked for: where the page begins, and the numbers and the
-        attributes of its features. A layer with no place on the map has a table all the same."""
+        """A layer with no place on the map has a table all the same."""
         described = self._current(request["stamp"], placed=False)
         from geocodekit.preview import _vector
 

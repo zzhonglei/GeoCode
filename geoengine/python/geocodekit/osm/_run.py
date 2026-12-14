@@ -1,7 +1,5 @@
-"""What GeoEngine runs for an OSM tool: one call, its request JSON text, answered with lines
-on standard output that start with the marker the request names. A request written wrong, one no service would
-answer, one that made no progress for too long, an answer too large to take and a folder no file can be written in
-end with a failure saying so; anything else unexpected ends with Python's traceback."""
+"""What GeoEngine runs for an OSM tool: one call, its request JSON text, answered with lines on standard output that
+start with the marker the request names. Anything unexpected ends with Python's traceback."""
 
 import json
 import sys

@@ -13,11 +13,7 @@ import { until } from "./common.ts"
 export type Response = Extract<Protocol.Outbound, { type: "response" }>
 type Progress = Extract<Protocol.Outbound, { type: "progress" }>
 
-/**
- * An engine running `capabilities`, made for a temporary folder of its own that holds its machine.json, and spoken to
- * as the main process speaks to it: every message it sends is kept, in order, and requests go in numbered. Stopping it
- * removes the folder.
- */
+/** An engine running `capabilities`, spoken to as the main process speaks to it. */
 export const start = async (
   name: string,
   capabilities: (directory: string) => readonly Engine.Capability[] | Promise<readonly Engine.Capability[]>,
@@ -44,7 +40,6 @@ export const start = async (
     await fs.rm(directory, { recursive: true, force: true })
   }
 
-  /** The first message `find` matches, once the engine has sent it. */
   const waitFor = async (find: (message: Protocol.Outbound) => boolean, ms = 10000) => {
     await until(() => sent.some(find), ms, "a message")
     return sent.find(find)!
@@ -53,10 +48,8 @@ export const start = async (
     (await waitFor((message) => message.type === "response" && message.id === id, ms)) as Response
   const progress = (id: number) =>
     sent.flatMap((message) => (message.type === "progress" && message.id === id ? [(message as Progress).data] : []))
-  /** The values the domain's status took, in order. */
   const states = <A>(domain: string) =>
     sent.flatMap((message) => (message.type === "status" && message.domain === domain ? [message.value as A] : []))
-  /** The domain's status once it is none of `pending`. */
   const settled = async <A extends { status: string }>(domain: string, ms: number, pending = ["checking"]) => {
     const last = () => states<A>(domain).at(-1)?.status ?? pending[0]
     await until(() => !pending.includes(last()), ms, `${domain} to settle`)
@@ -90,10 +83,7 @@ export const start = async (
   }
 }
 
-/**
- * GeoCode's Python environment as the domains find it, with `base` for its interpreter: ready at once, or, given
- * `later`, being installed until that settles.
- */
+/** GeoCode's Python environment, ready at once or, given `later`, being installed until that settles. */
 export const pythonReady = (base: string, version: string, later?: Promise<void>): Engine.Capability =>
   Effect.gen(function* () {
     const status = yield* Status.Service

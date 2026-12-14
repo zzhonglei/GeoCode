@@ -1,7 +1,3 @@
-"""OSM objects by id as Nominatim gives them: their geometry and tags, without asking
-Overpass. Nominatim lacks some objects, many of those without names among them, and gives some relations as a point
-alone; those are left to Overpass."""
-
 from datetime import datetime, timezone
 
 from geocodekit.osm import _elements, _geometry, _http
@@ -16,8 +12,8 @@ NOT_TAGS = ("linked_place",)
 
 
 def _tags(properties):
-    """An object's tags as far as Nominatim keeps them: its class and type, its names and its other tags. An address
-    is in Nominatim's own form, so the object's addr:* tags are not among them."""
+    """An object's tags as far as Nominatim keeps them: an address is in Nominatim's own form, so the object's addr:*
+    tags are not among them."""
     tags = {key: value for key, value in (properties.get("extratags") or {}).items() if key not in NOT_TAGS}
     tags.update((key, value) for key, value in (properties.get("namedetails") or {}).items() if key[:1] != "_")
     key, value = properties.get("category"), properties.get("type")
@@ -27,7 +23,6 @@ def _tags(properties):
 
 
 def objects(refs):
-    """Each object Nominatim has of those the ids name, by its (type, id): its kind, geometry and tags."""
     found = {}
     for start in range(0, len(refs), BATCH):
         names = ",".join(_elements.name(ref) for ref in refs[start : start + BATCH])
@@ -46,7 +41,6 @@ def objects(refs):
 
 
 def timestamp():
-    """When Nominatim's data is from, as Overpass writes it; None when Nominatim does not say."""
     status = _http.get("nominatim", "status", {"format": "json"})
     try:
         then = datetime.fromisoformat((status or {})["data_updated"])

@@ -136,7 +136,6 @@ export type Failed =
   | "probe-timeout"
   | "probe-failed"
 
-/** The facts for locating a problem, for the interface to present. */
 export interface Diagnostics {
   readonly message: string
   /** machine.json, when it is the file at fault. */
@@ -540,7 +539,6 @@ function settledState(status: Status.Interface, stale?: State) {
   )
 }
 
-/** Waits for an abort of the signal, and fails as a cancelled run. */
 function cancelled(signal: AbortSignal) {
   return Effect.callback<never, Engine.Failure>((resume) => {
     const abort = () => resume(Effect.fail(new Engine.Failure({ code: "cancelled", message: "the run was cancelled" })))

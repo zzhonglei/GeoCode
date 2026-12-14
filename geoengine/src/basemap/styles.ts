@@ -38,7 +38,6 @@ export const isRecord = (value: unknown): value is Json =>
 /** As text, whatever the map would read as markup: a credit the user writes is shown, not run. */
 export const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
-/** The style's layers with their place names in `locale`. */
 const localized = (layers: unknown, schema: Schema, locale: Locale): unknown[] => {
   const text = ["coalesce", ...NAMES[schema][locale].map((key) => ["get", key])]
   return (Array.isArray(layers) ? layers : []).map((layer) => {
@@ -51,7 +50,7 @@ const localized = (layers: unknown, schema: Schema, locale: Locale): unknown[] =
 /** The offline basemap's credit, which the data's licence asks for. */
 const OFFLINE_CREDIT = "© OpenMapTiles © OpenStreetMap contributors"
 
-/** The offline basemap: OpenFreeMap's Liberty or Dark over the files the app holds, its names in `locale`. */
+/** The offline basemap: OpenFreeMap's Liberty or Dark over the files the app holds. */
 export const offline = (theme: Theme, locale: Locale) => {
   const base = theme === "dark" ? DARK : LIBERTY
   const { glyphs: _, ...rest } = base
@@ -89,8 +88,8 @@ const named = (provider: string, name: string) => `${provider}.${name.toLowerCas
 
 /**
  * A provider's own style as the maps draw it: its sources and icons named by the scheme, and what those names lead to;
- * no glyphs, projection or sky; its names in `locale`; one credit, `credit`, in place of the style's own. `tilejson` holds the TileJSON
- * of each source the style names by `url`.
+ * no glyphs, projection or sky; `credit` in place of the style's own. `tilejson` holds the TileJSON of each source the
+ * style names by `url`.
  */
 export const online = (
   provider: string,
@@ -148,7 +147,6 @@ export const online = (
   }
 }
 
-/** A raster layer of a basemap drawn by its provider: the scheme's name for it and its deepest zoom. */
 export interface Raster {
   readonly name: string
   readonly maxzoom: number

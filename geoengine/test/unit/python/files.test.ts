@@ -9,7 +9,6 @@ import { VERSION, bundle, exists, settle, sitePackages, steps, temporary } from 
 
 const posix = process.platform !== "win32"
 
-/** Every file under a folder, with what tells a file written again from one left alone. */
 const stamps = async (folder: string) => {
   const found: Record<string, string> = {}
   for (const entry of await fs.readdir(folder, { recursive: true, withFileTypes: true })) {

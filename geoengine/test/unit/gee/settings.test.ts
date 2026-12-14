@@ -21,7 +21,6 @@ test("the settings write the project, over a block written wrong", async () => {
   }
 })
 
-/** Starts a sign-in and comes back from the browser with `query`, as Google sends the user back. */
 const signIn = async (engine: Awaited<ReturnType<typeof start>>, query: string) => {
   const id = engine.send({}, "gee.signIn")
   await until(() => engine.progress(id).length > 0, 10000, "the address to open")

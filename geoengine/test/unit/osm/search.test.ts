@@ -6,7 +6,6 @@ import { python3 } from "../../support/common.ts"
 
 const campus = { lat: "24.9387", lon: "121.3615" }
 
-/** Nominatim describing the university, a station named after it and a park, as its lookup does. */
 const nominatim = (where: string, params: URLSearchParams): Reply => {
   if (where === "search") {
     return {
@@ -65,7 +64,6 @@ const photon = (): Reply => ({
   },
 })
 
-/** Wikidata's answer to where its items are: each of these is a place. */
 const located = (...items: string[]): Reply => ({
   json: { query: { pages: items.map((title) => ({ title, coordinates: [{ lat: 24.94, lon: 121.37 }] })) } },
 })
@@ -77,10 +75,8 @@ const wikidata = (params: URLSearchParams): Reply => {
   return { json: { entities: { Q707456: { descriptions: { en: { value: "national university in Taiwan" } } } } } }
 }
 
-/** Wikidata knowing nothing of the name. */
 const unknown = (): Reply => ({ json: { search: [] } })
 
-/** Overpass finding the university by its Wikidata item. */
 const overpass = (query: string): Reply =>
   query.includes('"wikidata"="Q707456"')
     ? answer([
@@ -386,7 +382,6 @@ test(
   },
 )
 
-/** Nominatim describing a university at a place, as a search with its details or a lookup does. */
 const university = (id: number, name: string, lat: number, extra: object = {}) => ({
   osm_type: "relation",
   osm_id: id,
@@ -402,7 +397,6 @@ const university = (id: number, name: string, lat: number, extra: object = {}) =
   ...extra,
 })
 
-/** The box Overpass gives an object at a latitude, as the university's above. */
 const box = (lat: number) => ({ minlat: lat, minlon: 121.36, maxlat: lat + 0.01, maxlon: 121.38 })
 
 test("a context is taken as a settlement first, then as any place of that name", { skip: !python3 }, async () => {

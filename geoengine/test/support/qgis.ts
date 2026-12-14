@@ -11,7 +11,6 @@ const plist = (identifier: string, version: string) =>
   `\t<key>CFBundleIdentifier</key>\n\t<string>${identifier}</string>\n` +
   `\t<key>CFBundleShortVersionString</key>\n\t<string>${version}</string>\n</dict>\n</plist>\n`
 
-/** An app bundle shaped like QGIS's; `python` is the body of a shell script standing in for its interpreter. */
 export const fakeApp = async (
   directory: string,
   options: { name?: string; identifier?: string; version?: string; python?: string } = {},
@@ -81,7 +80,6 @@ export const fake = (probe: string, run: string, catalog = mark(CATALOG), inspec
   `case "$program" in *processing.run*) ${run} ;; *parameterTypes*) ${catalog} ;; ` +
   `*GT_IsSurface*) ${inspect} ;; *) ${probe} ;; esac`
 
-/** An engine with QGIS, as machine.json says when `configured` names a path. */
 export const start = async (configured: string | undefined) => {
   const engine = await engineStart(
     "qgis",

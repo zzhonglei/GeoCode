@@ -1,8 +1,3 @@
-"""Geometries of OSM elements as Overpass gives them with `out geom`, or as Nominatim gives
-their shapes: a closed way is an area when the community's rules say so, a multipolygon relation is assembled from its
-members' rings, and a route relation is its members' lines. An element whose rings do not close has no geometry rather
-than a part of one."""
-
 from shapely.geometry import LineString, MultiLineString, MultiPoint, Point, Polygon, shape
 from shapely.ops import linemerge, polygonize, unary_union
 from shapely.prepared import prep
@@ -21,7 +16,6 @@ def _points(nodes):
 
 
 def _polygonal(geometry):
-    """The areas of a geometry made valid; None when nothing of it is an area."""
     if not geometry.is_valid:
         geometry = make_valid(geometry)
     if geometry.geom_type in ("Polygon", "MultiPolygon"):
@@ -35,7 +29,6 @@ def _closed(points):
 
 
 def _lines(members):
-    """The member ways' lines."""
     found = (_points(member.get("geometry")) for member in members)
     return [LineString(points) for points in found if len(points) > 1]
 
@@ -103,7 +96,6 @@ def _assembled(members):
 
 
 def of(element):
-    """An element's kind ("point", "line" or "area") and geometry; (None, None) when it has none."""
     tags = element.get("tags") or {}
     if element["type"] == "node":
         return "point", Point(element["lon"], element["lat"])
@@ -129,9 +121,8 @@ def of(element):
 
 
 def of_shape(kind, geojson, tags):
-    """An object's kind and geometry from a GeoJSON geometry, as Nominatim gives one: a way's
-    points are judged by the same rule as above, a relation's areas and lines are taken as they are assembled.
-    (None, None) for a shape that says less, as a point given for a relation."""
+    """An object's kind and geometry from a GeoJSON geometry, as Nominatim gives one. (None, None) for a shape that
+    says less, as a point given for a relation."""
     form = geojson.get("type")
     if kind == "node":
         return ("point", shape(geojson)) if form == "Point" else (None, None)
@@ -155,8 +146,6 @@ def of_shape(kind, geojson, tags):
 
 
 def gathered(element):
-    """One point for a relation with no geometry of its own, as a site or a room grouping a place's parts: the centre
-    of its members' points; None when no member has a place."""
     points = []
     for member in element.get("members", []):
         if member.get("type") == "node" and "lat" in member:
@@ -166,8 +155,7 @@ def gathered(element):
 
 
 def representative(kind, geometry):
-    """One point for a feature: a point itself, the middle of a line, and a point inside an area, which its centroid
-    need not be."""
+    """One point for a feature; for an area, a point inside it, which its centroid need not be."""
     if kind == "point":
         return geometry
     if kind == "line":

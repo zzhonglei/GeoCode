@@ -33,7 +33,6 @@ const LIVE = !PROJECT
 const CHECKED = 120000
 const COMPOSED = 600000
 
-/** The base environment, once found to be one this GeoCode installed. */
 const realBase = async () => {
   const where = Environment.layout(DATA!)
   const started = `start this GeoCode once, to install its base environment in ${DATA}`
@@ -47,7 +46,6 @@ const realBase = async () => {
   return { python: where.basePython, version, prefix: where.base }
 }
 
-/** Sets the variables for what `run` does, and puts them back as they were. */
 const withVariables = async <A>(variables: Record<string, string | undefined>, run: () => Promise<A>) => {
   const inherited = Object.fromEntries(Object.keys(variables).map((name) => [name, process.env[name]]))
   const assign = (values: Record<string, string | undefined>) => {
@@ -64,7 +62,6 @@ const withVariables = async <A>(variables: Record<string, string | undefined>, r
   }
 }
 
-/** The project a state was found for. */
 const projectOf = (state: Gee.State | undefined) =>
   state === undefined ? undefined : "diagnostics" in state ? state.diagnostics.project : state.project
 
@@ -282,7 +279,6 @@ const TAIPEI = {
   ],
 }
 
-/** What a GeoTIFF holds, as the base environment's rasterio reads it: its bands, grid, and the share of it unmasked. */
 const READ_GRID = [
   "import json, sys, rasterio",
   "with rasterio.open(sys.argv[1]) as data:",

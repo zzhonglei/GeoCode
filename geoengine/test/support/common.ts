@@ -38,9 +38,8 @@ export const python3 = (() => {
 
 /**
  * An interpreter at `file` that runs `python` with `paths` first on its path. Isolated as GeoEngine runs it, Python
- * ignores PYTHONPATH, so they are put there by a line before the program it reads from standard input, as GeoEngine
- * gives every program. Its bytecode goes to one folder of the temporary directory, which the tests of a run share:
- * the package's own folder is not the tests' to write in.
+ * ignores PYTHONPATH, so they are put there by a line before the program it reads from standard input. Its bytecode
+ * goes to the temporary directory: the package's own folder is not the tests' to write in.
  */
 export const pythonWith = async (file: string, python: string, paths: readonly string[]) => {
   const cache = path.join(os.tmpdir(), "geoengine-pycache")

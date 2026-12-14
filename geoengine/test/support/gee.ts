@@ -406,8 +406,7 @@ class Number:
 
 /**
  * The real Python 3 standing in for the base environment's, with the stubs and geocodekit's source first on its path,
- * behaving as the flags say. Isolated as GeoEngine runs it, it ignores PYTHONPATH, so they are put on its path by a
- * line before the program it reads from standard input, as every GEE program is given.
+ * behaving as the flags say.
  */
 const stubbedPython = async (directory: string, raised: readonly Flag[] = []) => {
   const stubs = path.join(directory, "stubs")
@@ -420,13 +419,11 @@ const stubbedPython = async (directory: string, raised: readonly Flag[] = []) =>
   return pythonWith(path.join(directory, "python"), python3!, [stubs, SOURCE])
 }
 
-/** Raises a flag of the stubbed Python made in `directory` while it is in use. */
 export const raise = (directory: string, flag: Flag) => fs.writeFile(path.join(directory, "stubs", "flags", flag), "")
 
 export const lower = (directory: string, flag: Flag) =>
   fs.rm(path.join(directory, "stubs", "flags", flag), { force: true })
 
-/** A base environment GeoCode installed, run in place of the stubbed Python. */
 interface Base {
   readonly python: string
   readonly version: string

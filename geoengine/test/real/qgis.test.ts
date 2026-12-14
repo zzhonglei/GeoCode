@@ -11,10 +11,6 @@ import { Runtime } from "../../src/runtime.ts"
 import { until, alive } from "../support/common.ts"
 import { darwin, start } from "../support/qgis.ts"
 
-/**
- * Real installations: GEOENGINE_QGIS_APPS (colon-separated), or every /Applications/QGIS*.app, `located` when its
- * Python is found.
- */
 const realApps = async () => {
   if (!darwin) return []
   if (process.env.GEOENGINE_QGIS_APPS) {

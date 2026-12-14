@@ -18,8 +18,8 @@ SIDE = 2048
 
 
 def _drawable(described, chosen, kind):
-    """Refuses a layer the page cannot draw as `kind`. A file of several layers needs one named: the first, as the
-    preview takes it, may not be the one the page means."""
+    """A file of several layers needs one named: the first, as the preview takes it, may not be the one the page
+    means."""
     if not chosen and len(described["layers"]) > 1:
         held = ", ".join("%s (%s)" % (layer["name"], layer["kind"]) for layer in described["layers"])
         raise _source.Unshown("layers", "the file holds several layers; name one as layer: %s" % held)
@@ -31,8 +31,6 @@ def _drawable(described, chosen, kind):
 
 
 def features(path, described, chosen, fields, cancelled, number):
-    """The layer as GeoJSON bytes: longitudes and latitudes, each feature with its number in the layer as its id and
-    only `fields` of its attributes."""
     _drawable(described, chosen, "vector")
     names = [field["name"] for field in described["fields"]]
     unknown = [field for field in fields if field not in names]
@@ -92,8 +90,7 @@ def features(path, described, chosen, fields, cancelled, number):
 
 
 def _palette(band, grid):
-    """The colour of each value the grid holds, where the band has a colour table: a band of classes. A table lists
-    every value its type can hold, most of them unused."""
+    """The colour of each value the grid holds. A table lists every value its type can hold, most of them unused."""
     table = band.GetColorTable()
     if table is None:
         return None

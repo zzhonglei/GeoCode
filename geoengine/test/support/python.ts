@@ -6,13 +6,10 @@ import { Environment } from "../../src/python/index.ts"
 import { python3 } from "./common.ts"
 import { start } from "./engine.ts"
 
-/** The Python version a bundle says its environment has. */
 export const VERSION = "3.13.16"
 
-/** How many packages a bundle says it holds. */
 export const PACKAGES = 4
 
-/** The base environment's site-packages, as a bundle stages it. */
 export const sitePackages = (where: ReturnType<typeof Environment.layout>) =>
   path.join(where.stdlib(VERSION), "site-packages")
 
@@ -22,7 +19,6 @@ export const exists = (file: string) =>
     () => false,
   )
 
-/** The steps of preparing the environment, in the order the states went through them. */
 export const steps = (states: readonly Environment.State[]) =>
   states.flatMap((state) => (state.status === "preparing" ? [state.step] : []))
 
@@ -32,15 +28,12 @@ const executable = async (file: string, text: string) => {
 }
 
 /**
- * A bundle as scripts/stage-python.sh stages one. Its pixi-unpack unpacks the packed environment through its temporary
- * folder and leaves an activation script beside it, as the real one does; the environment's python3 runs the real one.
- * Both first note their arguments and environment, each call in a file of its own in `calls`, as the warm-up runs
- * several at once. With `slowWarm`, the python3 waits a second before each import of the warm-up, adds to `overlap` how
- * many imports were running then, and leaves a file `warmed`; the working environment's python is the real one, so a
- * warm-up through it leaves none. With `gradual`, pixi-unpack goes through the bundle's PACKAGES slowly as the real one
- * lays them out, first unpacking each into its temporary folder's cache, then recording each in the base's conda-meta.
- * The environment holds a file named for the bundle's id, to tell which bundle the base came from, and files of the
- * kinds installing takes away.
+ * A bundle as scripts/stage-python.sh stages one. Its pixi-unpack unpacks through its temporary folder, as the real one
+ * does. It and the environment's python3 note each call in a file of its own in `calls`, as the warm-up runs several at
+ * once. With `slowWarm`, the python3 counts in `overlap` the warm-up's imports running at once and leaves a file
+ * `warmed`; the working environment's python is the real one, so a warm-up through it leaves none. With `gradual`,
+ * pixi-unpack lays out the bundle's PACKAGES slowly, as the real one does. The environment holds a file named for the
+ * bundle's id, to tell which bundle the base came from, and files of the kinds installing takes away.
  */
 export const bundle = async (
   directory: string,
@@ -108,7 +101,6 @@ export const bundle = async (
   return folder
 }
 
-/** What the bundle's programs noted, each with what ran it ("PYTHON" or "UNPACK"), its arguments and environment. */
 export const calls = async (directory: string) => {
   const folder = path.join(directory, "calls")
   const files = await fs.readdir(folder)
@@ -122,7 +114,6 @@ export const calls = async (directory: string) => {
     })
 }
 
-/** Starts the engine, waits for the environment to settle, and stops the engine. */
 export const settle = async (directory: string, bundled: string) => {
   const capability = Environment.capability({ bundle: bundled, data: path.join(directory, "data") })
   const engine = await start("python", () => [capability])

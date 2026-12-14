@@ -1,10 +1,7 @@
-"""The files GeoCode's functions write: never over one already there, and named as the workspace shows them."""
-
 import os
 
 
 def numbered(target):
-    """The target, or, when it exists, the first of target_1, target_2, ... that does not."""
     stem, extension = os.path.splitext(target)
     count = 0
     while os.path.exists(target):

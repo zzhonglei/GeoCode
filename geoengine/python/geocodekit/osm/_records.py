@@ -1,8 +1,3 @@
-"""The attributes a downloaded feature carries: osm_id, name and category always; then the keys the filters named, the
-keys worth recording of the kind they name or that their theme keeps, the keys the features' own presets say are worth
-recording where enough of them carry one, and the keys asked for. Every other key is dropped and counted, unless all
-tags were asked for: they are then kept in one column besides."""
-
 import json
 import math
 from collections import Counter
@@ -27,8 +22,6 @@ class Feature:
 
 
 def _common(features):
-    """The keys the features' presets list, their own tags first, that enough of the features carry, the most carried
-    first."""
     carried = Counter()
     for feature in features:
         if feature.preset is not None:
@@ -63,7 +56,6 @@ def columns(features, named, worth, asked, extra):
 
 
 def category(feature, named):
-    """What a feature is: its preset's category, else the first key the filters named that it carries."""
     if feature.preset is not None:
         found = _presets.category(feature.preset, feature.tags)
         if found:

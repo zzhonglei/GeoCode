@@ -5,7 +5,6 @@ import { Windows } from "../../../src/qgis/windows.ts"
 
 const win = path.win32
 
-/** A Windows disk holding these files, every folder above them implied; names are found without regard to case. */
 const disk = (files: Record<string, string>): Windows.Disk => {
   const folders = new Map<string, Map<string, { name: string; folder: boolean }>>()
   const contents = new Map<string, string>()

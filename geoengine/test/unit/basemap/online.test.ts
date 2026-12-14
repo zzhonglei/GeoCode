@@ -91,7 +91,6 @@ test("an online style names its tiles and icons by the scheme alone, and the eng
     },
     sprites: { "openfreemap.ofm": OPENFREEMAP.sprite },
   })
-  // One credit, the provider's.
   const credits = Object.values(style.sources).flatMap((source) => (source.attribution ? [source.attribution] : []))
   assert.deepEqual(credits, ["OpenFreeMap © OpenMapTiles © OpenStreetMap contributors"])
   // Place names in the interface's language; road numbers as they were.
@@ -168,7 +167,6 @@ test("a page reads online tiles only of the basemap the settings choose, as they
   )
 })
 
-/** A tile server that counts what it is asked, by path, and records the User-Agent. */
 const serve = async (answers: Record<string, number>) => {
   const asked: string[] = []
   const agents: string[] = []

@@ -26,8 +26,7 @@ def _length(points):
 
 
 def _cuts(nodes, uses, tagged):
-    """Where a way is cut: at its ends, at a node another way, or the way itself again, passes, and at a barrier: one
-    inside an edge is no node, so a route could not be made to avoid it."""
+    """Where a way is cut; at a barrier too: one inside an edge is no node, so a route could not be made to avoid it."""
     return [
         index
         for index, node in enumerate(nodes)
@@ -53,7 +52,6 @@ def cut(roads, tagged):
 
 
 def nodes(edges, tagged):
-    """The edges' ends, each its id, how many edge ends meet there, its point and its tags kept."""
     meeting, places = Counter(), {}
     for edge in edges:
         meeting[edge.u] += 1
@@ -87,7 +85,6 @@ def pieces(edges):
 
 
 def by_class(edges):
-    """The edges' length by their highway value, in metres, the longest first."""
     lengths = Counter()
     for edge in edges:
         lengths[edge.feature.tags.get("highway")] += edge.length

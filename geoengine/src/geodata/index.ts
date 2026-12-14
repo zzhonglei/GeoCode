@@ -32,7 +32,6 @@ const OUTPUT_LIMIT = 64 * 1024 * 1024
 /** Characters kept of what a read printed besides its answer, for the log. */
 const OUTPUT_TAIL = 16 * 1024
 
-/** As many sample features as a read returns at most. */
 const SAMPLE_LIMIT = 50
 
 /** How a read is started with the base environment's interpreter. */
@@ -61,7 +60,7 @@ const decodeReport = Schema.decodeUnknownExit(Schema.fromJsonString(Reading.Repo
 /**
  * readgeodata's reads, each by a Python of GeoCode's base environment that opens the dataset read-only and reports
  * what it finds, worded here for GeoAgent. They need no QGIS: one that is not set up leaves GeoAgent able to read its
- * data, and qgisdoc and qgisrun tell it how to set QGIS up. `launch` starts a read.
+ * data.
  */
 export const capability = (launch: Launch = READER): Engine.Capability =>
   Effect.gen(function* () {

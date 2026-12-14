@@ -356,7 +356,7 @@ except Exception:
     finish({"ok": False, "error": traceback.format_exc()})
 `
 
-/** The payloads of the marked lines in some output, in order; a line that does not parse is left out. */
+/** A line that does not parse is left out. */
 export function marked(output: string): unknown[] {
   return output.split(/\r?\n/).flatMap((line) => {
     const at = line.indexOf(MARKER)

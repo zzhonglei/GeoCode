@@ -1,8 +1,5 @@
-"""Finding OSM objects by name, however the user says it: a short name, a nickname, another script or language. Several
-services are asked at once, each only for the OSM objects it finds; Wikidata's places, which know such names, are then
-found in OSM by their full names; every candidate is described alike, ranked, and the best few kept. Overpass is asked
-only when nothing yet matches well: it is often busy. A service that does not answer leaves the others' candidates,
-and the answer says it may be incomplete."""
+"""Finding OSM objects by name, however the user says it: a short name, a nickname, another script or language. A
+service that does not answer leaves the others' candidates, and the answer says it may be incomplete."""
 
 import difflib
 import math
@@ -115,7 +112,6 @@ def _bounds(context):
 
 
 def _ref(hit):
-    """A Nominatim object's OSM ref, or None for one that is no OSM object."""
     kind = OSM_TYPES.get(hit.get("osm_type"))
     return "%s%d" % (kind, hit["osm_id"]) if kind else None
 
@@ -158,7 +154,6 @@ class Candidates:
             self.incomplete = True
 
     def linked(self):
-        """The Wikidata items the candidates carry."""
         with self.lock:
             hits = [(hit.get("extratags") or {}).get("wikidata") for hit in self.described.values()]
             hits += [entry["tags"].get("wikidata") for entry in self.tags.values()]
@@ -278,7 +273,6 @@ def _land(item, label, found):
     landed = []
 
     def kept(ref, tags, names, hit=None, named=True):
-        """Keeps an object tagged with the item, or, where a name is enough, one named as the place that is no stop."""
         exact = named and not _transit(tags) and any(_plain(n) == wanted for n in names if n)
         if ref and (tags.get("wikidata") == item or exact):
             found.add(ref, "wikidata")
@@ -328,7 +322,6 @@ def _land(item, label, found):
 
 
 def _landed(found):
-    """Finds in OSM, at once, Wikidata's first places that no candidate carries."""
     places = found.places[:LANDED]
     linked = found.linked()
     landing = [threading.Thread(target=_land, args=(item, found.labels[item], found)) for item in places
@@ -342,7 +335,6 @@ def _landed(found):
 
 
 def _by_items(items, found):
-    """The OSM objects tagged with Wikidata's items."""
     union = "".join('nwr["wikidata"="%s"];' % item for item in items)
     for element in _overpass("[out:json][timeout:%d];(%s);out tags bb;" % (SECONDS, union), found):
         _element_found(found, element, "wikidata")
@@ -367,8 +359,8 @@ def _named(name, bounds, found):
 
 
 def _complete(found):
-    """Has Nominatim describe the candidates it has not yet, its names, main tag, box, centre and address, noting when
-    it did not answer for them all: an object no service described is left out."""
+    """Has Nominatim describe the candidates it has not yet, noting when it did not answer for them all: an object no
+    service described is left out."""
     refs = [ref for ref in found.found if ref not in found.described]
     for start in range(0, len(refs), DESCRIBED):
         answer = _http.get("nominatim", "lookup", dict(DETAILS, osm_ids=",".join(refs[start : start + DESCRIBED])))
@@ -381,7 +373,6 @@ def _complete(found):
 
 
 def _descriptions(items):
-    """Wikidata's one-line English description of each item."""
     found = {}
     for start in range(0, len(items), DESCRIBED):
         answer = _http.get(
@@ -403,8 +394,7 @@ def _descriptions(items):
 
 
 def _location(address):
-    """Where an object is, as Nominatim's address has it: its city, its state and its country. The city is the address's
-    own, which in mainland China is the district (Hongshan District, not Wuhan)."""
+    """The city is the address's own, which in mainland China is the district (Hongshan District, not Wuhan)."""
     if not address:
         return None
     city = next((address[part] for part in CITY if address.get(part)), None)
@@ -433,7 +423,6 @@ def _size(box):
 
 
 def _describe(ref, entry, overpass, nominatim, items):
-    """A candidate as the answer gives it, from OSM's own tags when Overpass gave them, else from Nominatim."""
     hit = nominatim.get(ref) or {}
     names = dict(hit.get("namedetails") or {})
     if overpass:
@@ -482,7 +471,6 @@ def _describe(ref, entry, overpass, nominatim, items):
 
 
 def _described(found):
-    """Every candidate described, None for one no service described."""
     return [
         _describe(ref, found.found[ref], found.tags.get(ref), found.described, found.items) for ref in list(found.found)
     ]
@@ -536,7 +524,6 @@ def _inside(candidate, bounds):
 
 
 def _by_category(alternative, bounds, found):
-    """The named objects of a category in the context's box, for when no name matched."""
     statement = 'nwr%s["name"]%s;' % (_filters.clause(alternative), _box(bounds))
     query = "[out:json][timeout:%d];%sout tags bb %d;" % (SECONDS, statement, DESCRIBED)
     for element in _overpass(query, found):
@@ -603,8 +590,7 @@ def search(request):
 
 
 def _ranked(name, found, alternative, bounds):
-    """The candidates, best first: those in the context's place and those meeting the category rank higher, and none
-    is left out for being elsewhere or of another kind. And whether any meets the category."""
+    """The candidates, best first, and whether any meets the category."""
     described = _described(found)
     # A candidate no service described, as one Photon found and Nominatim's lookup lacks, is left out of the answer.
     if None in described:

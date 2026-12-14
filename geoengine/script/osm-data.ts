@@ -1,9 +1,8 @@
 import path from "node:path"
 
-// Writes python/geocodekit/osm/_data.json, the community's tagging conventions geocodekit.osm works by: the iD
-// editor's presets, deprecated tags and fields as id-tagging-schema publishes them, in English, and
-// when a closed way is an area, as osm-polygon-features publishes it. Run it after changing a version below, then
-// commit what it wrote.
+// Writes python/geocodekit/osm/_data.json: the iD editor's presets, deprecated tags and fields as id-tagging-schema
+// publishes them, in English, and when a closed way is an area, as osm-polygon-features publishes it. Run it after
+// changing a version below, then commit what it wrote.
 const SCHEMA = "7.3.0"
 const POLYGONS = "0.9.2"
 
@@ -34,7 +33,6 @@ interface Field {
 
 type Names = Record<string, { name?: string; terms?: string[] | string; aliases?: string[] | string }>
 
-/** The English translations, of which only the presets' names, terms and aliases are read. */
 interface English {
   readonly en: { readonly presets: { readonly presets: Names } }
 }
@@ -59,7 +57,6 @@ const kept = Object.entries(presets).filter(
     (preset.locationSet?.include ?? ["001"]).some((place) => place === "001" || place === "Planet"),
 )
 
-// A field names one key, or several, as an address does.
 const keysOf = (field: Field | undefined) => field?.keys ?? (field?.key ? [field.key] : [])
 
 const entries = kept.map(([id, preset]) => {

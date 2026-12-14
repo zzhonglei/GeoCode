@@ -112,9 +112,8 @@ class Stalled(Exception):
 
 
 def start(request):
-    """Takes who is asking, where the services and lock files are and how long to wait from the run's request; and,
-    from the calls before this one, which Overpass instance answered last, where a call starts, and for how long
-    each instance found busy, or holding queries, is still not to be asked."""
+    """Takes the run's request; from the calls before this one, which Overpass instance answered last, where a call
+    starts, and for how long each instance found busy, or holding queries, is still not to be asked."""
     global agent, services, locks, stall, pause, held, held_pause, _sticky, _steady
     agent = request["agent"]
     services = request["services"]
@@ -152,7 +151,6 @@ def _progressed():
 
 
 def progressed():
-    """Notes that the call made progress, as a download moving on to its next step or part."""
     global _steady
     with _progress_lock:
         _steady = time.monotonic()
@@ -197,9 +195,8 @@ def _tell_received(force=False):
 
 
 def _tell_state():
-    """Tells the row what the call waits on, when that changes: whether a query is out, whether an answer to one has
-    begun to arrive, and whether every instance it may ask is busy. Told under the lock, so
-    that a thread's state is never told after a newer one."""
+    """Tells the row what the call waits on, when that changes. Told under the lock, so that a thread's state is never
+    told after a newer one."""
     global _state_told
     with _instances:
         with _progress_lock:
@@ -261,7 +258,6 @@ def _fetch(url, body, seconds, limit, deadline=None, ticket=None):
 
 
 def _said(page):
-    """What Overpass's error page says, without its markup."""
     text = re.sub(r"<[^>]+>", "", page.decode("utf-8", "replace"))
     lines = [line.strip() for line in text.splitlines() if "rror" in line]
     return "\n".join(lines) or text.strip()[:500]
@@ -276,8 +272,7 @@ def _stale(base):
 
 
 def _current(text):
-    """Overpass's answer in a page, or why it is none: not JSON, not an answer with elements and the time of its data,
-    or from data older than STALE."""
+    """Overpass's answer in a page, or why it is none."""
     try:
         answer = json.loads(text)
     except ValueError:
@@ -297,12 +292,10 @@ def _busy_status(code):
 
 
 def _silent(error):
-    """Whether a request failed for an answer that did not come in time."""
     return isinstance(error, TIMEOUTS) or isinstance(getattr(error, "reason", None), TIMEOUTS)
 
 
 def _unreachable(error):
-    """Whether a request failed before it was answered at all, for want of a connection."""
     return isinstance(error, urllib.error.URLError) and not _silent(error)
 
 
@@ -340,11 +333,9 @@ def _put(index, verdict):
 
 
 def _lease():
-    """An instance to ask a query: the one that last answered a query first, then the others in turn, of those not
-    being asked, paused or passed over. While each is asked or paused the call waits. Once every instance turned it away
-    and none is being asked, it stops when it has made no progress for as long as it may: one that held a query long
-    does not stop it before the others are asked. With none left to ask, as when none can be reached, it stops at
-    once."""
+    """An instance to ask a query. Once every instance turned the call away and none is being asked, the call stops
+    when it has made no progress for as long as it may: one that held a query long does not stop it before the others
+    are asked. With none left to ask, as when none can be reached, it stops at once."""
     global _all_busy
     with _instances:
         while True:
@@ -455,8 +446,6 @@ def overpass(query, seconds, tries=None):
 
 
 def _in_turn(query, seconds, tries):
-    """Asks, in turn from the one that answered last, at most `tries` instances not paused; one that says it is busy is
-    paused, as in a look."""
     endpoints = services["overpass"]
     body = _body(query)
     order = [(_sticky + step) % len(endpoints) for step in range(len(endpoints))]

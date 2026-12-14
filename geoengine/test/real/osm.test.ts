@@ -32,13 +32,9 @@ const missing = !data
       () => `start GeoCode once, to install its base environment in ${data}`,
     )
 
-/** A layer of a GeoPackage as read: its coordinate system, its features' attributes, and their geometry as WKT. */
 type Layer = { crs: string; rows: ({ osm_id: string } & Record<string, unknown>)[]; wkt: string[] }
 
-/**
- * The layers of a GeoPackage, each with its features' attributes and geometry as WKT, and its description. A file
- * holds only the layers it has features for; the type names those the tests read.
- */
+/** A file holds only the layers it has features for; the type names those the tests read. */
 const read = (file: string) => {
   const script = [
     "import json, sqlite3, sys, pyogrio",
@@ -77,13 +73,11 @@ const building = (id: number, south: number, west: number, north: number, east: 
   geometry: square(south, west, north, east),
 })
 
-/** Overpass counting `total` for every count, and answering a download with `elements`. */
 const overpass =
   (total: number, elements: readonly unknown[]) =>
   (query: string): Reply =>
     isFirst(query) ? first(query, total, elements) : query.includes("out count") ? counts(total) : answer(elements)
 
-/** The queries that download a part of the area, not the first query, which counts it. */
 const parts = (asked: readonly Asked[]) =>
   queriesOf(asked).filter((request) => request.query.includes("out geom") && !isFirst(request.query))
 
@@ -461,7 +455,6 @@ test("objects the server stopped early on are not taken for objects OSM lacks", 
   }
 })
 
-/** Nominatim's lookup knowing a district's boundary, R3, and no other object. */
 const district = (where: string): Reply =>
   where === "lookup"
     ? looked(place("relation", 3, "boundary=administrative", polygon(0.1, 0.1, 0.2, 0.2)))
@@ -750,7 +743,6 @@ test("a download Overpass stops early on is downloaded again in quarters", { ski
   }
 })
 
-/** Nominatim's answer to a lookup: a feature for each object it has, with its tags as Nominatim keeps them. */
 const looked = (...features: readonly object[]): Reply => ({ json: { type: "FeatureCollection", features } })
 const place = (kind: string, id: number, tag: string, geometry: object, extra: object = {}) => ({
   type: "Feature",
@@ -982,7 +974,6 @@ test(
   },
 )
 
-/** A member way of a relation, as Overpass gives it with `out geom`. */
 const member = (ref: number, role: string, points: readonly (readonly [number, number])[]) => ({
   type: "way",
   ref,
