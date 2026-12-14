@@ -14,7 +14,7 @@ const MESSAGE_CATALOG = /(\/i18n\/messages\/|\.i18n\.ts$)/;
 const GEOCODE_MARKER = /\bGeoCode:|---\s*\/?GeoCode\b/;
 const GEOCODE_REGION_OPEN = /---\s*GeoCode\b/;
 const GEOCODE_REGION_CLOSE = /---\s*\/GeoCode\s*---/;
-const GEOCODE_OWN_CODE = /\/geocode\//; // until GeoCode reviews its own comments after the upgrade
+const GEOCODE_OWN_CODE = /\/geocode\//; // GeoCode's own code explains its constraints and reasons in comments
 // --- /GeoCode ---
 
 function isAllowed(filename: string, type: string, value: string): boolean {

@@ -29,7 +29,7 @@ GeoCode 为内核保留了改由 Node 运行的可能,所以各包 `src/` 中的
 
 `desktop/` 是桌面应用,基于 OpenChamber,GeoCode 主要用到其中的三个包:Electron 主进程(`packages/electron`)、壳服务端(`packages/web`)与界面(`packages/ui`)。GeoCode 在这里的代码同样放在各包的 `geocode/` 目录中。
 
-许多模块都有自己的 `DOCUMENTATION.md`,修改一个模块之前,先阅读离它最近的那一份。界面只通过 `@opencode/client` 调用内核,入口与桥接层保持精简,逻辑放进各自的模块。`desktop/` 没有格式化工具,写法照相邻的文件;上游的 anti-slop 规则同样适用于 GeoCode 自己的文件,由 `own-anti-slop.mjs` 检查(第 7 节)。
+许多模块都有自己的 `DOCUMENTATION.md`,修改一个模块之前,先阅读离它最近的那一份。界面只通过 `@opencode/client` 调用内核,入口与桥接层保持精简,逻辑放进各自的模块。`desktop/` 没有格式化工具,写法照相邻的文件;上游的 anti-slop 规则同样适用于 GeoCode 自己的文件,由 `own-anti-slop.mjs` 检查(第 7 节);注释规则 `no-comments` 除外,GeoCode 的注释照 `CONVENTIONS.md` 第 3.1 节写。
 
 主进程处理环境变量时,要把运行时本身算进去:Electron 与 Chromium 在任何 JS 运行之前,就已经读取了几个以 `ELECTRON_` 开头的变量;开发时设置了 `OPENCODE_BINARY`,则会绕过随包的内核。
 

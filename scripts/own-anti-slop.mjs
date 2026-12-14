@@ -28,9 +28,8 @@ const ACCEPTED = [
   { file: 'packages/ui/src/geocode/brand.test.ts', rule: 'openchamber(no-source-text-in-tests)', count: 4 },
 ]
 
-// A rule upstream added in v2.7.3, not yet applied to GeoCode's own files: their comments are reviewed once the
-// upgrade is done.
-const NOT_YET = new Set(['no-comments'].map((rule) => `openchamber(${rule})`))
+// Upstream's code takes no comments; GeoCode's own explains its constraints and reasons in them.
+const NOT_APPLIED = new Set(['no-comments'].map((rule) => `openchamber(${rule})`))
 
 const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 const desktop = path.join(top, 'desktop')
@@ -61,7 +60,7 @@ for (let i = 0; i < own.length; i += 200) {
     out = error.stdout
   }
   try {
-    diagnostics.push(...JSON.parse(out).diagnostics.filter((d) => !NOT_YET.has(d.code)))
+    diagnostics.push(...JSON.parse(out).diagnostics.filter((d) => !NOT_APPLIED.has(d.code)))
   } catch {
     refuse(`oxlint did not report JSON:\n${out}`)
   }
