@@ -225,11 +225,13 @@ export const HelpDialog: React.FC = () => {
           icon: 'checkbox-circle',
           keys: '',
         },
+        /* --- GeoCode: running in parallel is closed ---
         {
           id: 'open_multi_run',
           icon: 'git-merge',
           keys: '',
         },
+        --- /GeoCode --- */
       ],
     },
     {

@@ -10,6 +10,7 @@ import { SimpleMarkdownRenderer } from '../../MarkdownRenderer';
 import { LongErrorText } from '../../LongErrorText';
 import { flattenAssistantTextParts } from '@/lib/messages/messageText';
 import { useMessageTTS } from '@/hooks/useMessageTTS';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see canShowMultiRunAction
 import { useFactsFit } from '../useFactsFit';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { TextSelectionMenu } from '../TextSelectionMenu';
@@ -106,7 +107,7 @@ export const AssistantMessageBody = React.memo(({
     const isVSCode = isVSCodeRuntime();
     const isMiniChatSurface = chatSurfaceMode === 'mini-chat';
     const canUseProjectPlanActions = !isVSCode && !isMiniChatSurface && !isMobile;
-    const canShowMultiRunAction = !isVSCode && !isMiniChatSurface && !isMobile;
+    const canShowMultiRunAction = !isVSCode && !isMiniChatSurface && !isMobile && !closedInGeoCode(); // GeoCode: running in parallel is closed
 
 
     const effectiveDirectory = useEffectiveDirectory();

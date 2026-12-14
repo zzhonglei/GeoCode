@@ -551,8 +551,10 @@ const SHORTCUT_GROUPS = {
     {
       id: 'open_multi_run',
       defaultBinding: UNASSIGNED_SHORTCUT,
-      customizable: true,
+      customizable: false, // GeoCode: running in parallel is closed, so neither settings nor their search offer its key
+      /* --- GeoCode: one not offered has no label ---
       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.open_multi_run.label',
+      --- /GeoCode --- */
     },
     {
       id: 'new_window',

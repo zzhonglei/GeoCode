@@ -95,6 +95,7 @@ import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { rankConversationMetadata } from '@/lib/search/conversationSearch';
 import { Button } from './button';
+import { withoutClosedCommands } from '@/geocode/commands'; // GeoCode: see the list's return
 
 
 type FileHit = { path: string; name: string; relativePath: string };
@@ -483,7 +484,7 @@ export const CommandPalette: React.FC = () => {
         }),
       });
     }
-    return list;
+    return withoutClosedCommands(list); // GeoCode: no command of a closed feature
   }, [
     t,
     run,

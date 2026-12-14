@@ -62,6 +62,7 @@ import { MAX_MOBILE_COMPOSER_LINES, MAX_VISIBLE_COMPOSER_LINES, MOBILE_COMPOSER_
 import { MemoComposerDictation, MemoModelControls } from './memoComposerControls';
 import { DraftWordmark } from '@/geocode/DraftWordmark'; // GeoCode: see the draft heading
 import { Closed } from '@/geocode/Closed'; // GeoCode: see the heading and starters
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see onRunInParallel
 
 const NO_ATTACH_GUESTS: [] = [];
 
@@ -532,7 +533,7 @@ export function renderComposerForm({
                         btwModelSelectorOpen={btwModelSelectorOpen}
                         onBtwModelSelectorOpenChange={setBtwModelSelectorOpen}
                         pinnedSelection={pinnedComposerSelection}
-                        onRunInParallel={!isMobile && !isBtwActive && !columnPinned ? handleRunInParallel : undefined}
+                        onRunInParallel={!closedInGeoCode() && !isMobile && !isBtwActive && !columnPinned ? handleRunInParallel : undefined} // GeoCode: running in parallel is closed
                         parallelRun={parallelRun}
                         waitingForOpenCode={waitingForOpenCode}
                     />
