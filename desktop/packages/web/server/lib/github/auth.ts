@@ -10,6 +10,7 @@ import { withSourceControlFileLock } from '../source-control/file-lock.js';
 import { createSourceControlAuthStore } from '../source-control/auth-storage.js';
 import { hasSourceControlErrorCode, isSourceControlFiniteNumber, isSourceControlInteger } from '../source-control/input-guards.js';
 import type { AuthCredentialFields, AuthJson, AuthUser, GitHubAccountInput, GitHubCredential, GitHubCredentialInvalidation } from '../source-control/auth-storage.js';
+import { ghCliDisabled } from '../../geocode/gh-cli.js'; // GeoCode: see isGhCliDisabled
 
 const OPENCHAMBER_DATA_DIR = process.env.OPENCHAMBER_DATA_DIR
   ? path.resolve(process.env.OPENCHAMBER_DATA_DIR)
@@ -577,7 +578,7 @@ export function getGitHubScopes() {
 }
 
 export function isGhCliDisabled() {
-  return Boolean(readSettingsFile()?.ghCliDisabled);
+  return ghCliDisabled(readSettingsFile()?.ghCliDisabled); // GeoCode: off until the user enables it
 }
 
 export function setGhCliDisabled(disabled: boolean) {
