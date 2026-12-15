@@ -35,6 +35,7 @@ import { hideWindow, isWindowHidePending, showWindow } from './window-hide.mjs';
 import { parseExternalUrl } from './external-url-policy.mjs';
 import { createBrowserPanelDriver } from './browser-panel-driver.mjs';
 import {
+  APP_USER_MODEL_ID, // GeoCode: the domain of the macOS preferences Clear All Data removes
   BACKGROUND_START_ARG,
   DEEP_LINK_PROTOCOL,
   MIN_WINDOW_HEIGHT,
@@ -1344,6 +1345,7 @@ import { localServerPassword } from './geocode/local-access.mjs'; // GeoCode: se
 import { geoEngineFailure, geoEngineRequest, geoEngineStatuses, onGeoEngineStatus, startGeoEngine, stopGeoEngine } from './geocode/geoengine.mjs'; // GeoCode: GeoEngine's start, stop, requests and statuses
 import { browserIcons } from './geocode/browser-icons.mjs'; // GeoCode: see handleInvoke
 import { openInQgis } from './geocode/open-in-qgis.mjs'; // GeoCode: see handleInvoke
+import { wipeDataMenuItem } from './geocode/wipe-data.mjs'; // GeoCode: see buildMacMenu
 
 const inheritUserShellEnv = async () => {
   const shellEnv = await startShellEnvironmentProbe();
@@ -4837,6 +4839,8 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
   }
 };
 
+const wipeData = { app, dialog, appId: APP_USER_MODEL_ID, logs: () => path.dirname(log.transports.file.getFile().path), quit: () => void performConfirmedQuit({ installOnQuit: false }) }; // GeoCode: Clear All Data, in geocode/wipe-data.mjs
+
 const buildMacMenu = (locale = 'en') => {
   const dispatchAction = (action) => dispatchMenuAction(action);
   const t = (key) => menuLabel(locale, key);
@@ -4857,6 +4861,7 @@ const buildMacMenu = (locale = 'en') => {
         { label: t('settings'), accelerator: 'Cmd+,', click: () => dispatchAction('settings') },
         { label: t('reloadWebview'), click: () => reloadMenuTargetWindow() },
         { label: t('restart'), click: () => relaunchFromMenu() },
+        wipeDataMenuItem(locale, wipeData), // GeoCode: Clear All Data
         { label: t('commandPalette'), accelerator: 'Cmd+P', click: () => dispatchAction('command-palette') },
         { type: 'separator' },
         roleItem('services', 'services'),
@@ -4967,6 +4972,7 @@ const buildAutoHiddenMenu = (locale = 'en') => {
         { label: t('settings'), accelerator: 'Ctrl+,', click: () => dispatchAction('settings') },
         { label: t('reloadWebview'), click: () => reloadMenuTargetWindow() },
         { label: t('restart'), click: () => relaunchFromMenu() },
+        wipeDataMenuItem(locale, wipeData), // GeoCode: Clear All Data
         { label: t('commandPalette'), accelerator: 'Ctrl+P', click: () => dispatchAction('command-palette') },
         { type: 'separator' },
         roleItem('quit', 'quit'),

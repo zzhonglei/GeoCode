@@ -121,6 +121,8 @@ bun run electron:dev:bundled
 
 以上是 macOS 的写法。在 Windows 上,壳与内核根据 `USERPROFILE` 推导主目录,不看 `HOME`,Electron 另外使用 `APPDATA` 与 `LOCALAPPDATA`。因此要在 Git Bash 中照 `scripts/test.mjs` 的 `sandboxed`,把 `HOME`、`USERPROFILE`、`APPDATA`、`LOCALAPPDATA`、`TMP` 与 `TEMP` 都指向沙箱,并使用 Windows 的绝对路径(如 `C:/sandbox`);只设置 `HOME` 时,真实主目录中的设置、会话库与 Python 环境照样会被打开。
 
+「清除所有数据」(`PATHS.md` 第 9 节)在沙箱里同样拦不住偏好设置:打包版会删除真实的那一份(`PATHS.md` 第 5 节)。没有把 `TMPDIR` 指向沙箱时,真实临时目录里的 `geocode/` 也会被删除。
+
 `electron:dev:bundled` 先构建界面,再用构建好的界面启动,使用第 4 节暂存的内核。没有暂存内核时,启动日志会提示「GeoCode's kernel is missing」并给出暂存的命令,应用显示启动失败的页面:壳只认随包的内核,不会转而使用 `PATH` 中的内核。`electron:dev` 使用热更新的界面,适合修改界面时快速查看;但它另外启动的壳服务端不在 Electron 中,本机访问控制(`DESKTOP.md` 第 2.1 节)在那里不生效,也连接不到 GeoEngine,设置中的「工作环境」与地理工具都不可用,验证这些要用 `electron:dev:bundled` 或打包出的应用。窗口的加载动画会等待内置的 Python 环境就绪(`PYTHON.md` 第 2.6 节),所以新沙箱第一次启动要多等一会儿;`electron:dev` 没有 GeoEngine,不需要等待。
 
 沙箱中没有登录信息,但 OpenCode Zen 的免费模型不需要登录就可以使用。要使用其他模型,就在沙箱中连接相应的服务,或者在沙箱的全局配置中配置一个本机的 OpenAI 兼容接口。测试结束后,删除沙箱目录即可。
