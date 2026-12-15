@@ -16,6 +16,8 @@ import type { GuestAttachItem } from '@/hooks/useGuestSurfaces';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { closedInGeoCode } from '@/geocode/closedInGeoCode'; // GeoCode: see the + button
+import { Closed } from '@/geocode/Closed'; // GeoCode: see the + button
 
 export type ComposerTrackerPicker = { provider: string; icon: IconName; label: string; open: () => void };
 
@@ -71,7 +73,7 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
                     >
                         <Icon name="add-circle" className={cn(iconSizeClass, 'text-current')} />
                     </button>
-                ) : isVSCode || filesOnly ? (
+                ) : isVSCode || filesOnly || closedInGeoCode() ? ( // GeoCode: the + attaches files at once; picking Issues and PRs from its menu is closed
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <button
@@ -80,7 +82,12 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
                                 onClick={handlePickLocalFiles}
                                 aria-label={t('chat.chatInput.actions.attachFiles')}
                             >
+                                {/* --- GeoCode: the + of the menu it replaces --- */}
+                                <Icon name="add-circle" className={cn(iconSizeClass, 'text-current')} />
+                                <Closed>
                                 <Icon name="attachment-2" className={cn(iconSizeClass, 'text-current')} />
+                                </Closed>
+                                {/* --- /GeoCode --- */}
                             </button>
                         </TooltipTrigger>
                         <TooltipContent side="top" sideOffset={8}>{t('chat.chatInput.actions.attachFiles')}</TooltipContent>
