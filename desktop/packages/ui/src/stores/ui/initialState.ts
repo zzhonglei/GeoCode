@@ -253,7 +253,7 @@ export const createInitialUIState = (): Pick<UIStore,
   sidebarWidth: LEFT_SIDEBAR_DEFAULT_WIDTH,
   contextPanelByDirectory: {},
   contextZoneReturnStack: {},
-  contextRailOrder: [],
+  contextRailOrder: ['context', 'editor', 'browser', 'terminal', 'git', 'pr', 'walkthrough', 'notes', 'subagents', 'chat'], // GeoCode: files and the browser before the git panels
   contextRailHiddenSurfaces: ['terminal', 'pr', 'walkthrough'], // GeoCode: shown in the side panel only once the user turns them on
   mobileWorkspaceTabOrder: [],
   mobileWorkspaceHiddenTabs: [],
