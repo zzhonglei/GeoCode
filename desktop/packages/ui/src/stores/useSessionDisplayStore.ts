@@ -146,7 +146,7 @@ export const useSessionDisplayStore = create<SessionDisplayStore>()(
       pinLists: [],
       hiddenSections: [],
       pageOrder: [],
-      hiddenPages: [],
+      hiddenPages: ['source-board'], // GeoCode: issues and PRs stay off the sidebar until the user turns them on
       sectionsOwner: null,
       setSections: (sections) => set({ sections: sidebarSectionsSchema.parse(sections), sectionsOwner: getRuntimeKey() }),
       setPinLists: (lists) => set({ pinLists: sidebarPinListsSchema.parse(lists), sectionsOwner: getRuntimeKey() }),
