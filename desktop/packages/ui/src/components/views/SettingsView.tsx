@@ -77,6 +77,7 @@ import {
 import { buildSettingsSearchResults, type SettingsSearchResult } from '@/lib/settings/search';
 import { isClosedSettingsPage } from '@/geocode/settings'; // GeoCode: see the closed-page guards
 import { GeoEnvironmentPage } from '@/geocode/GeoEnvironmentPage'; // GeoCode: see renderPageContent
+import { SkillStorePage } from '@/geocode/skills/SkillStorePage'; // GeoCode: see the skills.catalog page
 import { geoEnvironmentTitle } from '@/geocode/qgisText'; // GeoCode: see getPageTitle
 import { useTrackerDescriptors } from '@/lib/trackers/registry';
 import { useSourceControlProviders } from '@/lib/source-control/providers/registry';
@@ -665,7 +666,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
       case 'skills.installed':
         return <SkillsPage view="installed" />;
       case 'skills.catalog':
-        return <SkillsPage view="catalog" />;
+        return <SkillStorePage />; // GeoCode: GeoCode's skill store in the catalog's place
       case 'providers':
         return <ProvidersPage />;
       case 'web-search':

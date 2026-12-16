@@ -8,11 +8,12 @@ export const GEO_ENVIRONMENT_SEARCH_ITEM = {
   keywords: ['qgis', 'gis', 'geo', 'geoengine', 'environment', 'work environment', '工作环境', '工作環境', '地理', '環境', '环境', 'gee', 'earth engine', 'basemap', '底图', '底圖', 'browser', '浏览器', '瀏覽器', 'chrome', 'edge', 'playwright'],
 };
 
-const CLOSED_PAGES: ReadonlySet<string> = new Set(['remote-instances', 'tunnel', 'extensions', 'plugins', 'magic-prompts', 'snippets', 'skills.catalog', 'isolated-spaces', 'about'] satisfies SettingsPageMeta['slug'][]);
+const CLOSED_PAGES: ReadonlySet<string> = new Set(['remote-instances', 'tunnel', 'extensions', 'plugins', 'magic-prompts', 'snippets', 'isolated-spaces', 'about'] satisfies SettingsPageMeta['slug'][]);
 
-// Skills is the one library page left open, so it joins the OpenCode group rather than head a group of its own. A group
-// shows only while SettingsView.tsx's NAV_GROUP_ORDER lists it.
-const MOVED_PAGES = new Map<SettingsPageMeta['slug'], SettingsPageMeta['group']>([['skills.installed', 'opencode']]);
+// Skills and the skill store, which shows GeoCode's in the catalog's place (geocode/skills/SkillStorePage.tsx), are the
+// library pages left open, so they join the OpenCode group rather than head a group of their own. A group shows only
+// while SettingsView.tsx's NAV_GROUP_ORDER lists it.
+const MOVED_PAGES = new Map<SettingsPageMeta['slug'], SettingsPageMeta['group']>([['skills.installed', 'opencode'], ['skills.catalog', 'opencode']]);
 
 export const CLOSED_SEARCH_ITEMS = new Set([
   'sessions.desktop-ui-password',
@@ -47,6 +48,10 @@ export const CLOSED_SEARCH_ITEMS = new Set([
   'projects.worktree.setup.replace',
   'projects.shared',
   'projects.shared.plansDir',
+  // Upstream's catalog page's settings, which the skill store in its place has none of.
+  'skills.catalog.source',
+  'skills.catalog.search',
+  'skills.catalog.add-catalog',
 ]);
 
 type Gated = { isAvailable?: (ctx: never) => boolean };
