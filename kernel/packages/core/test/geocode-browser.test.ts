@@ -35,6 +35,7 @@ const answer = {
   command: [ELECTRON, CLI, "--browser", "chrome"],
   environment: { ELECTRON_RUN_AS_NODE: "1" },
   profile: "geocode",
+  browser: "chrome",
 } as const
 
 const asked: string[] = []
@@ -366,7 +367,7 @@ describe("GeoCode: the browser MCP server", () => {
         for (let tries = 0; tries < 100 && watches.length === before; tries++) yield* Effect.sleep("20 millis")
         expect((yield* command)?.slice(0, 4)).toEqual([...answer.command])
 
-        answering = { command: yours, environment: answer.environment, profile: "user" }
+        answering = { command: yours, environment: answer.environment, profile: "user", browser: "msedge" }
         for (const watch of watches.slice(before)) watch.enqueue(JSON.stringify({ type: "progress", data: {} }) + "\n")
         const expected = [...yours, "--output-dir", path.join(directory, "downloads"), "--snapshot-mode", "none"]
         let now = yield* command
@@ -402,7 +403,12 @@ describe("GeoCode: the browser MCP server", () => {
           const found = editor.get(GeoBrowser.SERVER)
           if (found?.type === "local") seen.push([...found.command])
         })
-        answering = { command: [ELECTRON, CLI, "--extension"], environment: answer.environment, profile: "user" }
+        answering = {
+          command: [ELECTRON, CLI, "--extension"],
+          environment: answer.environment,
+          profile: "user",
+          browser: "chrome",
+        }
         for (const watch of watches.slice(before)) watch.enqueue(JSON.stringify({ type: "progress", data: {} }) + "\n")
         for (let tries = 0; tries < 100 && !seen.at(-1)?.includes("--extension"); tries++) {
           yield* mcp.reload()

@@ -36,6 +36,7 @@ const Answer = Schema.NullOr(
     command: Schema.Array(Schema.String),
     environment: Schema.Struct({ ELECTRON_RUN_AS_NODE: Schema.Literal("1") }),
     profile: Schema.Literals(["geocode", "user"]),
+    browser: Schema.Literals(["chrome", "msedge"]),
   }),
 )
 type Answer = NonNullable<typeof Answer.Type>
@@ -69,6 +70,17 @@ export const config = (answer: Answer, directory: string, data: string) =>
 export const install = (server: Mcp.LocalConfig) => (editor: MCPEditor) => {
   if (!editor.get(SERVER)) editor.set(SERVER, server)
 }
+
+const NAMES = { chrome: "Chrome", msedge: "Edge" } as const
+
+/**
+ * The browser's line in Code Mode's catalog, which the agent reads before it picks a tool. The server itself describes
+ * nothing, and without the line the agent takes the browser panel (geocode_web) for the browser.
+ */
+export const catalogLine = (answer: Answer) =>
+  answer.profile === "geocode"
+    ? `GeoCode's browser for websites, in ${NAMES[answer.browser]}: read sites, work in them and download data. It uses its own profile, without the user's sign-ins; where a site needs one, ask the user to sign in there themselves. Downloads go to the project's downloads folder.`
+    : `GeoCode's browser for websites, in the user's own ${NAMES[answer.browser]} with their sign-ins: read sites, work in them and download data. Downloads go where that browser saves them, not to the project.`
 
 /**
  * A server of the user's under the browser's name is taken for the browser too. The interface and the shell server's
@@ -171,8 +183,15 @@ export const Plugin = define({
 
     // As GeoEngine last said to start it: the settings can change it while the project runs, and a reload restarts it.
     let server: Mcp.LocalConfig | undefined
+    // Its catalog line, given only while the server is GeoCode's: a server of the user's under the name is not described.
+    let line: string | undefined
+    let ours = false
     yield* ctx.mcp.transform((editor) => {
+      ours = server !== undefined && !editor.get(SERVER)
       if (server) install(server)(editor)
+    })
+    yield* ctx.tool.transform((editor) => {
+      if (line && ours) editor.namespace({ name: McpTool.namespace(SERVER), description: line })
     })
     const follow = GeoEngine.call("browser.server", {}).pipe(
       Effect.flatMap((result) => decode(result)),
@@ -181,11 +200,14 @@ export const Plugin = define({
         if (next?.command.join("\0") === server?.command.join("\0")) return Effect.void
         if (answer !== null) profile = answer.profile
         server = next
+        line = answer === null ? undefined : catalogLine(answer)
+        // The tools after the servers, so the line follows the server the reload settled on.
+        const reload = ctx.mcp.reload().pipe(Effect.andThen(ctx.tool.reload()))
         return answer === null
           ? Effect.logInfo("GeoCode's browser is not added: no Chrome or Edge, or the app was built without it").pipe(
-              Effect.andThen(ctx.mcp.reload()),
+              Effect.andThen(reload),
             )
-          : ctx.mcp.reload()
+          : reload
       }),
       Effect.catch((failure) => Effect.logWarning("GeoCode's browser is not available", failure.message)),
     )

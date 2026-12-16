@@ -31,13 +31,15 @@ export type Mode = (typeof MODES)[number]
 
 /**
  * How the kernel starts the browser MCP server (kernel/packages/core/src/geocode/browser.ts), which adds what depends
- * on the project and on its own directories, GeoCode's profile among them when `profile` is GeoCode's. null where it
- * cannot start: the app was built without it, or neither Chrome nor Edge is installed.
+ * on the project and on its own directories, GeoCode's profile among them when `profile` is GeoCode's; `browser` is the
+ * one it drives, which the kernel names to the agent. null where it cannot start: the app was built without it, or
+ * neither Chrome nor Edge is installed.
  */
 export interface Server {
   readonly command: readonly string[]
   readonly environment: { readonly ELECTRON_RUN_AS_NODE: "1" }
   readonly profile: "geocode" | "user"
+  readonly browser: Channel
 }
 
 /**
@@ -279,8 +281,13 @@ export const server = (places: Places, state: State, exists: (file: string) => b
   const first = state.browsers[0]
   if (!first || !exists(cliOf(places))) return null
   const yours = state.mode === "yours" && state.connected ? userCommand(places, state) : null
-  if (yours) return { command: yours, environment: ENVIRONMENT, profile: "user" }
-  return { command: [places.electron, cliOf(places), "--browser", first], environment: ENVIRONMENT, profile: "geocode" }
+  if (yours && state.yours) return { command: yours, environment: ENVIRONMENT, profile: "user", browser: state.yours }
+  return {
+    command: [places.electron, cliOf(places), "--browser", first],
+    environment: ENVIRONMENT,
+    profile: "geocode",
+    browser: first,
+  }
 }
 
 const disk: Disk = {

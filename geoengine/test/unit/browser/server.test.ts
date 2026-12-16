@@ -182,6 +182,7 @@ test("the server runs in the app's executable, with the user's browser only once
     command: ["/app/GeoCode", cli, "--browser", "msedge"],
     environment: { ELECTRON_RUN_AS_NODE: "1" },
     profile: "geocode",
+    browser: "msedge",
   }
   assert.deepEqual(Browser.server(places, state({}), has), isolated)
   const extension = ["--browser", "msedge", "--extension", "--executable-path", EDGE_MAC]
@@ -189,6 +190,7 @@ test("the server runs in the app's executable, with the user's browser only once
     command: ["/app/GeoCode", cli, ...extension, "--session-name", "GeoCode"],
     environment: { ELECTRON_RUN_AS_NODE: "1" },
     profile: "user",
+    browser: "msedge",
   })
   const found = state({ mode: "yours", connected: true, extension: { profile: "Profile 1", name: "Work" } })
   assert.deepEqual(Browser.server(places, found, has)?.command, [

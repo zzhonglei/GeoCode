@@ -691,7 +691,7 @@ ${secretRun ? SECRET_RUN_PERMISSION : ''}${answers ? answerWaitSetup(answers.wai
 export const CODE_MODE_CATALOG_LINES = { // GeoCode: each namespace takes its tool's name in GeoCode, and the lines name GeoCode
   geocode: 'GeoCode projects, sessions, worktrees and sidebar folders: dispatch a session, link a PR, list models, file in folders, move this session into a worktree (it can help when the checkout looks busy; ask unless the request already calls for separate work)',
   geocode_schedule: 'Scheduled tasks: prompts GeoCode runs on a schedule',
-  geocode_web: "GeoCode's browser panel, to check your work by looking at it: open a page, read it, click and type",
+  geocode_web: "GeoCode's browser panel, to check web pages and web maps you build by looking at them: open one, read it, click and type",
   geocode_memory: 'Memory that persists across sessions',
   geocode_knowledge: "The project's notes, todos and plans. Add a todo when asked or when you stop with work left",
   geocode_notify: 'Notify the user outside the chat: when long work finishes and they have likely stepped away, when you are blocked on them, or when they asked to be told',
