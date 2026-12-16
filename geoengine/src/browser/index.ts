@@ -275,7 +275,8 @@ const ENVIRONMENT = { ELECTRON_RUN_AS_NODE: "1" } as const
 /**
  * The server's command, run by the app's executable as Node; null without its package or a browser. The user's mode
  * drives their browser once it has passed a connection test; until then it keeps to GeoCode's profile, so the agent is
- * neither left without a browser nor waiting for an extension that is not there.
+ * neither left without a browser nor waiting for an extension that is not there. The interface's browser rows read the
+ * same choice (desktop/packages/ui/src/geocode/geoStatus.ts's browserDrivenOf); change both together.
  */
 export const server = (places: Places, state: State, exists: (file: string) => boolean): Server | null => {
   const first = state.browsers[0]

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { useChatSessionSelection } from '@/components/chat/chatColumnSession';
 import { isGeoTool } from '@/geocode/geoTools'; // GeoCode: see getToolStatus
 import { geoStatus } from '@/geocode/geoStatusText'; // GeoCode: see getToolStatus
+import { BROWSER_ROW_METADATA, isBrowserRow } from '@/geocode/browser'; // GeoCode: see getToolStatus
 import type { JsonValue, Message, ModelRef, Part, ReasoningPart, StructuredError, TextPart, ToolPart } from '@/lib/opencode/model';
 import {
     executeHasBackgroundableWork,
@@ -263,6 +264,7 @@ const usingTool = (name: string): AgentStatus => ({ key: 'chat.agentStatus.using
 const getToolStatus = (toolName: string, count = 1): AgentStatus => {
     const bucket = TOOL_BUCKETS.get(toolName);
     if (!bucket && isGeoTool(toolName)) return geoStatus(toolName, count); // GeoCode: a geo tool says what it does, not its name
+    if (!bucket && isBrowserRow(toolName)) return usingTool(BROWSER_ROW_METADATA.displayName); // GeoCode: the browser by the name its rows have
     if (!bucket) return usingTool(toolName);
     const [one, many] = BUCKET_STATUS[bucket];
     return count > 1 && many !== one ? { key: many, count } : status(one);

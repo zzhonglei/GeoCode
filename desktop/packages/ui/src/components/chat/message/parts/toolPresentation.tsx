@@ -1,6 +1,8 @@
 import React from 'react';
 import { Icon } from "@/components/icon/Icon";
 import { GeoCodeLogo } from '@/geocode/GeoCodeLogo'; // GeoCode: the mark of its own tool
+import { isBrowserRow } from '@/geocode/browser'; // GeoCode: see the browser's icon
+import { BrowserToolIcon } from '@/geocode/BrowserToolIcon'; // GeoCode: see the browser's icon
 import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { resolveGuestToolIcon } from '@/lib/guests/icon';
 import { opencodeNamespaceTool } from '@/lib/opencode/tools';
@@ -19,6 +21,7 @@ export const getToolIcon = (toolName: string, presentation?: GuestToolRule | nul
     if (tool === 'opencode' || opencodeNamespaceTool(tool)) {
         return <GeoCodeLogo className={iconClass} />; // GeoCode: the kernel's tools are GeoCode's to the user
     }
+    if (isBrowserRow(tool)) return <BrowserToolIcon className={iconClass} />; // GeoCode: the browser's icon, the Chrome or Edge it drives
 
     if (tool === 'reasoning') {
         return <Icon name="brain-ai-3" className={iconClass} />;

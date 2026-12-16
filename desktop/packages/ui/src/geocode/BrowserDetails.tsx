@@ -11,11 +11,11 @@ import { useI18n } from '@/lib/i18n';
 import { openExternalUrl } from '@/lib/url';
 import { cn } from '@/lib/utils';
 import { BrowserLogo } from './BrowserLogo';
+import { BROWSER_LOGOS } from './browserLogos';
 import { BROWSER_DOWNLOADS, browserPageText, type BrowserPageText } from './browserPageText';
 import {
   configureBrowser,
   connectBrowser,
-  fetchBrowserIcons,
   installBrowserExtension,
   recheckBrowser,
   useGeoStatuses,
@@ -35,23 +35,6 @@ import { qgisText } from './qgisText';
 /** The browser's colour, the interface's own accent; red where something needs doing. */
 const ACCENT = 'var(--primary-base)';
 
-/** The icon each browser found carries on this computer, read again when what is installed changes. */
-const useBrowserIcons = (status: BrowserStatus | undefined) => {
-  const [icons, setIcons] = React.useState<Record<string, string | null>>({});
-  const key = status ? JSON.stringify(status.executables) : '';
-  React.useEffect(() => {
-    if (!key) return;
-    let active = true;
-    void fetchBrowserIcons().then((found) => {
-      if (active) setIcons(found);
-    });
-    return () => {
-      active = false;
-    };
-  }, [key]);
-  return icons;
-};
-
 /**
  * The browser's settings page. Every part keeps its place and height whatever the state; a change of state changes
  * colours and words, never the layout.
@@ -62,7 +45,6 @@ export const BrowserDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const statuses = useGeoStatuses();
   const status = React.useMemo(() => browserStatusOf(statuses), [statuses]);
   const fault = browserFaultOf(status);
-  const icons = useBrowserIcons(status);
 
   const recheck = React.useCallback(() => {
     void recheckBrowser().then((outcome) => {
@@ -121,7 +103,7 @@ export const BrowserDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => 
       titleAccessory={<LightPill light={browserLightOf(status)} text={qgisText(locale)} />}
     >
       <SettingsSection divider={false} settingsItem="geo-environment.browser">
-        <Overview status={status} fault={fault} icons={icons} text={text} onRecheck={recheck} />
+        <Overview status={status} fault={fault} text={text} onRecheck={recheck} />
       </SettingsSection>
       <SettingsSection title={text.choiceHeading}>
         <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
@@ -137,7 +119,7 @@ export const BrowserDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => 
             <p className="typography-micro mb-1.5 text-muted-foreground">{text.automatic}</p>
             <div className="flex gap-4">
               {status?.browsers[0] ? (
-                <AppTile name={text.names[status.browsers[0]]} installed icon={icons[status.browsers[0]]} line={text.installed} />
+                <AppTile name={text.names[status.browsers[0]]} installed icon={BROWSER_LOGOS[status.browsers[0]]} line={text.installed} />
               ) : (
                 <AppTile name={text.names.chrome} installed={false} line={text.download} onClick={() => void openExternalUrl(BROWSER_DOWNLOADS.chrome)} />
               )}
@@ -160,7 +142,7 @@ export const BrowserDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => 
                     key={browser}
                     name={text.names[browser]}
                     installed
-                    icon={icons[browser]}
+                    icon={BROWSER_LOGOS[browser]}
                     line={status.yours === browser && status.mode === 'yours' ? text.inUse : text.installed}
                     chosen={status.yours === browser && status.mode === 'yours'}
                     onClick={() => change({ mode: 'yours', yours: browser })}
@@ -189,10 +171,9 @@ export const BrowserDetails: React.FC<{ onBack: () => void }> = ({ onBack }) => 
 const Overview: React.FC<{
   status: BrowserStatus | undefined;
   fault: BrowserFault | undefined;
-  icons: Record<string, string | null>;
   text: BrowserPageText;
   onRecheck: () => void;
-}> = ({ status, fault, icons, text, onRecheck }) => {
+}> = ({ status, fault, text, onRecheck }) => {
   const light = fault ? 'failed' : status ? 'ready' : 'idle';
   const yours = status?.mode === 'yours' && status.yours ? status.yours : null;
   // The user's browser drives the agent only once it has connected; until then the separate browser does.
@@ -219,8 +200,8 @@ const Overview: React.FC<{
         <div className="relative flex items-center gap-3.5 p-4">
           <span className="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-background)] ring-1 ring-[var(--interactive-border)] ring-inset">
             <BrowserLogo className={cn('size-7', fault === 'none' && 'opacity-45 grayscale')} />
-            {browser && icons[browser] ? (
-              <img src={icons[browser] ?? undefined} alt="" draggable={false} className="absolute -bottom-1 -end-1 size-5 rounded-[0.3125rem]" />
+            {browser ? (
+              <img src={BROWSER_LOGOS[browser]} alt="" draggable={false} className="absolute -bottom-1 -end-1 size-5" />
             ) : null}
           </span>
           <div className="min-w-0 flex-1">
@@ -289,13 +270,12 @@ const Choice: React.FC<{
 };
 
 /**
- * A browser as the system shows it: its own icon over its name, a plain mark while its icon is not read; for one the
- * computer does not have, a dashed box that opens its download page.
+ * A browser: its logo over its name; for one the computer does not have, a dashed box that opens its download page.
  */
 const AppTile: React.FC<{
   name: string;
   installed: boolean;
-  icon?: string | null;
+  icon?: string;
   line: string;
   chosen?: boolean;
   onClick?: () => void;
@@ -309,12 +289,10 @@ const AppTile: React.FC<{
         )}
         style={chosen ? { boxShadow: `0 0 0 2px ${ACCENT}` } : undefined}
       >
-        {!installed ? (
-          <Icon name="download" className="size-[calc(1.125rem*var(--padding-scale,1))]" />
-        ) : icon ? (
+        {installed && icon ? (
           <img src={icon} alt="" draggable={false} className="size-7" />
         ) : (
-          <Icon name="global" className="size-5 text-muted-foreground" />
+          <Icon name="download" className="size-[calc(1.125rem*var(--padding-scale,1))]" />
         )}
       </span>
       <span className={cn('typography-micro mt-1.5 max-w-full truncate font-semibold', installed ? 'text-foreground' : 'text-muted-foreground')}>{name}</span>

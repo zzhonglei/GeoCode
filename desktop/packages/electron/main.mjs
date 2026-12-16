@@ -1343,7 +1343,6 @@ import { assertDesktopCommandOpen } from './geocode/closed-commands.mjs'; // Geo
 import { isMadeJumpListLink, jumpListSessionLinks } from './geocode/jump-list.mjs'; // GeoCode: see handleDeepLinks
 import { localServerPassword } from './geocode/local-access.mjs'; // GeoCode: see spawnLocalServer
 import { geoEngineFailure, geoEngineRequest, geoEngineStatuses, onGeoEngineStatus, startGeoEngine, stopGeoEngine } from './geocode/geoengine.mjs'; // GeoCode: GeoEngine's start, stop, requests and statuses
-import { browserIcons } from './geocode/browser-icons.mjs'; // GeoCode: see handleInvoke
 import { openInQgis } from './geocode/open-in-qgis.mjs'; // GeoCode: see handleInvoke
 import { wipeDataMenuItem } from './geocode/wipe-data.mjs'; // GeoCode: see buildMacMenu
 
@@ -3727,9 +3726,6 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
 
     case 'geocode_open_in_qgis': // GeoCode: a file in the QGIS set up in Settings, for the files view's Open In menu
       return openInQgis(args.filePath, geoEngineStatuses().qgis);
-
-    case 'geocode_browser_icons': // GeoCode: the icons of the browsers GeoEngine found, for the Browser settings page
-      return browserIcons(geoEngineStatuses().browser, (file, options) => app.getFileIcon(file, options));
 
     case 'desktop_get_launch_at_login': {
       if (process.platform === 'linux') {

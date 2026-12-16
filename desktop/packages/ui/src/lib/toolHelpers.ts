@@ -7,6 +7,7 @@ import {
   isWriteTool,
 } from '@/lib/opencode/tools';
 import { isGeoDataFile } from '@/geocode/preview/geoFiles'; // GeoCode: see isBinaryFile
+import { BROWSER_ROW_METADATA, isBrowserRow } from '@/geocode/browser'; // GeoCode: see getToolMetadata
 
 const readInputPath = (input: Record<string, unknown> | undefined): string | null => {
   const value = input?.path ?? input?.filePath ?? input?.file_path ?? input?.sourcePath;
@@ -238,6 +239,7 @@ const OPENCODE_NAMESPACE_METADATA: ToolMetadata = {
 };
 
 export function getToolMetadata(toolName: string): ToolMetadata {
+  if (isBrowserRow(toolName)) return BROWSER_ROW_METADATA; // GeoCode: the browser's rows read Browser, not Playwright
   if (toolName === 'opencode' || opencodeNamespaceTool(toolName)) return OPENCODE_NAMESPACE_METADATA;
   return TOOL_METADATA[toolName] || TOOL_METADATA[normalizeToolName(toolName)] || {
     displayName: formatUnknownToolDisplayName(toolName),

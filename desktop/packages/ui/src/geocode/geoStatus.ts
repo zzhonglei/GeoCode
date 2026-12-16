@@ -263,6 +263,15 @@ export const browserStatusOf = (statuses: GeoStatuses): BrowserStatus | undefine
 };
 
 /**
+ * The browser the agent's calls go to: the user's once it has connected, else the first found, as GeoEngine's `server`
+ * starts it (geoengine/src/browser/index.ts); change both together.
+ */
+export const browserDrivenOf = (status: BrowserStatus | undefined): BrowserChannel | null => {
+  if (!status) return null;
+  return status.mode === 'yours' && status.connected && status.yours ? status.yours : (status.browsers[0] ?? null);
+};
+
+/**
  * What keeps the browser from being used as chosen: neither Chrome nor Edge is installed, the settings are written
  * wrong, or the user's browser is chosen but has not connected through the extension, while the agent browses with
  * GeoCode's own profile.

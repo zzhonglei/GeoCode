@@ -1,7 +1,7 @@
 import React from 'react';
 import { z } from 'zod';
 
-import { getDesktopBridge, invokeDesktop } from '@/lib/desktop';
+import { getDesktopBridge } from '@/lib/desktop';
 import { subscribeOpenchamberEvents } from '@/lib/openchamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import {
@@ -71,36 +71,44 @@ export const usePythonOverlay = (gate: PythonGate, started: boolean) => {
   return { ready, note: shown ? React.createElement(PythonPreparing, { gate: shown }) : undefined };
 };
 
+type GeoEngineFollower = {
+  statuses: (update: (current: GeoStatuses) => GeoStatuses) => void;
+  engine: (engine: boolean) => void;
+};
+
+/** Reads the statuses now and on every reconnect, and applies each change as it comes; returns what stops it. */
+export const followGeoEngine = (apply: GeoEngineFollower): (() => void) => {
+  let active = true;
+  const read = () => {
+    void request(SNAPSHOT_PATH, geoStatusSnapshotSchema).then((outcome) => {
+      if (!outcome.ok) {
+        console.warn('[geocode] could not read the GeoEngine statuses:', outcome.reason);
+        return;
+      }
+      if (!active) return;
+      apply.statuses((current) => withGeoStatusSnapshot(current, outcome.value));
+      apply.engine(outcome.value.engine);
+    });
+  };
+  // Subscribed before the first read, so no change slips between them; changes sent while the stream was down are
+  // lost, hence a read on every reconnect.
+  const unsubscribe = subscribeOpenchamberEvents((event) => {
+    if (event.type === 'geo-status') apply.statuses((current) => withGeoStatusEvent(current, event));
+    if (event.type === 'event-stream-ready') read();
+  });
+  read();
+  return () => {
+    active = false;
+    unsubscribe();
+  };
+};
+
 /** `engine`, whether the server has GeoEngine, is undefined until the first snapshot. */
 const useGeoEngineView = (): { statuses: GeoStatuses; engine: boolean | undefined } => {
   const [statuses, setStatuses] = React.useState(NO_GEO_STATUSES);
   const [engine, setEngine] = React.useState<boolean | undefined>(undefined);
 
-  React.useEffect(() => {
-    let active = true;
-    const read = () => {
-      void request(SNAPSHOT_PATH, geoStatusSnapshotSchema).then((outcome) => {
-        if (!outcome.ok) {
-          console.warn('[geocode] could not read the GeoEngine statuses:', outcome.reason);
-          return;
-        }
-        if (!active) return;
-        setStatuses((current) => withGeoStatusSnapshot(current, outcome.value));
-        setEngine(outcome.value.engine);
-      });
-    };
-    // Subscribed before the first read, so no change slips between them; changes sent while the stream was down are
-    // lost, hence a read on every reconnect.
-    const unsubscribe = subscribeOpenchamberEvents((event) => {
-      if (event.type === 'geo-status') setStatuses((current) => withGeoStatusEvent(current, event));
-      if (event.type === 'event-stream-ready') read();
-    });
-    read();
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
+  React.useEffect(() => followGeoEngine({ statuses: setStatuses, engine: setEngine }), []);
 
   return React.useMemo(() => ({ statuses, engine }), [statuses, engine]);
 };
@@ -183,14 +191,6 @@ export const connectBrowser = async (signal: AbortSignal): Promise<ConnectEnd> =
     return { ok: false, code: parsed.data.error?.code ?? 'failed', reason: parsed.data.error?.message ?? '' };
   }
   return { ok: false, code: signal.aborted ? 'aborted' : 'unavailable', reason: 'the connection to GeoEngine ended' };
-};
-
-const iconsSchema = z.record(z.string(), z.string().nullable());
-
-/** The icon each browser found carries on this computer, read by the app; none outside the desktop app. */
-export const fetchBrowserIcons = async (): Promise<Record<string, string | null>> => {
-  const parsed = iconsSchema.safeParse(await invokeDesktop('geocode_browser_icons').catch(() => null));
-  return parsed.success ? parsed.data : {};
 };
 
 const pickedSchema = z.string().min(1);

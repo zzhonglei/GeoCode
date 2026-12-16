@@ -1,4 +1,5 @@
 import type { Locale } from '@/lib/i18n';
+import type { ToolMetadata } from '@/lib/toolHelpers';
 
 /**
  * Whether a request asks for GeoCode's browser, an MCP server whose tools are `playwright_browser_click` and the like.
@@ -6,6 +7,15 @@ import type { Locale } from '@/lib/i18n';
  * the shell server's notifications (desktop/packages/web/server/geocode/geo-permissions.ts).
  */
 export const isBrowserAction = (action: string) => action.startsWith('playwright_');
+
+/**
+ * A tool row or status of the browser: a call of one of its tools, also as a script names it (`playwright.browser_click`),
+ * or a script whose calls all went to it, named by its namespace.
+ */
+export const isBrowserRow = (tool: string) => tool === 'playwright' || tool.startsWith('playwright.') || isBrowserAction(tool);
+
+/** The browser's rows, named in English as every tool row is. */
+export const BROWSER_ROW_METADATA: ToolMetadata = { displayName: 'Browser', category: 'system', outputLanguage: 'text', inputFields: [] };
 
 /** `askYours` while the agent works in the user's own browser, with their sign-ins. */
 type Texts = { name: string; ask: string; askYours: string; allow: string };
