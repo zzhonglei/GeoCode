@@ -27,9 +27,11 @@ const summaryVariables = (topic: string) => ({
 });
 --- /GeoCode --- */
 
+/* --- GeoCode: only /craft-goal and /schedule-task used it ---
 const ideaVariables = (idea: string) => ({
     visible: { idea_block: idea ? `\n\nHere is my initial idea:\n${idea}` : '' },
 });
+--- /GeoCode --- */
 
 export const MAGIC_PROMPT_COMMANDS: readonly MagicPromptCommand[] = [
     /* --- GeoCode: no /summary, which /compact covers; a user's own command by the name runs ---
@@ -58,6 +60,7 @@ export const MAGIC_PROMPT_COMMANDS: readonly MagicPromptCommand[] = [
         errorToastKey: 'chat.chatInput.toast.planFeatureFailed',
         requires: 'session-or-draft',
     },
+    /* --- GeoCode: no /craft-goal, a stored prompt: a Goal is asked for in words or written in its dialog ---
     {
         name: 'craft-goal',
         visiblePrompt: 'session.craftGoal.visible',
@@ -66,6 +69,7 @@ export const MAGIC_PROMPT_COMMANDS: readonly MagicPromptCommand[] = [
         requires: 'session-or-draft',
         buildVariables: ideaVariables,
     },
+    --- /GeoCode --- */
     /* --- GeoCode: no /schedule-task: asked for in words, the schedule tool carries its rules ---
     {
         name: 'schedule-task',

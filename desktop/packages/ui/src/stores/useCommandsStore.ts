@@ -36,7 +36,7 @@ export interface Command extends CommandConfig {
   fromOpenCode?: boolean;
 }
 
-const BUILTIN_COMMAND_NAMES = new Set(['init']); // GeoCode: the kernel has no built-in /review; a user's own is theirs to delete
+const BUILTIN_COMMAND_NAMES = new Set<string>(); // GeoCode: the kernel has no built-in /init or /review; a user's own is theirs to delete
 
 interface CommandEntityEnvelope {
   source: 'md' | 'json' | 'none';

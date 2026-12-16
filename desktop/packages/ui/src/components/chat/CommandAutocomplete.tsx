@@ -114,16 +114,18 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
       description: cmd.description,
       agent: cmd.agent ?? undefined,
       model: cmd.model ?? undefined,
-      isBuiltIn: cmd.name === 'init', // GeoCode: the kernel has no built-in /review; a user's own is theirs
+      isBuiltIn: false, // GeoCode: the kernel has no built-in /init or /review; a user's own is theirs
       isOpenChamber: cmd.name === 'new-extension',
       scope: cmd.scope,
     }));
 
     const builtInCommands: CommandInfo[] = [
+      /* --- GeoCode: no /init (kernel/packages/core/src/plugin/command.ts) ---
       ...(hasSession
         ? [{ id: 'openchamber:init', name: 'init', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.initDescription'), isBuiltIn: true }]
         : []
       ),
+      --- /GeoCode --- */
       ...(hasSession
         ? [
             { id: 'openchamber:undo', name: 'undo', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.undoDescription'), isBuiltIn: true },
@@ -161,10 +163,12 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
         ? [{ id: 'openchamber:plan-feature', name: 'plan-feature', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.featurePlanDescription'), isOpenChamber: true }]
         : []
       ),
+      /* --- GeoCode: no /craft-goal (see slashCommands) ---
       ...(canStartSessionCommand
         ? [{ id: 'openchamber:craft-goal', name: 'craft-goal', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.craftGoalDescription'), isOpenChamber: true }]
         : []
       ),
+      --- /GeoCode --- */
       /* --- GeoCode: no /schedule-task (see slashCommands) ---
       ...(canStartSessionCommand
         ? [{ id: 'openchamber:schedule-task', name: 'schedule-task', source: 'openchamber' as const, description: t('chat.commandAutocomplete.command.scheduleTaskDescription'), isOpenChamber: true }]

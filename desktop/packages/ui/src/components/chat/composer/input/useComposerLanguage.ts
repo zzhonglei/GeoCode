@@ -97,7 +97,7 @@ export function useComposerLanguage({
         const names = reservedComposerCommandNames(availableCommands);
         if (isMobile || isVSCodeRuntime()) names.delete('handoff-review');
         // GeoCode: commands GeoCode lacks (see slashCommands), unless the user has one by the name
-        for (const name of ['review', 'summary', 'workspace-review', 'handoff-review', 'schedule-task', 'catch-up', 'debug', 'weigh', 'explore']) if (!availableCommands.some((command) => command.name.toLowerCase() === name)) names.delete(name);
+        for (const name of ['init', 'review', 'summary', 'craft-goal', 'workspace-review', 'handoff-review', 'schedule-task', 'catch-up', 'debug', 'weigh', 'explore']) if (!availableCommands.some((command) => command.name.toLowerCase() === name)) names.delete(name);
         return names;
     }, [availableCommands, isMobile]);
 

@@ -3,17 +3,21 @@ export * as CommandPlugin from "./command.js"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect, Stream } from "effect"
 import { Bus } from "../bus.js"
+/* --- GeoCode: see /init and /review ---
 import { Location } from "../location.js"
+--- /GeoCode --- */
 import { Mcp } from "../mcp/index.js"
+/* --- GeoCode: only /init and /review used them ---
 import PROMPT_INITIALIZE from "./command/initialize.txt"
-/* --- GeoCode: only /review used it ---
 import PROMPT_REVIEW from "./command/review.txt"
 --- /GeoCode --- */
 
 export const Plugin = define({
   id: "opencode.command",
   effect: Effect.fn(function* (ctx) {
+    /* --- GeoCode: see /init and /review ---
     const location = yield* Location.Service
+    --- /GeoCode --- */
     const mcp = yield* Mcp.Service
     const bus = yield* Bus.Service
     const loaded = { prompts: [] as Mcp.Prompt[] }
@@ -28,6 +32,7 @@ export const Plugin = define({
     )
     loaded.prompts = yield* mcp.prompts()
     yield* ctx.command.transform((editor) => {
+      /* --- GeoCode: no /init, which copies other AI tools' instructions into AGENTS.md ---
       editor.add({
         name: "init",
         description: "guided AGENTS.md setup",
@@ -41,6 +46,7 @@ export const Plugin = define({
             })
             .pipe(Effect.asVoid),
       })
+      --- /GeoCode --- */
       /* --- GeoCode: no /review, which reviews code changes ---
       editor.add({
         name: "review",
@@ -108,11 +114,13 @@ export const Plugin = define({
   }),
 })
 
+/* --- GeoCode: see /init and /review ---
 function append(template: string, input: string) {
   const value = input.trim()
   if (template.includes("$ARGUMENTS")) return template.replaceAll("$ARGUMENTS", () => value)
   return [template, value].filter(Boolean).join("\n\n")
 }
+--- /GeoCode --- */
 
 function parseArguments(input: string) {
   return (input.match(argsRegex) ?? []).map((argument) => argument.replace(quoteTrimRegex, ""))
