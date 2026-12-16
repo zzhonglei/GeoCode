@@ -248,6 +248,7 @@ import { registerGeoEngine } from './geocode/geoengine.js'; // GeoCode: see main
 import { registerGeoPreview } from './geocode/geo-preview.js'; // GeoCode: see main
 import { registerGeoTools } from './geocode/geo-tools.js'; // GeoCode: see main
 import { registerFolderWatch } from './geocode/folder-watch.js'; // GeoCode: see main
+import { registerSkillStore } from './geocode/skill-store.js'; // GeoCode: see main
 import { applySystemCertificates } from './lib/system-ca.js';
 import { readOpenCodeLoad } from './lib/diagnostics/opencode-load.js';
 import type { Request, Response } from './lib/shared/http-contracts.js';
@@ -2820,6 +2821,7 @@ async function main(options: WebUiServerOptions = {}) {
   registerGeoEngine(app, { geoEngine: options.geoEngine, broadcast: broadcastOpenChamberUiEvent }); // GeoCode: behind the API auth gate, before the OpenCode proxy
   registerGeoPreview(app, { geoEngine: options.geoEngine }); // GeoCode: what a window's preview of a geographic dataset reads, behind the API auth gate as well
   registerFolderWatch(app, { broadcast: broadcastOpenChamberUiEvent }); // GeoCode: file trees follow the folders they show as they change on disk
+  registerSkillStore(app); // GeoCode: installs skills from GeoCode's skill store, behind the API auth gate
   app.get(SPACE_TASK_TITLE_ROUTE, async (_req, res) => {
     if (!insideSpaceTaskNaming) return res.status(404).json({ error: 'This server is not inside an isolated space.' });
     res.json(await insideSpaceTaskNaming.read());

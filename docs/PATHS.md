@@ -59,7 +59,7 @@
 ├── blobs/                生成视频的工具从服务商取回的视频,复制到项目或临时目录之前先存在这里,一周后删除
 ├── memory/               主目录记忆按项目存的记忆、文档与脚本,只在全局配置里打开 experimental.home_memory、并在主目录里对话后出现;这些内容只存在这里,删掉就没有了
 ├── browser/              内置浏览器用 GeoCode 自己的资料时的资料:登录、Cookie 与浏览记录,所有项目共用(KERNEL.md 第 2.5 节)
-└── skill-store/          技能集市装的技能,每个一个文件夹,内核读取其中的技能(KERNEL.md 第 2.3 节)。删掉它,集市装的技能随之消失,可在集市里重新安装
+└── skill-store/          技能集市装的技能,每个一个文件夹,内核读取其中的技能(KERNEL.md 第 2.3 节);`installed.json` 记下装了哪些技能、哪个版本。删掉它,集市装的技能随之消失,可在集市里重新安装
 ```
 
 `geocode.db`、`log/`、`repos/` 与 `skill-store/` 每次启动就建立,其余的用到对应功能时才出现。
@@ -246,6 +246,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 | `desktop/speech-models/` | `.downloads/`、`.staging-*` | 下载语音模型的中间文件 |
 | 数据目录的 `log/` | `geocode.log.trim/` | 截短日志时的锁,每次启动与每小时建立又删掉 |
 | 数据目录的 `snapshot/` | `*.init-*`、`index.geocode-*`、`geocode-pack.lock`、`geocode.gitconfig.*` | 建立与更新检查点仓库时的中间文件;`index.geocode-*` 与过时的 `geocode-pack.lock` 下次自动清掉,其余的不会 |
+| 数据目录的 `skill-store/` | `.download-<技能>/`、`.old-<技能>/` | 安装或更新技能时下载到一半的文件,与换下来、因文件被占用而没删掉的旧版本;下次安装或卸载同一个技能时清掉 |
 | `python/` | `.unpack-<随机名>/`、`activate.*`、`.writing-<随机名>` | 安装环境与重写 `base` 里的文件时的中间文件,下次启动时清掉 |
 | 缓存目录的 `npm/`、`bin/` | `.staging-*`;`ripgrep-*`;`geocode-pty/` 下的 `geocode-pty.<进程号>.<随机串>.tmp` | 安装 npm 包、下载 ripgrep 与解出 geocode-pty 时的中间文件,其中 `.staging-*` 过时后自动清掉 |
 | 缓存目录的 `basemap/` | 名字以 `.part` 结尾的文件 | 下载到一半的底图文件,一小时没有写入的在下次检查时清掉 |
