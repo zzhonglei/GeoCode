@@ -13,6 +13,7 @@ import { stat } from 'node:fs/promises';
 import { readProcessInstance as readProcessInstanceDefault } from './process-instance.js';
 import { AUTO_MODEL_REF, isAutoModel } from '../routing/defaults.js';
 import { controlErrorFields } from '../openchamber-control/error.js';
+import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see dispatchTask
 import type { ExistingSessionDependencies, ExistingSessionTaskRunEvent } from './existing-session.js';
 import type { ScheduledTask, ScheduledTaskInput, ScheduledTaskStore, ScheduledWorktreeCleanup, ScheduledTaskStateResult } from '../projects/contracts.js';
 import type { ScheduledWorktree, ScheduledWorktreeBridge, RemoveScheduledWorktreeInput } from './worktree-bridge.js';
@@ -932,6 +933,7 @@ export const createScheduledTasksRuntime = (deps: ScheduledTasksDependencies) =>
   };
 
   const dispatchTask = async (projectID: string, taskID: string, reason: RunReason, scheduledFor?: number): Promise<ScheduledTaskRunResult> => {
+    if (closedInGeoCode()) return { ok: false, skipped: true }; // GeoCode: scheduled tasks are closed, as nobody is there to answer a geo tool's asks
     const taskMap = tasksByProject.get(projectID);
     const task = taskMap?.get(taskID);
     if (!task || (reason !== 'manual' && !task.enabled)) {

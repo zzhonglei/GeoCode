@@ -115,7 +115,7 @@ export const createManagedConfigRuntime = ({
   const materializeEnabledPlugins = async () => {
     const settings = await Promise.resolve(readSettings()).catch(() => null);
     const includeControl = settings?.agentControlToolEnabled !== false;
-    const includeSchedule = settings?.agentScheduleToolEnabled !== false;
+    const includeSchedule = false; // GeoCode: scheduled tasks are closed (scheduled-tasks/runtime.ts), whatever settings.json says
     const includeWeb = settings?.agentWebToolEnabled !== false;
     const includeMemory = settings?.agentMemoryToolEnabled !== false; // GeoCode: on by default
     const includeKnowledge = settings?.agentKnowledgeToolEnabled !== false;
@@ -144,6 +144,7 @@ export const createManagedConfigRuntime = ({
       ...(includeImage ? [BUILTIN_IMAGE_PLUGIN] : []),
       ...(agentToolRuntime && (includeSchedule || includeControl) ? [BUILTIN_AUTOMATION_PLUGIN] : []),
     ];
+    if (closedInGeoCode()) disabled.push(...[BUILTIN_AUTOMATION_PLUGIN, '-opencode.tools.mcp-events'].filter((id) => !disabled.includes(id))); // GeoCode: no scheduling tools, /automation or the MCP event list their triggers use, from the kernel either; its engine stays, for script waits
     // --- GeoCode: the app runs no extensions, so neither the /new-extension command nor its skill is written ---
     if (closedInGeoCode()) {
       const commands: ManagedConfigFile['commands'] = {};

@@ -20,7 +20,7 @@ export const BUILTIN_ACTIONS = [
   ...GEO_PERMISSION_KEYS, // GeoCode: the geo tools are built in too
 ] as const;
 
-export const OPENCHAMBER_ACTIONS = ['geocode', 'geocode_schedule', 'geocode_web', 'geocode_memory', 'geocode_knowledge', 'geocode_notify', 'geocode_usage', 'geocode_render', 'geocode_image'] as const; // GeoCode: the names its agent tools are registered under
+export const OPENCHAMBER_ACTIONS = ['geocode', 'geocode_web', 'geocode_memory', 'geocode_knowledge', 'geocode_notify', 'geocode_usage', 'geocode_render', 'geocode_image'] as const; // GeoCode: the names its agent tools are registered under
 
 const LEGACY_ACTIONS: ReadonlySet<string> = new Set([
   'bash',

@@ -294,6 +294,8 @@ export const OpenChamberToolsSettings: React.FC = () => {
             ) : null}
           </ToolRow>
         ) : null}
+        {/* --- GeoCode: scheduled tasks are closed --- */}
+        <Closed>
         <ToolRow
           icon="calendar-schedule"
           settingsItem="sessions.agent-schedule-tool"
@@ -303,6 +305,8 @@ export const OpenChamberToolsSettings: React.FC = () => {
           summary={t('settings.openchamber.tools.field.agentScheduleToolSummary')}
           ariaLabel={t('settings.openchamber.tools.field.agentScheduleToolAria')}
         />
+        </Closed>
+        {/* --- /GeoCode --- */}
         <ToolRow
           icon="global"
           settingsItem="sessions.agent-web-tool"

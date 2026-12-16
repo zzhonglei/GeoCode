@@ -94,7 +94,7 @@
 ├── git-credential-endpoint.json, bin/git-credential-geocode  git 凭据助手与它调用的接口地址和密钥
 ├── settings.legacy-profile.json  早先的版本存在 `settings.json` 里、`preferences.json` 没有接过去的个人偏好,改写 `settings.json` 之前另存的一份,只供手动恢复
 ├── environment.json           设置里填的环境变量,以及各项目的环境变量与环境命令
-├── projects/                  每个项目的设置、定时任务、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json
+├── projects/                  每个项目的设置、上下文与计划,以及 agent 记下的关于这个项目的记忆 memory.json
 ├── memory.json                agent 记下的关于用户本人的记忆,所有项目共用
 ├── project-icons/             项目图标
 ├── provider-logos/            在设置里给服务商换的图标
@@ -206,7 +206,7 @@
     ├── geocode-integrate.lock   合并分支时每一步操作期间的锁,这一步结束即删除;临时工作树自己的 git 目录里另有一个 `geocode-integrate`,记下合并到哪一步,合并停下(如遇冲突)时靠它续做或放弃
     ├── rebase-merge/geocode-parent.json, rebase-apply/geocode-parent.json   在应用里变基遇冲突停下时,记下正在变基的分支与变基到的分支,续做完成后据此把前者的 `gh-merge-base` 改成后者;变基结束时随 git 的这两个目录一起删除
     └── refs/
-        ├── heads/geocode/   没有给分支名而新建工作树时建立的分支,如定时任务的工作树,以及 agent 新建会话或把会话挪进新工作树时;新建工作树的对话框总是填好分支名,内核为 agent 建立的工作树不建分支
+        ├── heads/geocode/   没有给分支名而新建工作树时建立的分支,如 agent 新建会话或把会话挪进新工作树时;新建工作树的对话框总是填好分支名,内核为 agent 建立的工作树不建分支
         ├── geocode/archive/ 归档的工作树:删掉文件夹之前的全部状态(包括未提交的改动),在归档页恢复时取回;删除归档时删掉,可选一并删掉它的分支
         └── geocode/runs/    多方案运行留下的快照:添加方案、融合各方案时,以及选定一个后其余方案的工作树删除之前;应用不删它们
 ```

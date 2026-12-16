@@ -79,6 +79,7 @@ const useAvailableSidebarPages = (enabled: boolean): readonly SidebarPage[] => {
       builtin('archive', t('sessions.sidebar.nav.archive'), isArchiveOpen, (open) => ui().setArchivePageOpen(open), 'open_archive'),
       builtin('stats', t('usageStats.openAction'), isUsageOpen, (open) => ui().setUsageStatsPageOpen(open)),
     );
+    if (closedInGeoCode()) pages.splice(0, pages.length, ...pages.filter((page) => page.id !== 'scheduled')); // GeoCode: scheduled tasks are closed
     if (!closedInGeoCode() && !enterpriseMode) { // GeoCode: users do not install integrations from a catalog
       pages.push(builtin('integrations', t('integrationsCatalog.sidebar.open'), isIntegrationsCatalogOpen, (open) => ui().setIntegrationsCatalogOpen(open)));
     }

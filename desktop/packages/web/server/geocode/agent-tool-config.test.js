@@ -41,11 +41,20 @@ describe('GeoCode: agent memory', () => {
   });
 });
 
-// Guards against a merge giving an agent the secret, workflow, terminal or project actions tool again.
+// Guards against a merge giving an agent the secret, workflow, terminal, project actions or schedule tool again.
 describe('GeoCode: closed agent tools', () => {
-  it('gives the kernel neither the secret, the workflow, the terminal nor the project actions tool, even when settings.json turns them on', async () => {
-    expect(await toolsGiven({ agentSecretToolEnabled: true, agentWorkflowToolEnabled: true, agentTerminalToolEnabled: true, agentActionsToolEnabled: true }))
-      .toEqual([expect.objectContaining({ includeSecret: false, includeWorkflow: false, includeTerminal: false, includeActions: false })]);
+  it('gives the kernel neither the secret, the workflow, the terminal, the project actions nor the schedule tool, even when settings.json turns them on', async () => {
+    expect(await toolsGiven({ agentSecretToolEnabled: true, agentWorkflowToolEnabled: true, agentTerminalToolEnabled: true, agentActionsToolEnabled: true, agentScheduleToolEnabled: true }))
+      .toEqual([expect.objectContaining({ includeSecret: false, includeWorkflow: false, includeTerminal: false, includeActions: false, includeSchedule: false })]);
+  });
+
+  // Upstream turns the kernel's scheduling tools and /automation off only while a shell tool stands in for them, and
+  // never the MCP event list, which only feeds their triggers.
+  it('turns off the kernel\'s scheduling tools and the MCP event list also when the control tool is off', async () => {
+    await toolsGiven({ agentControlToolEnabled: false });
+    const config = fs.readFileSync(path.join(instanceDir, 'geocode.managed.json'), 'utf8');
+    expect(config).toContain('"-opencode.tool.automation"');
+    expect(config).toContain('"-opencode.tools.mcp-events"');
   });
 });
 

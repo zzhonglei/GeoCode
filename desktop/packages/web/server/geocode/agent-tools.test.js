@@ -60,7 +60,9 @@ describe('GeoCode: agent tools', () => {
       const source = fs.readFileSync(path.join(packages, file), 'utf8');
       // ToolPart tells the tools apart through tools.ts's isOpenChamberTool, so it names none of them itself.
       if (!file.endsWith('ToolPart.tsx')) {
-        for (const tool of TOOLS) expect(source, `${file} names ${tool}`).toMatch(new RegExp(`(?:['"]${tool}['"]|\\b${tool}:)`));
+        // The schedule tool is closed, so the permissions have no row for it; the chat still draws its old calls.
+        const named = file.endsWith('agentPermissionModel.ts') ? TOOLS.filter((tool) => tool !== 'geocode_schedule') : TOOLS;
+        for (const tool of named) expect(source, `${file} names ${tool}`).toMatch(new RegExp(`(?:['"]${tool}['"]|\\b${tool}:)`));
       }
       // Upstream's comments still name the tools as upstream does; a name in the code is what would break.
       expect(source, file).not.toMatch(/['"]openchamber_(?:schedule|web|memory|knowledge|notify|usage|render|image)['"]|\bopenchamber_(?:schedule|web|memory|knowledge|notify|usage|render|image):/);
