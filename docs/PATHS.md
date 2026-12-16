@@ -58,10 +58,11 @@
 ├── artifacts/            agent 发布的页面与文件,只在配置里打开 experimental.artifacts 后出现
 ├── blobs/                生成视频的工具从服务商取回的视频,复制到项目或临时目录之前先存在这里,一周后删除
 ├── memory/               主目录记忆按项目存的记忆、文档与脚本,只在全局配置里打开 experimental.home_memory、并在主目录里对话后出现;这些内容只存在这里,删掉就没有了
-└── browser/              内置浏览器用 GeoCode 自己的资料时的资料:登录、Cookie 与浏览记录,所有项目共用(KERNEL.md 第 2.5 节)
+├── browser/              内置浏览器用 GeoCode 自己的资料时的资料:登录、Cookie 与浏览记录,所有项目共用(KERNEL.md 第 2.5 节)
+└── skill-store/          技能集市装的技能,每个一个文件夹,内核读取其中的技能(KERNEL.md 第 2.3 节)。删掉它,集市装的技能随之消失,可在集市里重新安装
 ```
 
-`geocode.db`、`log/` 与 `repos/` 每次启动就建立,其余的用到对应功能时才出现。
+`geocode.db`、`log/`、`repos/` 与 `skill-store/` 每次启动就建立,其余的用到对应功能时才出现。
 
 打开 `experimental.project_overlay` 后,内核还把配置目录的 `project/<项目 ID>/` 当作项目的一层配置来读(第 2 节)。这几个实验开关默认关闭。`experimental.artifacts` 与 `experimental.home_memory` 只认全局配置,项目配置打不开;`experimental.project_overlay` 由内核从全部配置里读,项目配置也能打开它。
 

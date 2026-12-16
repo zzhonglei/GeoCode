@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from "fs/promises"
 import path from "path"
 import { describe, expect } from "bun:test"
 import { OpenAIChat } from "@opencode/ai/protocols"
@@ -27,7 +28,7 @@ import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { SessionSystemPrompt } from "@opencode/core/session/system-prompt"
 import { Tool } from "@opencode/core/tool"
 import { Provider } from "@opencode/core/provider"
-import { Document, Info } from "@opencode/schema/config"
+import { Directory, Document, Info } from "@opencode/schema/config"
 import { Global } from "@opencode/util/global"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Bus } from "../src/bus"
@@ -41,6 +42,21 @@ import { testEffect } from "./lib/effect"
 const decode = Schema.decodeUnknownSync(Info)
 /** The user's config of each test's kernel, by its directory. */
 const configs = new Map<string, unknown>()
+/** A folder each test's kernel keeps its global directories in, when the test names one, by its directory. */
+const homes = new Map<string, string>()
+
+/** The kernel's global directories under `home`, its config directory read as the user's, as for its skills/. */
+const homeLayer = (home: string) =>
+  Global.layerWith({
+    data: path.join(home, "data"),
+    cache: path.join(home, "cache"),
+    config: path.join(home, "config"),
+    state: path.join(home, "state"),
+    tmp: path.join(home, "tmp"),
+    bin: path.join(home, "cache", "bin"),
+    log: path.join(home, "data", "log"),
+    repos: path.join(home, "data", "repos"),
+  })
 
 // Kernels booted with their real plugin list, so the order of GeoCode's plugins in `internal.ts` is the one under test.
 const kernels = Layer.effect(
@@ -50,17 +66,23 @@ const kernels = Layer.effect(
       (ref: Location.Ref) => Instance.layer(ref, { discovery: false, replacements: bindings(ref) }),
       { idleTimeToLive: Duration.infinity },
     )
-    const bindings = (ref: Location.Ref): LayerNode.Replacements => [
-      Global.node.replace(tempGlobalLayer),
-      offlineModels,
-      Config.node.replace(
-        Config.testLayer([new Document({ type: "document", info: decode(configs.get(ref.directory) ?? {}) })]),
-      ),
-      LocationServiceMap.node.replace(Layer.succeed(LocationServiceMap.Service, map)),
-      Instance.node.replace(
-        Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.location)) }),
-      ),
-    ]
+    const bindings = (ref: Location.Ref): LayerNode.Replacements => {
+      const home = homes.get(ref.directory)
+      return [
+        Global.node.replace(home ? homeLayer(home) : tempGlobalLayer),
+        offlineModels,
+        Config.node.replace(
+          Config.testLayer([
+            new Document({ type: "document", info: decode(configs.get(ref.directory) ?? {}) }),
+            ...(home ? [new Directory({ type: "directory", path: AbsolutePath.make(path.join(home, "config")) })] : []),
+          ]),
+        ),
+        LocationServiceMap.node.replace(Layer.succeed(LocationServiceMap.Service, map)),
+        Instance.node.replace(
+          Layer.succeed(Instance.Service, { provide: (session) => Effect.provide(map.get(session.location)) }),
+        ),
+      ]
+    }
     return map
   }),
 )
@@ -72,11 +94,12 @@ const it = testEffect(
   ),
 )
 
-/** Runs the effect in a kernel of its own, with the given config as the user's. */
-const inKernel = <A, E, R>(config: unknown, effect: Effect.Effect<A, E, R>) =>
+/** Runs the effect in a kernel of its own, with the given config as the user's, and its global directories in `home`. */
+const inKernel = <A, E, R>(config: unknown, effect: Effect.Effect<A, E, R>, home?: string) =>
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     configs.set(directory, config)
+    if (home) homes.set(directory, home)
     const locations = yield* LocationServiceMap.Service
     return yield* Effect.gen(function* () {
       yield* (yield* Plugin.Service).awaitActivation
@@ -246,6 +269,47 @@ describe("GeoCode: skills", () => {
         expect(builtIn?.content.length).toBeGreaterThan(0)
       }),
     ),
+  )
+})
+
+describe("GeoCode: skill store", () => {
+  const install = (folder: string, id: string, description: string) =>
+    Effect.promise(async () => {
+      await mkdir(path.join(folder, id), { recursive: true })
+      await writeFile(
+        path.join(folder, id, "SKILL.md"),
+        `---\nname: ${id}\ndescription: ${description}\n---\n\nBody.\n`,
+      )
+    })
+
+  // Guards against skills installed from the store going unread, or unread until a restart, and against the store's
+  // skill replacing the user's own of the same name, as it would if the store's were added after the config's.
+  it.live("reads the store's skills, and those installed while it runs, below the user's own of the same name", () =>
+    Effect.gen(function* () {
+      const home = (yield* tmpdirScoped()).path
+      const store = path.join(home, "data", "skill-store")
+      yield* install(path.join(home, "config", "skills"), "maps", "The user's")
+      yield* install(store, "maps", "The store's")
+      yield* install(store, "projection-selection", "The store's")
+      yield* inKernel(
+        {},
+        Effect.gen(function* () {
+          const skills = yield* Skill.Service
+          const described = (id: string) =>
+            skills.list().pipe(Effect.map((listed) => listed.find((skill) => skill.id === id)?.description))
+          expect(yield* described("projection-selection")).toBe("The store's")
+          expect(yield* described("maps")).toBe("The user's")
+
+          yield* install(store, "thematic-map", "The store's")
+          for (let tries = 0; tries < 100; tries++) {
+            if (yield* described("thematic-map")) break
+            yield* Effect.sleep("20 millis")
+          }
+          expect(yield* described("thematic-map")).toBe("The store's")
+        }),
+        home,
+      )
+    }),
   )
 })
 
