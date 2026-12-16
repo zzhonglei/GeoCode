@@ -16,7 +16,9 @@ const CATALOG_URLS = [
 
 const SKILL_ID = /^[a-z][a-z0-9-]*[a-z0-9]$/;
 
+// Only this version of the catalog is read; any other is a catalog this app was not written for.
 const catalogSchema = z.object({
+  schemaVersion: z.literal(3),
   refs: z.record(z.string(), z.string()),
   fallbackRefs: z.record(z.string(), z.string()),
   skills: z.array(z.object({

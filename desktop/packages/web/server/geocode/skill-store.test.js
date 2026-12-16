@@ -23,7 +23,7 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     license: 'MIT', deprecated: false, downloadCount: 3, packageFiles,
   });
   const publish = (version, packageFiles) => {
-    catalog = { refs: { catalog: `${base}/jsd/catalog`, assets: `${base}/jsd/assets` }, fallbackRefs: { catalog: `${base}/raw/catalog`, assets: `${base}/raw/assets` }, skills: [skillOf(version, packageFiles)] };
+    catalog = { schemaVersion: 3, refs: { catalog: `${base}/jsd/catalog`, assets: `${base}/jsd/assets` }, fallbackRefs: { catalog: `${base}/raw/catalog`, assets: `${base}/raw/assets` }, skills: [skillOf(version, packageFiles)] };
   };
   const serve = (source, body) => {
     files.set(source, body);
@@ -109,6 +109,14 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
   it('lists a deprecated skill only where it is installed', async () => {
     catalog = { ...catalog, skills: [{ ...catalog.skills[0], deprecated: true }, { ...catalog.skills[0], id: 'hello-geocode', deprecated: true }] };
     expect((await (await fetch(api)).json()).skills.map((skill) => skill.id)).toEqual(['thematic-map']);
+  });
+
+  // Guards against reading a catalog of another format as if it were this one.
+  it('refuses a catalog of another version', async () => {
+    const kept = catalog;
+    catalog = { ...catalog, schemaVersion: 2 };
+    expect((await fetch(api)).status).toBe(502);
+    catalog = kept;
   });
 
   // Guards a skill taken out of the store: still read by the kernel, it must stay listed so it can be uninstalled.
