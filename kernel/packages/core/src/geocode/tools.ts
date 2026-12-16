@@ -1,6 +1,7 @@
 export * as GeoTools from "./tools.js"
 
 import type { Context } from "@opencode/plugin/effect/plugin"
+import { Global } from "@opencode/util/global"
 import { Effect } from "effect"
 import { Bus } from "../bus.js"
 import { FileAccess } from "../file-access.js"
@@ -12,6 +13,7 @@ import { GeeRunTool } from "./geerun.js"
 import { GeeRunJob } from "./geerun-job.js"
 import { GeeRunRpc } from "./geerun-rpc.js"
 import { GeoGuards } from "./guards.js"
+import { GeoSkills } from "./skills.js"
 import { OsmGetTools } from "./osmget.js"
 import { OsmProbeTool } from "./osmprobe.js"
 import { OsmSearchTool } from "./osmsearch.js"
@@ -81,6 +83,7 @@ export const Plugin = {
     const jobs = yield* Job.Service
     const runs = yield* GeeRunJob.Service
     const bus = yield* Bus.Service
+    const store = GeoSkills.storeOf((yield* Global.Service).data)
     yield* ctx.rpc
       .register(GeeRunRpc.Definition, { list: () => runs.list, stop: ({ id }) => runs.stop(id) })
       .pipe(Effect.orDie)
@@ -97,8 +100,9 @@ export const Plugin = {
       })
       .pipe(Effect.orDie)
     yield* ctx.shell.hook("create.before", GeoShell.make())
+    // A store skill's files are read without asking, by geo tools too (GeoSkills).
     yield* ctx.permission.hook("evaluate", (event) =>
-      !GeoGuards.applies(event)
+      !GeoGuards.applies(event) || GeoSkills.holds(store, event.resources)
         ? Effect.void
         : saved.list({ projectID: location.project.id }).pipe(
             Effect.map((rows) => {

@@ -8,6 +8,7 @@ import { CodeModeCatalog } from "@opencode/core/codemode/catalog"
 import { Config } from "@opencode/core/config"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { GeoAgents } from "@opencode/core/geocode/agents"
+import { GeoOutside } from "@opencode/core/geocode/outside"
 import { GeoPlan } from "@opencode/core/geocode/plan"
 import { Instance } from "@opencode/core/instance"
 import { Instructions } from "@opencode/core/instructions/index"
@@ -306,6 +307,51 @@ describe("GeoCode: skill store", () => {
             yield* Effect.sleep("20 millis")
           }
           expect(yield* described("thematic-map")).toBe("The store's")
+        }),
+        home,
+      )
+    }),
+  )
+})
+
+describe("GeoCode: reading the skill store", () => {
+  // Guards against the model being asked before every file a store skill tells it to read, and against it writing
+  // into a store skill unasked where the rules allow edits.
+  it.live("reads the store's files without asking, by geo tools too, and asks before writing into them", () =>
+    Effect.gen(function* () {
+      const home = (yield* tmpdirScoped()).path
+      const store = path.join(home, "data", "skill-store").replaceAll("\\", "/")
+      yield* inKernel(
+        {},
+        Effect.gen(function* () {
+          const hooks = yield* PluginHooks.Service
+          const judged = (action: string, resource: string, effect: "allow" | "ask") =>
+            hooks
+              .trigger("permission", "evaluate", {
+                sessionID: Session.ID.make("ses_geocode_skill_store"),
+                action,
+                resources: [resource],
+                effect,
+              })
+              .pipe(Effect.map((event) => event.effect))
+          expect(yield* judged("external_directory", `${store}/thematic-map/*`, "ask")).toBe("allow")
+          // A geo tool's read asks where the rules allow it (GeoGuards), but not in the store.
+          const geoRead = (resource: string) =>
+            GeoOutside.reads(
+              { id: "call-geo" },
+              hooks.trigger("permission", "evaluate", {
+                sessionID: Session.ID.make("ses_geocode_skill_store"),
+                action: "external_directory",
+                resources: [resource],
+                source: { type: "tool", messageID: "msg_geo", id: "call-geo" },
+                effect: "allow",
+              }),
+            ).pipe(Effect.map((event) => event.effect))
+          expect(yield* geoRead(`${store}/china-admin-boundaries/data/*`)).toBe("allow")
+          expect(yield* geoRead(`${home}/elsewhere/*`)).toBe("ask")
+          expect(yield* judged("edit", `${store}/thematic-map/SKILL.md`, "allow")).toBe("ask")
+          expect(yield* judged("external_directory", `${home}/elsewhere/*`, "ask")).toBe("ask")
+          expect(yield* judged("edit", `${home}/elsewhere/notes.md`, "allow")).toBe("allow")
         }),
         home,
       )

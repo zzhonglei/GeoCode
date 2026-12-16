@@ -106,7 +106,7 @@ const SkillRow: React.FC<{ skill: StoreSkill; text: SkillStoreText; busy: boolea
         {installed ? (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void uninstall(skill.id)}>{text.uninstall}</Button>
         ) : (
-          <Button size="sm" disabled={busy || skill.deprecated} onClick={() => void install(skill.id)}>{text.install}</Button>
+          <Button size="sm" disabled={busy} onClick={() => void install(skill.id)}>{text.install}</Button>
         )}
       </div>
     </div>

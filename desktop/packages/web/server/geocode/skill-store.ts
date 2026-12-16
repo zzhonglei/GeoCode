@@ -147,11 +147,13 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
   app.get('/api/geocode/skill-store', (_req, res) => answer(res, async () => {
     const catalog = await fetchCatalog(catalogUrls);
     const installed = await readInstalled();
-    const listed = await Promise.all(catalog.skills.map(async ({ packageFiles: _files, ...skill }) => ({
+    const offered = await Promise.all(catalog.skills.map(async ({ packageFiles: _files, ...skill }) => ({
       ...skill,
       installedVersion: (await isPresent(skill.id)) ? installed[skill.id]?.version ?? null : null,
       removed: false,
     })));
+    // A deprecated skill is no longer offered: only those who have it see it, to keep it updated or uninstall it.
+    const listed = offered.filter((skill) => !skill.deprecated || skill.installedVersion);
     // A skill taken out of the store stays installed, and listed, so it can still be uninstalled.
     const removed = await Promise.all(Object.entries(installed)
       .filter(([id]) => !catalog.skills.some((skill) => skill.id === id))

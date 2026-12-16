@@ -105,6 +105,12 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     expect((await listed()).installedVersion).toBe('1.0.1');
   });
 
+  // Guards against offering a deprecated skill to someone without it, while one who has it can still update it.
+  it('lists a deprecated skill only where it is installed', async () => {
+    catalog = { ...catalog, skills: [{ ...catalog.skills[0], deprecated: true }, { ...catalog.skills[0], id: 'hello-geocode', deprecated: true }] };
+    expect((await (await fetch(api)).json()).skills.map((skill) => skill.id)).toEqual(['thematic-map']);
+  });
+
   // Guards a skill taken out of the store: still read by the kernel, it must stay listed so it can be uninstalled.
   it('lists an installed skill the store no longer has, and uninstalls it', async () => {
     catalog = { ...catalog, skills: [] };

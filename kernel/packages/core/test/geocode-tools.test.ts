@@ -15,6 +15,7 @@ import { Job } from "@opencode/core/job"
 import { JobTable } from "@opencode/core/job/sql"
 import { Location } from "@opencode/core/location"
 import { AbsolutePath } from "@opencode/core/schema"
+import { Global } from "@opencode/util/global"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Permission } from "@opencode/core/permission"
@@ -24,6 +25,7 @@ import { Session } from "@opencode/core/session"
 import { SessionMessage } from "@opencode/core/session/message"
 import { Tool } from "@opencode/core/tool"
 import { ToolOutput } from "@opencode/core/tool-output"
+import { tempGlobalLayer } from "./fixture/global"
 import { location } from "./fixture/location"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
@@ -124,6 +126,7 @@ const geoToolsNode = makeLocationNode({
     ),
   ),
   deps: [
+    Global.node,
     Tool.node,
     Permission.node,
     FileAccess.node,
@@ -191,6 +194,7 @@ const it = testEffect(
       Session.node.replace(sessions),
       Bus.node.replace(bus),
       Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(location({ directory: PROJECT })))),
+      Global.node.replace(tempGlobalLayer),
     ],
   ),
 )

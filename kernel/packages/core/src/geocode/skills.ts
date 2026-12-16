@@ -11,6 +11,13 @@ import { SkillScan } from "../config/plugin/skill-scan.js"
 import { Watcher } from "../filesystem/watcher.js"
 import { AbsolutePath } from "../schema.js"
 
+/** Where the shell installs the store's skills, under the kernel's data directory. */
+export const storeOf = (data: string) => path.join(data, "skill-store")
+
+/** Whether every resource of an asking is inside the store. Resources name paths with forward slashes on every platform. */
+export const holds = (store: string, resources: ReadonlyArray<string>) =>
+  resources.length > 0 && resources.every((resource) => resource.startsWith(`${store.replaceAll("\\", "/")}/`))
+
 /**
  * Runs after SkillPlugin, whose built-in report skill files an issue on OpenCode's repository with OpenCode's
  * diagnostics; a report skill of the user's own comes from their config, applied after this. The built-in opencode
@@ -22,13 +29,17 @@ import { AbsolutePath } from "../schema.js"
  * (web/server/geocode/skill-store.ts writes it). Added here, before ConfigSkillPlugin, a skill of the user's own with
  * the same name replaces the store's. The folder is watched, so an install or removal applies without a restart; the
  * shell downloads into a hidden folder, which the scan skips, and moves it in whole.
+ *
+ * The store's skills are read without asking about a directory outside the project, by any tool, geo tools reading a
+ * skill's data included (GeoGuards leaves the store alone): their SKILL.md tells the model to read the files beside it.
+ * Writing into them still asks, whatever the rules say, as the store replaces them on update.
  */
 export const Plugin = define({
   id: "geocode.skill",
   effect: Effect.fn("GeoSkills.Plugin")(function* (ctx) {
     const fs = yield* FSUtil.Service
     const watcher = yield* Watcher.Service
-    const store = path.join((yield* Global.Service).data, "skill-store")
+    const store = storeOf((yield* Global.Service).data)
     yield* fs
       .ensureDir(store)
       .pipe(Effect.catchCause((cause) => Effect.logWarning("failed to create the skill store folder", { cause })))
@@ -56,6 +67,14 @@ export const Plugin = define({
         ),
       ),
       Effect.forkScoped({ startImmediately: true }),
+    )
+
+    yield* ctx.permission.hook("evaluate", (event) =>
+      Effect.sync(() => {
+        if (!holds(store, event.resources)) return
+        if (event.action === "external_directory" && event.effect === "ask") event.effect = "allow"
+        if (event.action === "edit" && event.effect === "allow") event.effect = "ask"
+      }),
     )
 
     yield* ctx.skill.transform((editor) => {
