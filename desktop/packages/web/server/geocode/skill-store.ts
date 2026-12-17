@@ -8,11 +8,12 @@ import type { Application, Response } from '../lib/shared/http-contracts.js';
 import { kernelDataDir } from './kernel-paths.js';
 
 // GeoCode-Release publishes the catalog and the skills' files on two branches; its docs/CATALOG.md describes the
-// format. The catalog comes from GitHub raw first: jsdelivr can serve one hours old after a publish, and the hourly
-// download counts are never purged from it.
+// format. The catalog comes from jsdelivr first, from the branch its SKILL.md files are counted on: jsdelivr can take
+// hours to see a new commit of a branch, and a catalog from GitHub raw, newer by then, would name a SKILL.md jsdelivr
+// does not have yet, downloaded from GitHub raw instead and not counted. A new version so shows up hours late.
 const CATALOG_URLS = [
-  'https://raw.githubusercontent.com/zzhonglei/GeoCode-Release/catalog/store/catalog.json',
   'https://cdn.jsdelivr.net/gh/zzhonglei/GeoCode-Release@catalog/store/catalog.json',
+  'https://raw.githubusercontent.com/zzhonglei/GeoCode-Release/catalog/store/catalog.json',
 ];
 
 const SKILL_ID = /^[a-z][a-z0-9-]*[a-z0-9]$/;
@@ -42,8 +43,8 @@ type Catalog = z.infer<typeof catalogSchema>;
 const installedSchema = z.record(z.string(), z.object({ version: z.string() }));
 type Installed = z.infer<typeof installedSchema>;
 
-// A catalog is a few kilobytes that a reachable source answers within a second; GitHub raw, often unreachable from
-// mainland China, is given up on soon enough that the store still opens without a long wait.
+// A catalog is a few kilobytes that a reachable source answers within a second; one that does not answer, as either
+// can be from mainland China, is given up on soon enough that the store still opens without a long wait.
 const CATALOG_TIMEOUT_MS = 5_000;
 
 const fetchCatalog = async (urls: readonly string[]) => {
