@@ -58,12 +58,14 @@ const fetchCatalog = async (urls: readonly string[]) => {
 
 // jsdelivr first: the store's download counts are its hits on each SKILL.md (GeoCode-Release's docs/CATALOG.md 5).
 // No timeout of its own, unlike the catalog: an unreachable source fails within fetch's 10-second connect timeout, and
-// the largest files, over 10 MB, can take minutes on a slow link.
+// the largest files, over 10 MB, can take minutes on a slow link. A file broken off partway is asked of the next source.
 const download = async (catalog: Catalog, file: { source: string; ref: string }) => {
   for (const base of [catalog.refs[file.ref], catalog.fallbackRefs[file.ref]]) {
     if (!base) continue;
-    const response = await fetch(`${base}/${file.source}`).catch(() => undefined);
-    if (response?.ok) return Buffer.from(await response.arrayBuffer());
+    const content = await fetch(`${base}/${file.source}`)
+      .then((response) => (response.ok ? response.arrayBuffer() : undefined))
+      .catch(() => undefined);
+    if (content) return Buffer.from(content);
   }
   throw new Error(`Could not download ${file.source}.`);
 };
