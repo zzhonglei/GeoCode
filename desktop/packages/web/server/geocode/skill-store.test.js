@@ -124,7 +124,7 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
 
     expect((await install()).status).toBe(200);
 
-    expect(downloadsSince(from)).toEqual([`/jsd/catalog/${skill.source}`, `/jsd/assets/${legend.source}`]);
+    expect(downloadsSince(from).sort()).toEqual([`/jsd/assets/${legend.source}`, `/jsd/catalog/${skill.source}`]);
     expect(await read('scripts/legend.py')).toBe('legend 2');
   });
 

@@ -71,6 +71,8 @@ const download = async (catalog: Catalog, file: { source: string; ref: string })
   throw new Error(`Could not download ${file.source}.`);
 };
 
+const DOWNLOADS_AT_ONCE = 6;
+
 // A published name carries the first 8 hex digits of its content's SHA-256 before the extension, as publishedSource in
 // GeoCode-Release's scripts/util.mjs names it.
 const isPublishedAs = (content: Buffer, source: string) => {
@@ -117,14 +119,26 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
     const target = path.join(store, id);
     const temp = path.join(store, `.download-${id}`);
     await fs.rm(temp, { recursive: true, force: true });
-    for (const file of entry.packageFiles) {
+    const place = async (file: Catalog['skills'][number]['packageFiles'][number]) => {
       const destination = path.resolve(temp, file.dest);
       const relative = path.relative(temp, destination);
       if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error(`The catalog names a file outside the skill: ${file.dest}`);
       await fs.mkdir(path.dirname(destination), { recursive: true });
       const current = await fs.readFile(path.join(target, relative)).catch(() => undefined);
       await fs.writeFile(destination, current && isPublishedAs(current, file.source) ? current : await download(catalog, file));
-    }
+    };
+    // A few files at a time: a skill of many small files, as docx-reader's 60, would wait a round trip for each. A
+    // failure stops the rest from starting, and those under way are waited for, so none writes into the folder after.
+    const queue = [...entry.packageFiles];
+    const [failure] = (await Promise.allSettled(Array.from({ length: DOWNLOADS_AT_ONCE }, async () => {
+      for (let file = queue.shift(); file; file = queue.shift()) {
+        await place(file).catch((error: Error) => {
+          queue.length = 0;
+          throw error;
+        });
+      }
+    }))).filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+    if (failure) throw failure.reason;
     const aside = path.join(store, `.old-${id}`);
     await fs.rm(aside, { recursive: true, force: true });
     const hadCopy = await fs.rename(target, aside).then(() => true, (error: NodeJS.ErrnoException) => {
