@@ -11,8 +11,11 @@ import { kernelDataDir } from './kernel-paths.js';
 // format. The catalog comes from jsdelivr first, from the branch its SKILL.md files are counted on: jsdelivr can take
 // hours to see a new commit of a branch, and a catalog from GitHub raw, newer by then, would name a SKILL.md jsdelivr
 // does not have yet, downloaded from GitHub raw instead and not counted. A new version so shows up hours late.
+// gcore.jsdelivr.net, served by Cloudflare, reaches networks in mainland China that cut off cdn.jsdelivr.net and
+// GitHub raw. The catalog lists its branch's sources in the same order, from GeoCode-Release's scripts/build-store.mjs.
 const CATALOG_URLS = [
   'https://cdn.jsdelivr.net/gh/zzhonglei/GeoCode-Release@catalog/store/catalog.json',
+  'https://gcore.jsdelivr.net/gh/zzhonglei/GeoCode-Release@catalog/store/catalog.json',
   'https://raw.githubusercontent.com/zzhonglei/GeoCode-Release/catalog/store/catalog.json',
 ];
 
@@ -20,9 +23,8 @@ const SKILL_ID = /^[a-z][a-z0-9-]*[a-z0-9]$/;
 
 // Only this version of the catalog is read; any other is a catalog this app was not written for.
 const catalogSchema = z.object({
-  schemaVersion: z.literal(3),
-  refs: z.record(z.string(), z.string()),
-  fallbackRefs: z.record(z.string(), z.string()),
+  schemaVersion: z.literal(4),
+  bases: z.record(z.string(), z.array(z.string())),
   skills: z.array(z.object({
     id: z.string().regex(SKILL_ID),
     displayName: z.string(),
@@ -57,22 +59,6 @@ const fetchCatalog = async (urls: readonly string[]) => {
   throw new Error('The skill store could not be reached.');
 };
 
-// jsdelivr first: the store's download counts are its hits on each SKILL.md (GeoCode-Release's docs/CATALOG.md 5).
-// No timeout of its own, unlike the catalog: an unreachable source fails within fetch's 10-second connect timeout, and
-// the largest files, over 10 MB, can take minutes on a slow link. A file broken off partway is asked of the next source.
-const download = async (catalog: Catalog, file: { source: string; ref: string }) => {
-  for (const base of [catalog.refs[file.ref], catalog.fallbackRefs[file.ref]]) {
-    if (!base) continue;
-    const content = await fetch(`${base}/${file.source}`)
-      .then((response) => (response.ok ? response.arrayBuffer() : undefined))
-      .catch(() => undefined);
-    if (content) return Buffer.from(content);
-  }
-  throw new Error(`Could not download ${file.source}.`);
-};
-
-const DOWNLOADS_AT_ONCE = 6;
-
 // A published name carries the first 8 hex digits of its content's SHA-256 before the extension, as publishedSource in
 // GeoCode-Release's scripts/util.mjs names it.
 const isPublishedAs = (content: Buffer, source: string) => {
@@ -80,6 +66,26 @@ const isPublishedAs = (content: Buffer, source: string) => {
   const name = path.posix.basename(source);
   return name.includes(`.${hash}.`) || name.endsWith(`.${hash}`);
 };
+
+// A file is asked of its branch's sources in the catalog's order, which puts jsdelivr first for SKILL.md: the store's
+// download counts are its hits there (GeoCode-Release's docs/CATALOG.md 5). No timeout of its own, unlike the catalog:
+// an unreachable source fails within fetch's 10-second connect timeout, and the largest files, over 10 MB, can take
+// minutes on a slow link. A file broken off partway, or answered with other content, as by a proxy inspecting TLS with
+// a certificate the system trusts, is asked of the next source. A source that fails goes last for the rest of the
+// install: one cut off in mainland China, its name resolved to an address that never answers, would otherwise make
+// every file wait out the connect timeout.
+const download = async (bases: Map<string, string[]>, file: { source: string; ref: string }) => {
+  for (const base of bases.get(file.ref) ?? []) {
+    const content = await fetch(`${base}/${file.source}`)
+      .then(async (response) => (response.ok ? Buffer.from(await response.arrayBuffer()) : undefined))
+      .catch(() => undefined);
+    if (content && isPublishedAs(content, file.source)) return content;
+    bases.set(file.ref, [...(bases.get(file.ref) ?? []).filter((other) => other !== base), base]);
+  }
+  throw new Error(`Could not download ${file.source}.`);
+};
+
+const DOWNLOADS_AT_ONCE = 6;
 
 /**
  * Installs skills from GeoCode's skill store into skill-store/ in the kernel's data directory, which the kernel reads
@@ -118,6 +124,7 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
     if (!entry) return false;
     const target = path.join(store, id);
     const temp = path.join(store, `.download-${id}`);
+    const bases = new Map(Object.entries(catalog.bases));
     await fs.rm(temp, { recursive: true, force: true });
     const place = async (file: Catalog['skills'][number]['packageFiles'][number]) => {
       const destination = path.resolve(temp, file.dest);
@@ -125,7 +132,7 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
       if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error(`The catalog names a file outside the skill: ${file.dest}`);
       await fs.mkdir(path.dirname(destination), { recursive: true });
       const current = await fs.readFile(path.join(target, relative)).catch(() => undefined);
-      await fs.writeFile(destination, current && isPublishedAs(current, file.source) ? current : await download(catalog, file));
+      await fs.writeFile(destination, current && isPublishedAs(current, file.source) ? current : await download(bases, file));
     };
     // A few files at a time: a skill of many small files, as docx-reader's 60, would wait a round trip for each. A
     // failure stops the rest from starting, and those under way are waited for, so none writes into the folder after.

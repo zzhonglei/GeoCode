@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -10,10 +10,13 @@ import { registerSkillStore } from './skill-store.js';
 
 describe('GeoCode: the skill store installs skills for the kernel to read', () => {
   const store = path.join(kernelDataDir(), 'skill-store');
-  // What the fake jsdelivr and GitHub raw serve, by path, every path asked for, and the files jsdelivr breaks off.
+  // What the fake jsdelivr and GitHub raw serve, by path, and every path asked for. A fault, by the start of the paths
+  // it hits, makes a source break the file off partway ('broken'), answer with other content ('other'), or drop the
+  // connection ('reset').
   const files = new Map();
   const asked = [];
-  const brokenOnJsdelivr = new Set();
+  const faults = new Map();
+  const faultOf = (url) => [...faults].find(([start]) => url.startsWith(start))?.[1];
   let catalog;
   let server;
   let shell;
@@ -25,7 +28,11 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     license: 'MIT', deprecated: false, downloadCount: 3, packageFiles,
   });
   const publish = (version, packageFiles) => {
-    catalog = { schemaVersion: 3, refs: { catalog: `${base}/jsd/catalog`, assets: `${base}/jsd/assets` }, fallbackRefs: { catalog: `${base}/raw/catalog`, assets: `${base}/raw/assets` }, skills: [skillOf(version, packageFiles)] };
+    catalog = {
+      schemaVersion: 4,
+      bases: { catalog: [`${base}/jsd/catalog`, `${base}/raw/catalog`], assets: [`${base}/raw/assets`, `${base}/jsd/assets`] },
+      skills: [skillOf(version, packageFiles)],
+    };
   };
   // A file of the skill, served under the name GeoCode-Release publishes it as, which carries its content's hash.
   const published = (dest, body) => {
@@ -44,17 +51,19 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     server = http.createServer((req, res) => {
       asked.push(req.url);
       if (req.url === '/catalog.json') return res.end(JSON.stringify(catalog));
+      const fault = faultOf(req.url);
+      if (fault === 'reset') return req.socket.destroy();
       const source = req.url.split('/').slice(3).join('/');
       const body = files.get(source);
       if (body === undefined) {
         res.statusCode = 404;
         return res.end();
       }
-      if (req.url.startsWith('/jsd/') && brokenOnJsdelivr.has(source)) {
+      if (fault === 'broken') {
         res.writeHead(200, { 'content-length': body.length });
         return res.write(body.slice(0, 1), () => res.destroy());
       }
-      return res.end(body);
+      return res.end(fault === 'other' ? 'a page of a proxy' : body);
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -65,23 +74,26 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     api = `http://127.0.0.1:${shell.address().port}/api/geocode/skill-store`;
   });
 
+  afterEach(() => faults.clear());
+
   afterAll(async () => {
     await new Promise((resolve) => shell.close(resolve));
     await new Promise((resolve) => server.close(resolve));
   });
 
-  // Guards the download counts, which are jsdelivr's hits on each SKILL.md: one fetched from GitHub raw first would
-  // install without being counted.
-  it('installs a skill into the store folder, asking jsdelivr first', async () => {
+  // Guards the download counts, which are jsdelivr's hits on each SKILL.md: the catalog lists jsdelivr first for it, and
+  // a SKILL.md asked of another source first would install without being counted.
+  it("installs a skill into the store folder, asking each file's sources in the catalog's order", async () => {
     const skill = published('SKILL.md', 'skill 1');
-    publish('1.0.0', [skill, published('scripts/legend.py', 'legend 1')]);
+    const legend = published('scripts/legend.py', 'legend 1');
+    publish('1.0.0', [skill, legend]);
     expect((await listed()).installedVersion).toBe(null);
 
     expect((await install()).status).toBe(200);
 
     expect(await read('SKILL.md')).toBe('skill 1');
     expect(await read('scripts/legend.py')).toBe('legend 1');
-    expect(asked.find((url) => url.includes('SKILL.'))).toBe(`/jsd/catalog/${skill.source}`);
+    expect(downloadsSince(0).sort()).toEqual([`/jsd/catalog/${skill.source}`, `/raw/assets/${legend.source}`]);
     expect((await listed()).installedVersion).toBe('1.0.0');
   });
 
@@ -93,7 +105,7 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
 
     expect((await install()).status).toBe(200);
 
-    expect(downloadsSince(from)).toEqual([`/jsd/assets/${legend.source}`]);
+    expect(downloadsSince(from)).toEqual([`/raw/assets/${legend.source}`]);
     expect(await read('SKILL.md')).toBe('skill 1');
     expect(await read('scripts/legend.py')).toBe('legend 2');
     expect((await listed()).installedVersion).toBe('1.0.1');
@@ -124,22 +136,50 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
 
     expect((await install()).status).toBe(200);
 
-    expect(downloadsSince(from).sort()).toEqual([`/jsd/assets/${legend.source}`, `/jsd/catalog/${skill.source}`]);
+    expect(downloadsSince(from).sort()).toEqual([`/jsd/catalog/${skill.source}`, `/raw/assets/${legend.source}`]);
     expect(await read('scripts/legend.py')).toBe('legend 2');
   });
 
-  // Guards an install against failing when jsdelivr breaks a file off partway, as a flaky link does with a large one,
-  // while GitHub raw has it whole.
-  it('downloads from GitHub raw a file jsdelivr breaks off partway', async () => {
+  // Guards an install against failing when a source breaks a file off partway, as a flaky link does with a large one,
+  // while the next source has it whole.
+  it('downloads from the next source a file the first breaks off partway', async () => {
     const legend = published('scripts/legend.py', 'legend 5');
-    brokenOnJsdelivr.add(legend.source);
+    faults.set(`/raw/assets/${legend.source}`, 'broken');
     publish('1.0.4', [published('SKILL.md', 'skill 4'), legend]);
     const from = asked.length;
 
     expect((await install()).status).toBe(200);
 
-    expect(downloadsSince(from)).toEqual([`/jsd/assets/${legend.source}`, `/raw/assets/${legend.source}`]);
+    expect(downloadsSince(from)).toEqual([`/raw/assets/${legend.source}`, `/jsd/assets/${legend.source}`]);
     expect(await read('scripts/legend.py')).toBe('legend 5');
+  });
+
+  // Guards the installed files against content that is not the published one, as a proxy inspecting TLS answers with a
+  // page of its own: the agent would read it as the skill, or run it as the skill's script.
+  it('downloads from the next source a file the first answers with other content', async () => {
+    const legend = published('scripts/legend.py', 'legend 6');
+    faults.set(`/raw/assets/${legend.source}`, 'other');
+    publish('1.0.5', [published('SKILL.md', 'skill 4'), legend]);
+    const from = asked.length;
+
+    expect((await install()).status).toBe(200);
+
+    expect(downloadsSince(from)).toEqual([`/raw/assets/${legend.source}`, `/jsd/assets/${legend.source}`]);
+    expect(await read('scripts/legend.py')).toBe('legend 6');
+  });
+
+  // Guards an install on a network that cuts a source off: each file asking it first would wait out the connect
+  // timeout, minutes for a skill of many files.
+  it('asks a source that failed last for the rest of the install', async () => {
+    const maps = Array.from({ length: 9 }, (_, index) => published(`maps/${index}.json`, `map ${index}`));
+    faults.set('/raw/assets/', 'reset');
+    publish('1.0.6', [published('SKILL.md', 'skill 4'), ...maps]);
+    const from = asked.length;
+
+    expect((await install()).status).toBe(200);
+
+    expect(downloadsSince(from).filter((url) => url.startsWith('/raw/')).length).toBeLessThan(maps.length);
+    expect(await read('maps/8.json')).toBe('map 8');
   });
 
   // Guards against offering a deprecated skill to someone without it, while one who has it can still update it.
@@ -151,7 +191,7 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
   // Guards against reading a catalog of another format as if it were this one.
   it('refuses a catalog of another version', async () => {
     const kept = catalog;
-    catalog = { ...catalog, schemaVersion: 2 };
+    catalog = { ...catalog, schemaVersion: 3 };
     expect((await fetch(api)).status).toBe(502);
     catalog = kept;
   });
@@ -160,7 +200,7 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
   it('lists an installed skill the store no longer has, and uninstalls it', async () => {
     catalog = { ...catalog, skills: [] };
     const skills = (await (await fetch(api)).json()).skills;
-    expect(skills).toMatchObject([{ id: 'thematic-map', installedVersion: '1.0.4', removed: true }]);
+    expect(skills).toMatchObject([{ id: 'thematic-map', installedVersion: '1.0.6', removed: true }]);
 
     expect((await fetch(`${api}/thematic-map`, { method: 'DELETE' })).status).toBe(200);
 
