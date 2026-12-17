@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -37,8 +38,8 @@ const catalogSchema = z.object({
 });
 type Catalog = z.infer<typeof catalogSchema>;
 
-// What is installed: each skill's version, and the published name of each of its files, which carries the file's hash.
-const installedSchema = z.record(z.string(), z.object({ version: z.string(), files: z.record(z.string(), z.string()) }));
+// What is installed: each skill's version.
+const installedSchema = z.record(z.string(), z.object({ version: z.string() }));
 type Installed = z.infer<typeof installedSchema>;
 
 // A catalog is a few kilobytes that a reachable source answers within a second; GitHub raw, often unreachable from
@@ -56,6 +57,8 @@ const fetchCatalog = async (urls: readonly string[]) => {
 };
 
 // jsdelivr first: the store's download counts are its hits on each SKILL.md (GeoCode-Release's docs/CATALOG.md 5).
+// No timeout of its own, unlike the catalog: an unreachable source fails within fetch's 10-second connect timeout, and
+// the largest files, over 10 MB, can take minutes on a slow link.
 const download = async (catalog: Catalog, file: { source: string; ref: string }) => {
   for (const base of [catalog.refs[file.ref], catalog.fallbackRefs[file.ref]]) {
     if (!base) continue;
@@ -63,6 +66,14 @@ const download = async (catalog: Catalog, file: { source: string; ref: string })
     if (response?.ok) return Buffer.from(await response.arrayBuffer());
   }
   throw new Error(`Could not download ${file.source}.`);
+};
+
+// A published name carries the first 8 hex digits of its content's SHA-256 before the extension, as publishedSource in
+// GeoCode-Release's scripts/util.mjs names it.
+const isPublishedAs = (content: Buffer, source: string) => {
+  const hash = createHash('sha256').update(content).digest('hex').slice(0, 8);
+  const name = path.posix.basename(source);
+  return name.includes(`.${hash}.`) || name.endsWith(`.${hash}`);
 };
 
 /**
@@ -81,7 +92,8 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
     return done;
   };
 
-  // A record that cannot be read counts as nothing installed: installing again rewrites it.
+  // A record that cannot be read counts as nothing installed: installing again rewrites it, and downloads nothing that
+  // is already there.
   const readInstalled = async (): Promise<Installed> => {
     const text = await fs.readFile(record, 'utf8').catch(() => '{}');
     const parsed = installedSchema.safeParse(await Promise.resolve(text).then(JSON.parse).catch(() => null));
@@ -93,14 +105,12 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
   // Downloaded whole into a hidden folder the kernel skips, then swapped in by renames: the installed copy is moved
   // aside, not deleted, before the new one takes its place, and moved back if that fails. On Windows a file in use, as
   // a skill's script running or a scanner reading what was just written, stops a delete halfway but fails a rename
-  // whole. A file whose published name is unchanged is copied from the installed copy instead of downloaded again, so
-  // an update that leaves SKILL.md alone is not counted as another download of it.
+  // whole. A file installed with the content it is published with is reused instead of downloaded again, so an update
+  // that leaves SKILL.md alone is not counted as another download of it; one changed or deleted since is downloaded.
   const install = (id: string) => serial(async () => {
     const catalog = await fetchCatalog(catalogUrls);
     const entry = catalog.skills.find((skill) => skill.id === id);
     if (!entry) return false;
-    const installed = await readInstalled();
-    const before = (await isPresent(id)) ? installed[id] : undefined;
     const target = path.join(store, id);
     const temp = path.join(store, `.download-${id}`);
     await fs.rm(temp, { recursive: true, force: true });
@@ -109,8 +119,8 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
       const relative = path.relative(temp, destination);
       if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error(`The catalog names a file outside the skill: ${file.dest}`);
       await fs.mkdir(path.dirname(destination), { recursive: true });
-      if (before?.files[file.dest] === file.source) await fs.copyFile(path.join(target, file.dest), destination);
-      else await fs.writeFile(destination, await download(catalog, file));
+      const current = await fs.readFile(path.join(target, relative)).catch(() => undefined);
+      await fs.writeFile(destination, current && isPublishedAs(current, file.source) ? current : await download(catalog, file));
     }
     const aside = path.join(store, `.old-${id}`);
     await fs.rm(aside, { recursive: true, force: true });
@@ -123,8 +133,7 @@ export const registerSkillStore = (app: Application, { catalogUrls = CATALOG_URL
       throw error;
     });
     await fs.rm(aside, { recursive: true, force: true }).catch(() => undefined);
-    installed[id] = { version: entry.version, files: Object.fromEntries(entry.packageFiles.map((file) => [file.dest, file.source])) };
-    await writeInstalled(installed);
+    await writeInstalled({ ...(await readInstalled()), [id]: { version: entry.version } });
     return true;
   });
 
