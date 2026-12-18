@@ -5,6 +5,7 @@ import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';
 import { openSkillSettings } from '@/components/sections/skills/openSkillSettings';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
+import { SETTINGS_DESCRIPTION_CLASS } from '@/components/sections/shared/SettingsSection';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n, type Locale } from '@/lib/i18n';
@@ -188,7 +189,8 @@ const SkillDetail: React.FC<{ view: SkillView; text: SkillStoreText; locale: Loc
   return (
     <SettingsPageLayout
       title={skill.displayName}
-      description={skill.description || undefined}
+      // Two lines, however long the description, or none: what is below stays put from skill to skill.
+      description={<p className={cn(SETTINGS_DESCRIPTION_CLASS, 'line-clamp-2 h-[2.34375rem]')} title={skill.description || undefined}>{skill.description}</p>}
       headerEnd={(
         <div className="flex items-center gap-2">
           <Button
