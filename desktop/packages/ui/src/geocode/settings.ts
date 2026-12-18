@@ -8,6 +8,15 @@ export const GEO_ENVIRONMENT_SEARCH_ITEM = {
   keywords: ['qgis', 'gis', 'geo', 'geoengine', 'environment', 'work environment', '工作环境', '工作環境', '地理', '環境', '环境', 'gee', 'earth engine', 'basemap', '底图', '底圖', 'browser', '浏览器', '瀏覽器', 'chrome', 'edge', 'playwright'],
 };
 
+// Nor the skill store's page, whose upstream settings are closed (CLOSED_SEARCH_ITEMS).
+export const SKILL_STORE_SEARCH_ITEM = {
+  id: 'skill-store',
+  page: 'skills.catalog' as const,
+  keywords: ['skill store', 'store', 'marketplace', 'install skill', 'install skills', '技能集市', '集市', '技能市集', '市集', '安装技能', '安裝技能'],
+};
+
+export const GEOCODE_SEARCH_ITEMS = [GEO_ENVIRONMENT_SEARCH_ITEM, SKILL_STORE_SEARCH_ITEM];
+
 const CLOSED_PAGES: ReadonlySet<string> = new Set(['remote-instances', 'tunnel', 'extensions', 'plugins', 'magic-prompts', 'snippets', 'isolated-spaces', 'about'] satisfies SettingsPageMeta['slug'][]);
 
 // Skills and the skill store, which shows GeoCode's in the catalog's place (geocode/skills/SkillStorePage.tsx), are the
@@ -75,7 +84,10 @@ export const adaptSettingsPages = (pages: readonly SettingsPageMeta[]) => {
   for (const page of pages) page.group = MOVED_PAGES.get(page.slug) ?? page.group;
   // The skill store lists its skills in a column beside the selected one's page, as Skills does; SettingsView.tsx's
   // renderPageSidebar draws the column.
-  for (const page of pages) if (page.slug === 'skills.catalog') page.kind = 'split';
+  for (const page of pages.filter((each) => each.slug === 'skills.catalog')) {
+    page.kind = 'split';
+    page.keywords = SKILL_STORE_SEARCH_ITEM.keywords;
+  }
   pages.forEach(dropClosedKeywords);
 };
 

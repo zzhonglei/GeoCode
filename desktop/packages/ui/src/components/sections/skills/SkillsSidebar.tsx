@@ -33,6 +33,8 @@ import { SidebarGroup } from '@/components/sections/shared/SidebarGroup';
 import { Icon } from "@/components/icon/Icon";
 import { useI18n } from '@/lib/i18n';
 import { SETTINGS_SECTION_TITLE_CLASS } from '@/components/sections/shared/SettingsSection';
+import { StoreSkillTag, StoreUninstallLabel } from '@/geocode/skills/storeSkills'; // GeoCode: a store skill's tag and uninstall
+import { openInSkillStore } from '@/geocode/skills/skillStore'; // GeoCode: see handleDeleteSkill
 
 interface SkillsSidebarProps {
   onItemSelect?: () => void;
@@ -103,6 +105,7 @@ export const SkillsSidebar: React.FC<SkillsSidebarProps> = ({ onItemSelect }) =>
   };
 
   const handleDeleteSkill = async (skill: DiscoveredSkill) => {
+    if (skill.store) return openInSkillStore(skill.name); // GeoCode: the store uninstalls its skills
     if (isBuiltInSkill(skill)) return;
     setDeleteDialogSkill(skill);
   };
@@ -480,7 +483,7 @@ const SkillListItem: React.FC<SkillListItemProps> = ({
       </Item>
       <Item onClick={(e: React.MouseEvent) => { e.stopPropagation(); onDelete(); }} className="text-destructive focus:text-destructive">
         <Icon name="delete-bin" className="h-4 w-4 me-px" />
-        {t('settings.common.actions.delete')}
+        {skill.store ? <StoreUninstallLabel /> : t('settings.common.actions.delete')}{/* GeoCode: see handleDeleteSkill */}
       </Item>
     </>
   );
@@ -497,6 +500,7 @@ const SkillListItem: React.FC<SkillListItemProps> = ({
             <span className={cn('typography-ui-label font-normal truncate', off ? 'text-muted-foreground' : 'text-foreground')}>
               {skill.name}
             </span>
+            {skill.store ? <StoreSkillTag /> : null}{/* GeoCode: see geocode/skills/storeSkills.tsx */}
             {off === 'switch' ? (
               <span className="typography-micro shrink-0 text-muted-foreground" title={t('settings.skills.sidebar.switchedOffHint')}>
                 {t('settings.skills.sidebar.switchedOff')}

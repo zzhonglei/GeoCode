@@ -153,6 +153,16 @@ const readmeFiles = (locale: string) => (locale === 'en' ? ['README.md'] : [`REA
 
 const DOWNLOADS_AT_ONCE = 6;
 
+// Where the store installs skills, in the kernel's data directory, for the kernel to read (GeoSkills.storeOf in
+// kernel/packages/core/src/geocode/skills.ts).
+export const storeFolder = () => path.join(kernelDataDir(), 'skill-store');
+
+/** Whether a skill's file is in a skill the store installed, which only the store changes. */
+export const isStoreSkillFile = (file: string) => {
+  const relative = path.relative(storeFolder(), path.resolve(file));
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+};
+
 /**
  * Installs skills from GeoCode's skill store into skill-store/ in the kernel's data directory, which the kernel reads
  * and watches (kernel/packages/core/src/geocode/skills.ts). The network is used only when the window asks: the catalog
@@ -167,7 +177,7 @@ export const registerSkillStore = (
   app: Application,
   { catalogUrls = CATALOG_URLS, readmeBases = README_BASES }: { catalogUrls?: readonly string[]; readmeBases?: readonly string[] } = {},
 ) => {
-  const store = path.join(kernelDataDir(), 'skill-store');
+  const store = storeFolder();
   const record = path.join(store, 'installed.json');
   const cachedCatalog = path.join(store, '.cache', 'catalog.json');
   const cachedReadme = (id: string, locale: string) => path.join(store, '.cache', 'readme', `${id}.${locale}.json`);
@@ -342,15 +352,14 @@ export const registerSkillStore = (
     await work().catch((error: Error) => res.status(502).json({ error: error.message }));
   };
 
-  // With the store's folder, by which the window tells the store's skills in the Skills page's list from the user's own
-  // of the same name. With cached, the list from the catalog read last, and when it was read; 404 when none was.
+  // With cached, the list from the catalog read last, and when it was read; 404 when none was.
   app.get<unknown, Record<string, string>, { cached?: string }>('/api/geocode/skill-store', (req, res) => answer(res, async () => {
     if (req.query.cached === undefined) {
-      res.json({ skills: await list(await fetchCatalog()), folder: store });
+      res.json({ skills: await list(await fetchCatalog()) });
       return;
     }
     const cached = await readCachedCatalog();
-    if (cached) res.json({ skills: await list(cached.catalog), folder: store, fetchedAt: cached.fetchedAt });
+    if (cached) res.json({ skills: await list(cached.catalog), fetchedAt: cached.fetchedAt });
     else res.status(404).json({ error: 'The skill store has not been listed before.' });
   }));
 

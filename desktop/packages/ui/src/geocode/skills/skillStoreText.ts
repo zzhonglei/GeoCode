@@ -1,7 +1,6 @@
 import type { Locale } from '@/lib/i18n';
 
 export type SkillStoreText = {
-  title: string;
   summary: (skills: number, updatable: number) => string;
   checking: string;
   offline: (date: string) => string;
@@ -69,10 +68,11 @@ export type SkillStoreText = {
   };
   confirm: { title: (name: string) => string; body: string; removedBody: string; cancel: string; uninstall: string };
   toast: { installed: (name: string) => string; updated: (name: string, version: string) => string; uninstalled: (name: string) => string };
+  /** What the Skills page says of a skill the store installed (storeSkills.tsx). */
+  skillsPage: { tag: string; note: string; manage: string; uninstall: string };
 };
 
 const EN: SkillStoreText = {
-  title: 'Skill Store',
   summary: (skills, updatable) => `${skills} ${skills === 1 ? 'skill' : 'skills'}${updatable ? ` · ${updatable} to update` : ''}`,
   checking: 'Checking for updates…',
   offline: (date) => `Offline · the store as of ${date}`,
@@ -156,10 +156,10 @@ const EN: SkillStoreText = {
     updated: (name, version) => `Updated “${name}” to ${version}`,
     uninstalled: (name) => `Uninstalled “${name}”`,
   },
+  skillsPage: { tag: 'Store', note: 'From the Skill Store', manage: 'Manage in the store', uninstall: 'Uninstall in the store' },
 };
 
 const ZH_CN: SkillStoreText = {
-  title: '技能集市',
   summary: (skills, updatable) => `${skills} 个技能${updatable ? ` · ${updatable} 个可更新` : ''}`,
   checking: '正在检查更新…',
   offline: (date) => `连不上 · ${date}的目录`,
@@ -243,10 +243,10 @@ const ZH_CN: SkillStoreText = {
     updated: (name, version) => `已把“${name}”更新到 ${version}`,
     uninstalled: (name) => `已卸载“${name}”`,
   },
+  skillsPage: { tag: '集市', note: '来自技能集市', manage: '在集市中管理', uninstall: '在集市中卸载' },
 };
 
 const ZH_TW: SkillStoreText = {
-  title: '技能市集',
   summary: (skills, updatable) => `${skills} 個技能${updatable ? ` · ${updatable} 個可更新` : ''}`,
   checking: '正在檢查更新…',
   offline: (date) => `連不上 · ${date}的目錄`,
@@ -330,6 +330,7 @@ const ZH_TW: SkillStoreText = {
     updated: (name, version) => `已把「${name}」更新到 ${version}`,
     uninstalled: (name) => `已解除安裝「${name}」`,
   },
+  skillsPage: { tag: '市集', note: '來自技能市集', manage: '在市集中管理', uninstall: '在市集中解除安裝' },
 };
 
 // Other languages read the English text.

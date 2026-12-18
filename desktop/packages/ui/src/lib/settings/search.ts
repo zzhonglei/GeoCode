@@ -9,7 +9,7 @@ import type { TrackerDescriptor } from '@/lib/trackers/types';
 import type { ChangeRequestTerm, SourceControlProviderDescriptor } from '@/lib/source-control/providers/descriptor';
 import type { SettingsPageSlug, SettingsRuntimeContext } from './metadata';
 import { getSettingsPageMeta } from './metadata';
-import { closeSettingsSearchItems, GEO_ENVIRONMENT_SEARCH_ITEM } from '@/geocode/settings'; // GeoCode: see SETTINGS_SEARCH_ITEMS
+import { closeSettingsSearchItems, GEOCODE_SEARCH_ITEMS } from '@/geocode/settings'; // GeoCode: see SETTINGS_SEARCH_ITEMS
 import { OPENCHAMBER_TOOLS_SEARCH_ITEMS } from './search-openchamber-tools';
 import { CHAT_ACTIVITY_SEARCH_ITEMS } from './search-chat-activity';
 import { CHAT_SENDING_SEARCH_ITEMS } from './search-chat-sending';
@@ -52,7 +52,7 @@ export interface SettingsSearchAvailabilityContext extends SettingsRuntimeContex
 export const shortcutSearchItemId = (actionId: string): string => `shortcuts.action.${actionId}`;
 
 const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
-  GEO_ENVIRONMENT_SEARCH_ITEM, // GeoCode: see geocode/settings.ts
+  ...GEOCODE_SEARCH_ITEMS, // GeoCode: see geocode/settings.ts
   {
     id: 'chat.activity-default',
     page: 'chat',

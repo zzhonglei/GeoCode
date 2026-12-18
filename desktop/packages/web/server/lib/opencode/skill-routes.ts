@@ -7,6 +7,8 @@ import { buildSkillListResponse } from './external-skill-switches.js';
 import { asNonEmptyString, isRecord, isString } from '../shared/guards.js';
 import { appendInstalledSources, isInstalledFromSource, readInstalledSources, removeInstalledSources } from '../skills-catalog/installed-sources.js';
 import { KERNEL_PROJECT_DIR } from '../../geocode/kernel-paths.js'; // GeoCode: the project directory, used below
+import { isKernelSkillPath } from '../../geocode/kernel-skills.js'; // GeoCode: see the skill file routes
+import { isStoreSkillFile } from '../../geocode/skill-store.js'; // GeoCode: see GET /api/config/skills
 import type { Application, Request } from '../shared/http-contracts.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import type { createProjectDirectoryRuntime } from '../projects/project-directory-runtime.js';
@@ -427,6 +429,7 @@ export const registerSkillRoutes = (app: Application, dependencies: SkillRouteOp
         enrichedSkills.push({
           ...skill,
           sources,
+          store: skillPath !== null && isStoreSkillFile(skillPath), // GeoCode: read only on the Skills page, changed in the store
           renamable: Boolean(
             skillPath
             && skillPath !== '<built-in>'
@@ -900,6 +903,7 @@ export const registerSkillRoutes = (app: Application, dependencies: SkillRouteOp
       if (!sources.md.exists || !sources.md.dir) {
         return res.status(404).json({ error: 'Skill not found' });
       }
+      if (!isKernelSkillPath(path.join(sources.md.dir, 'SKILL.md'), directory)) return res.status(403).json({ error: 'Only your own skills can be changed here' }); // GeoCode: as updateSkill; a store skill is the store's
 
       writeSkillSupportingFile(sources.md.dir, filePath, content || '');
 
@@ -934,6 +938,7 @@ export const registerSkillRoutes = (app: Application, dependencies: SkillRouteOp
       if (!sources.md.exists || !sources.md.dir) {
         return res.status(404).json({ error: 'Skill not found' });
       }
+      if (!isKernelSkillPath(path.join(sources.md.dir, 'SKILL.md'), directory)) return res.status(403).json({ error: 'Only your own skills can be changed here' }); // GeoCode: as updateSkill; a store skill is the store's
 
       deleteSkillSupportingFile(sources.md.dir, filePath);
 

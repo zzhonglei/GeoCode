@@ -53,12 +53,6 @@ const stateOf = (skill: StoreSkill, { change, gone, failed, off, offline }: {
   return off ? 'off' : 'installed';
 };
 
-// The Skills page's paths come from the kernel, which may write them with other separators or case on Windows.
-const normalized = (file: string) => file.replace(/\\/g, '/').toLowerCase();
-
-// Upstream lists a skill switched off, which the kernel no longer reads, as a row of this path (useSkillsStore.ts's
-// switchedOffSkillFromId); a store skill the user switched off is one of them, not a skill of their own.
-const NO_FILE = '<built-in>';
 
 /**
  * Each listed skill with what the page shows of it. Whether it is switched off, and whether a skill of the user's own
@@ -69,16 +63,14 @@ export const useSkillViews = (): SkillView[] => {
   const directory = useSettingsDirectory();
   const listed = useSkillsStore((state) => selectSkillsForDirectory(state, directory));
   const policies = useSkillsStore((state) => selectSkillPoliciesForDirectory(state, directory));
-  const { skills, folder, gone, changes, failures, progress, unreachable } = useSkillStore(useShallow((state) => ({
+  const { skills, gone, changes, failures, progress, unreachable } = useSkillStore(useShallow((state) => ({
     skills: state.skills,
-    folder: state.folder,
     gone: state.gone,
     changes: state.changes,
     failures: state.failures,
     progress: state.progress,
     unreachable: state.unreachable,
   })));
-  const store = folder ? `${normalized(folder).replace(/\/$/, '')}/` : null;
   return skills.map((skill) => {
     const facts = {
       change: changes[skill.id],
@@ -90,7 +82,8 @@ export const useSkillViews = (): SkillView[] => {
       skill,
       state: stateOf(skill, { ...facts, failed: Boolean(failures[skill.id]) }),
       offer: stateOf(skill, { ...facts, failed: false }),
-      shadowed: store !== null && listed.some((other) => other.name === skill.id && other.path !== NO_FILE && !normalized(other.path).startsWith(store)),
+      // The Skills page's list has the store's skill under its name, marked as the store's, unless the user's own takes it.
+      shadowed: listed.some((other) => other.name === skill.id && !other.store),
       progress: progress[skill.id],
       failure: failures[skill.id],
     };

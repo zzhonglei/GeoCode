@@ -52,6 +52,7 @@ import {
 } from './skillLocations';
 import { useI18n } from '@/lib/i18n';
 import { reservedSkillName } from '@/geocode/skillNames'; // GeoCode: see skillNameError
+import { StoreSkillNote } from '@/geocode/skills/storeSkills'; // GeoCode: see the page's description
 import { languageByExtension } from '@/lib/codemirror/languageByExtension';
 import { createFlexokiCodeMirrorTheme } from '@/lib/codemirror/flexokiTheme';
 import { codeHighlightExtension } from '@/lib/codemirror/codeHighlight';
@@ -148,7 +149,7 @@ const SkillsInstalledPage: React.FC = () => {
   const isNewSkill = Boolean(skillDraft && skillDraft.name === selectedSkillName && !selectedSkill);
   const skillsLoaded = useSkillsStore((state) => selectSkillsLoadedForDirectory(state, settingsDirectory));
   const hasStaleSelection = Boolean(skillsLoaded && selectedSkillName && !selectedSkill && !skillDraft);
-  const isReadOnlySkill = selectedSkill?.path === '<built-in>';
+  const isReadOnlySkill = selectedSkill?.path === '<built-in>' || selectedSkill?.store === true; // GeoCode: a store skill is changed in the store
 
   React.useEffect(() => {
     if (!hasStaleSelection) {
@@ -490,6 +491,11 @@ const SkillsInstalledPage: React.FC = () => {
   };
 
   const handleSaveFile = async () => {
+    if (isReadOnlySkill) { // GeoCode: a store skill's file is only shown, and Close does not save it
+      setIsFileDialogOpen(false);
+      setEditingFilePath(null);
+      return;
+    }
     if (!newFileName.trim()) {
       toast.error(t('settings.skills.page.toast.fileNameRequired'));
       return;
@@ -601,7 +607,7 @@ const SkillsInstalledPage: React.FC = () => {
     <>
       <SettingsPageLayout
         title={isNewSkill ? t('settings.skills.page.title.newSkill') : selectedSkillName}
-        description={mcpSkillServer(selectedSkill) ? t('settings.skills.page.subtitle.mcpSkill', { server: mcpSkillServer(selectedSkill) }) : selectedSkill
+        description={selectedSkill?.store ? <StoreSkillNote name={selectedSkill.name} /> : mcpSkillServer(selectedSkill) ? t('settings.skills.page.subtitle.mcpSkill', { server: mcpSkillServer(selectedSkill) }) : selectedSkill // GeoCode: a store skill says so
           ? t('settings.skills.page.subtitle.skillLocation', {
               location: locationLabelText(locationValueFrom(selectedSkill.scope, selectedSkill.source)),
             })
@@ -901,6 +907,7 @@ const SkillsInstalledPage: React.FC = () => {
                   <CodeMirrorEditor
                     value={newFileContent}
                     onChange={setNewFileContent}
+                    readOnly={isReadOnlySkill} // GeoCode: see handleSaveFile
                     extensions={supportingFileEditorExtensions}
                     className="h-full"
                     enableSearch

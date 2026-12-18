@@ -49,6 +49,7 @@ const MESSAGES = {
     'settings.voice.page.voiceList.remoteDisabled': 'GeoCode only uses speech servers on this computer.', // the variable upstream names is one the app drops
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': 'Kernel',
+    'settings.page.skillsCatalog.title': 'Skill Store', // GeoCode's store in the catalog's place
     'commandPalette.item.restartOpenCode': 'Restart kernel',
     'settings.openchamber.keyboardShortcuts.action.restart_opencode.label': 'Restart kernel',
     'settings.providers.page.custom.tls.description': 'Only for a gateway that requires mutual TLS. The certificate is presented on every model request.', // the version is the kernel's, which the app bundles
@@ -131,6 +132,7 @@ const MESSAGES = {
     'settings.voice.page.voiceList.remoteDisabled': 'GeoCode 只使用本机上的语音服务器。', // the variable upstream names is one the app drops
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '内核',
+    'settings.page.skillsCatalog.title': '技能集市',
     'commandPalette.item.restartOpenCode': '重启内核',
     'settings.openchamber.keyboardShortcuts.action.restart_opencode.label': '重启内核',
     'settings.providers.page.custom.tls.description': '仅用于要求双向 TLS 的网关。每个模型请求都会出示该证书。',
@@ -211,6 +213,7 @@ const MESSAGES = {
     'settings.voice.page.voiceList.remoteDisabled': 'GeoCode 只使用本機上的語音伺服器。', // the variable upstream names is one the app drops
     'tray.instance.local': 'GeoCode', // one host, so the product name
     'settings.view.nav.group.opencode': '核心',
+    'settings.page.skillsCatalog.title': '技能市集',
     'commandPalette.item.restartOpenCode': '重新啟動核心',
     'settings.openchamber.keyboardShortcuts.action.restart_opencode.label': '重新啟動核心',
     'settings.providers.page.custom.tls.description': '僅用於要求雙向 TLS 的閘道。每個模型請求都會出示此憑證。',

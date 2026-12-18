@@ -83,7 +83,7 @@ const SkillRow: React.FC<{ view: SkillView; text: SkillStoreText; selected: bool
  * the copy read last at once and the latest after, and its rows let go as it unmounts.
  */
 export const SkillStoreSidebar: React.FC<{ onItemSelect?: () => void }> = ({ onItemSelect }) => {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const text = skillStoreText(locale);
   const views = useSkillViews();
   const { selected, fetchedAt, latest, checking, unreachable, select, open, close, refresh } = useSkillStore(useShallow((state) => ({
@@ -114,7 +114,8 @@ export const SkillStoreSidebar: React.FC<{ onItemSelect?: () => void }> = ({ onI
   return (
     <div className="flex h-full flex-col bg-background">
       <div className="border-b px-3 pt-4 pb-3">
-        <h2 className={`${SETTINGS_SECTION_TITLE_CLASS} mb-3`}>{text.title}</h2>
+        {/* The page's name in Settings, which geocode/brand.ts gives as the store's. */}
+        <h2 className={`${SETTINGS_SECTION_TITLE_CLASS} mb-3`}>{t('settings.page.skillsCatalog.title')}</h2>
         <div className="flex h-[1.75rem] items-center justify-between gap-2">
           <span
             key={summary}

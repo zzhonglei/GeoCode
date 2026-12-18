@@ -92,6 +92,7 @@ export interface DiscoveredSkill {
   description?: string;
   group?: string;
   renamable?: boolean;
+  store?: boolean; // GeoCode: installed by the skill store, read only here (geocode/skills/storeSkills.tsx)
 }
 
 function parseSkillGroup(path: string): string | undefined {
@@ -110,6 +111,7 @@ interface RawSkillResponse {
   scope?: SkillScope;
   source?: SkillSource;
   renamable?: boolean;
+  store?: boolean; // GeoCode: see DiscoveredSkill
   sources?: {
     md?: {
       description?: string;
@@ -462,6 +464,7 @@ export const useSkillsStore = create<SkillsStore>()(
                   description: s.sources?.md?.description || '',
                   group: parseSkillGroup(s.path),
                   renamable: s.renamable === true,
+                  store: s.store === true, // GeoCode: see DiscoveredSkill
                 }));
 
                 const scannedSkills = filterSkillsByRuntimeFlags(

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { delay } from '@/lib/timing/delay';
+import { useUIStore } from '@/stores/useUIStore';
 
 // The shell server's routes for the skill store, see web/server/geocode/skill-store.ts.
 const STORE_PATH = '/api/geocode/skill-store';
@@ -25,7 +26,7 @@ const skillSchema = z.object({
   /** Installed, but taken out of the store: it can only be uninstalled. */
   removed: z.boolean(),
 });
-const listSchema = z.object({ skills: z.array(skillSchema), folder: z.string(), fetchedAt: z.string().optional() });
+const listSchema = z.object({ skills: z.array(skillSchema), fetchedAt: z.string().optional() });
 const readmeSchema = z.object({ file: z.string().nullable(), markdown: z.string().nullable(), page: z.string().nullable() });
 const progressSchema = z.object({ progress: z.record(z.string(), z.object({ done: z.number(), total: z.number() })) });
 const refusalSchema = z.object({ error: z.string() });
@@ -50,8 +51,6 @@ export type Readme = {
 type SkillStoreState = {
   /** The listed skills, in the order the page first showed them: an opening of the page never reorders its rows. */
   skills: StoreSkill[];
-  /** Where the store's skills are installed. */
-  folder: string | null;
   /** When the catalog shown was read, while it is the copy read last rather than the latest. */
   fetchedAt: string | null;
   latest: boolean;
@@ -105,7 +104,7 @@ export const useSkillStore = create<SkillStoreState>()((set, get) => {
 
   // A list read since the page opened updates rows in place and adds new ones at the end, so nothing moves under the
   // pointer; the next opening sorts by downloads again.
-  const show = ({ skills, folder }: z.infer<typeof listSchema>) => {
+  const show = ({ skills }: z.infer<typeof listSchema>) => {
     const current = get().skills;
     const next = new Map(skills.map((skill) => [skill.id, skill]));
     const kept = current.flatMap((skill) => {
@@ -113,7 +112,7 @@ export const useSkillStore = create<SkillStoreState>()((set, get) => {
       return update ? [update] : touched.has(skill.id) ? [skill] : [];
     });
     const added = skills.filter((skill) => !current.some((shown) => shown.id === skill.id)).sort(byDownloads);
-    set({ skills: [...kept, ...added], folder, gone: kept.filter((skill) => !next.has(skill.id)).map((skill) => skill.id) });
+    set({ skills: [...kept, ...added], gone: kept.filter((skill) => !next.has(skill.id)).map((skill) => skill.id) });
   };
 
   const loadCached = async () => {
@@ -170,7 +169,6 @@ export const useSkillStore = create<SkillStoreState>()((set, get) => {
 
   return {
     skills: [],
-    folder: null,
     fetchedAt: null,
     latest: false,
     checking: false,
@@ -212,3 +210,9 @@ export const useSkillStore = create<SkillStoreState>()((set, get) => {
     },
   };
 });
+
+/** The store's page, with the skill picked, as the Skills page opens a store skill there. A store skill's id is its name. */
+export const openInSkillStore = (name: string) => {
+  useSkillStore.getState().select(name);
+  useUIStore.getState().setSettingsPage('skills.catalog');
+};

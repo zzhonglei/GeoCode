@@ -261,13 +261,13 @@ const SkillDetail: React.FC<{ view: SkillView; text: SkillStoreText; locale: Loc
 
 /** The selected skill of the store's list (SkillStoreSidebar.tsx), with install, update and uninstall. */
 export const SkillStorePage: React.FC = () => {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const text = skillStoreText(locale);
   const views = useSkillViews();
   const selected = useSkillStore((state) => state.selected);
   const offline = useSkillStore((state) => state.unreachable);
   const view = shownOf(views, selected);
   // Nothing to show until the list comes, or while the store cannot be reached and was never read; the list says which.
-  if (!view) return <SettingsPageLayout title={text.title} namedBySidebar>{null}</SettingsPageLayout>;
+  if (!view) return <SettingsPageLayout title={t('settings.page.skillsCatalog.title')} namedBySidebar>{null}</SettingsPageLayout>;
   return <SkillDetail view={view} text={text} locale={locale} offline={offline} />;
 };

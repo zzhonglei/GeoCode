@@ -6,6 +6,7 @@ import { addSkillFromMdFile, walkSkillMdFiles } from '../lib/opencode/skill-file
 import type { DiscoveredSkill } from '../lib/opencode/skill-files.js';
 import type { ListedSkill } from '../lib/opencode/skills.js';
 import { KERNEL_PROJECT_DIR } from './kernel-paths.js';
+import { storeFolder } from './skill-store.js';
 
 // In the kernel's order: a later root wins a duplicate name.
 const kernelSkillRoots = (workingDirectory: string | null | undefined) => [
@@ -15,9 +16,12 @@ const kernelSkillRoots = (workingDirectory: string | null | undefined) => [
     : []),
 ];
 
+// The store's skills come first, as the kernel adds them before the user's own (GeoSkills.Plugin), and are listed even
+// while one is switched off, which the kernel then leaves out of its own list: the Skills page still shows it as the
+// store's. They are only listed: writes go only where isKernelSkillPath allows.
 export const discoverKernelSkills = async (workingDirectory: string | null | undefined): Promise<ListedSkill[]> => {
   const skills = new Map<string, DiscoveredSkill>();
-  for (const { root, scope } of kernelSkillRoots(workingDirectory)) {
+  for (const { root, scope } of [{ root: storeFolder(), scope: SKILL_SCOPE.USER }, ...kernelSkillRoots(workingDirectory)]) {
     for (const skillMdPath of await walkSkillMdFiles(root)) {
       addSkillFromMdFile(skills, skillMdPath, await parseMdFileAsync(skillMdPath).catch(() => null), scope, 'opencode');
     }

@@ -614,17 +614,13 @@ async function updateSkillNow<Updates>(skillName: string, updates: Updates, work
   const requestedPath = isString(targetPath) && targetPath.trim()
     ? path.resolve(targetPath.trim())
     : null;
-  // --- GeoCode: a target path only inside the skill directories the kernel reads ---
-  if (requestedPath && !isKernelSkillPath(requestedPath, workingDirectory)) {
-    throw new Error(`Skill "${skillName}" target is outside the skill directories`);
-  }
-  // --- /GeoCode ---
   const existing = requestedPath && fs.existsSync(requestedPath)
     ? { scope: null, path: requestedPath, source: null }
     : await getSkillScope(skillName, workingDirectory);
   if (!existing.path) {
     throw new Error(`Skill "${skillName}" not found`);
   }
+  if (!isKernelSkillPath(existing.path, workingDirectory)) throw new Error(`Skill "${skillName}" is outside your skill folders`); // GeoCode: only the user's and the project's, not a store skill's
   if (path.basename(existing.path) !== 'SKILL.md') {
     throw new Error(`Skill "${skillName}" target must be a SKILL.md file`);
   }
