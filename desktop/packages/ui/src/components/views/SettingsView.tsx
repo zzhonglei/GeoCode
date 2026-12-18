@@ -78,6 +78,7 @@ import { buildSettingsSearchResults, type SettingsSearchResult } from '@/lib/set
 import { isClosedSettingsPage } from '@/geocode/settings'; // GeoCode: see the closed-page guards
 import { GeoEnvironmentPage } from '@/geocode/GeoEnvironmentPage'; // GeoCode: see renderPageContent
 import { SkillStorePage } from '@/geocode/skills/SkillStorePage'; // GeoCode: see the skills.catalog page
+import { SkillStoreSidebar } from '@/geocode/skills/SkillStoreSidebar'; // GeoCode: see renderPageSidebar
 import { geoEnvironmentTitle } from '@/geocode/qgisText'; // GeoCode: see getPageTitle
 import { useTrackerDescriptors } from '@/lib/trackers/registry';
 import { useSourceControlProviders } from '@/lib/source-control/providers/registry';
@@ -631,6 +632,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
         return <CommandsSidebar onItemSelect={opts.onItemSelect} />;
       case 'skills.installed':
         return <SkillsSidebar onItemSelect={opts.onItemSelect} />;
+      case 'skills.catalog': // GeoCode: the skill store lists its skills beside the selected one's page
+        return <SkillStoreSidebar onItemSelect={opts.onItemSelect} />;
       case 'usage':
         return <UsageSidebar onItemSelect={opts.onItemSelect} />;
       case 'magic-prompts':

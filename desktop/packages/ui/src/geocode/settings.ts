@@ -73,6 +73,9 @@ export const isClosedSettingsPage = (slug: string) => CLOSED_PAGES.has(slug);
 export const adaptSettingsPages = (pages: readonly SettingsPageMeta[]) => {
   pages.filter((page) => CLOSED_PAGES.has(page.slug)).forEach(hide);
   for (const page of pages) page.group = MOVED_PAGES.get(page.slug) ?? page.group;
+  // The skill store lists its skills in a column beside the selected one's page, as Skills does; SettingsView.tsx's
+  // renderPageSidebar draws the column.
+  for (const page of pages) if (page.slug === 'skills.catalog') page.kind = 'split';
   pages.forEach(dropClosedKeywords);
 };
 

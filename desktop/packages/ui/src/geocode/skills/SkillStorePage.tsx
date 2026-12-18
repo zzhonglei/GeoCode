@@ -1,134 +1,273 @@
 import React from 'react';
 
+import { SimpleMarkdownRenderer } from '@/components/chat/MarkdownRenderer';
+import { Icon } from '@/components/icon/Icon';
+import type { IconName } from '@/components/icon/icons';
+import { openSkillSettings } from '@/components/sections/skills/openSkillSettings';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n, type Locale } from '@/lib/i18n';
-import { useSkillStore, type StoreSkill } from './skillStore';
+import { formatFileSize } from '@/lib/fileSize';
+import { cn } from '@/lib/utils';
+import { installSkill, isDownloading, percentOf, shownOf, uninstallSkill, useSkillViews, type SkillState, type SkillView } from './skillStates';
+import { readmeKey, useSkillStore, type Readme } from './skillStore';
+import { skillStoreText, type SkillStoreText } from './skillStoreText';
 
-type SkillStoreText = {
-  title: string;
-  description: string;
-  refresh: string;
-  loading: string;
-  install: string;
-  update: (version: string) => string;
-  uninstall: string;
-  installed: (version: string) => string;
-  deprecated: string;
-  removed: string;
-  downloads: (count: number) => string;
-  details: string;
+// Swapped content fades in where the old stood; nothing around it moves.
+const ENTER = 'animate-in fade-in duration-200 motion-reduce:animate-none';
+
+const size = (bytes: number) => formatFileSize(bytes) || '0 B';
+
+// What the main button offers in each state, beside Uninstall. A change under way or a done one only shows itself.
+type Offer = { label: keyof SkillStoreText['button']; icon?: IconName; spin?: boolean; acts: boolean; tinted: boolean };
+
+const OFFERS = {
+  available: { label: 'install', acts: true, tinted: true },
+  unreachable: { label: 'install', acts: false, tinted: true },
+  installing: { label: 'installing', icon: 'loader-4', spin: true, acts: false, tinted: true },
+  updating: { label: 'updating', icon: 'loader-4', spin: true, acts: false, tinted: true },
+  uninstalling: { label: 'installed', icon: 'check', acts: false, tinted: false },
+  installed: { label: 'installed', icon: 'check', acts: false, tinted: false },
+  updatable: { label: 'update', acts: true, tinted: true },
+  off: { label: 'installed', icon: 'check', acts: false, tinted: false },
+  deprecated: { label: 'installed', icon: 'check', acts: false, tinted: false },
+  removed: { label: 'removed', acts: false, tinted: false },
+  gone: { label: 'gone', acts: false, tinted: false },
+  failed: { label: 'install', acts: true, tinted: true },
+} satisfies Record<SkillState, Offer>;
+
+const TONES = {
+  muted: 'text-muted-foreground',
+  primary: 'text-[var(--primary-text)]',
+  success: 'text-[var(--status-success)]',
+  info: 'text-[var(--status-info)]',
+  warning: 'text-[var(--status-warning)]',
+  error: 'text-[var(--status-error)]',
 };
 
-const TEXT: Partial<Record<Locale, SkillStoreText>> & { en: SkillStoreText } = {
-  en: {
-    title: 'Skill Store',
-    description: 'Skills from GeoCode’s skill repository. An installed skill appears under Skills, where it can be switched off.',
-    refresh: 'Refresh',
-    loading: 'Loading…',
-    install: 'Install',
-    update: (version) => `Update to ${version}`,
-    uninstall: 'Uninstall',
-    installed: (version) => `Installed ${version}`,
-    deprecated: 'Deprecated',
-    removed: 'No longer in the store',
-    downloads: (count) => `${count} downloads`,
-    details: 'Details',
-  },
-  'zh-CN': {
-    title: '技能集市',
-    description: '来自 GeoCode 技能仓库的技能。装好的技能出现在「技能」页,可以在那里关闭。',
-    refresh: '刷新',
-    loading: '正在加载…',
-    install: '安装',
-    update: (version) => `更新到 ${version}`,
-    uninstall: '卸载',
-    installed: (version) => `已安装 ${version}`,
-    deprecated: '已弃用',
-    removed: '已从集市下架',
-    downloads: (count) => `${count} 次下载`,
-    details: '详情',
-  },
-  'zh-TW': {
-    title: '技能市集',
-    description: '來自 GeoCode 技能倉庫的技能。裝好的技能出現在「技能」頁,可以在那裡關閉。',
-    refresh: '重新整理',
-    loading: '正在載入…',
-    install: '安裝',
-    update: (version) => `更新到 ${version}`,
-    uninstall: '解除安裝',
-    installed: (version) => `已安裝 ${version}`,
-    deprecated: '已棄用',
-    removed: '已從市集下架',
-    downloads: (count) => `${count} 次下載`,
-    details: '詳情',
-  },
+/** What the status bar shows of a skill: an icon and two lines of text. */
+type Status = { icon: IconName; tone: string; spin?: boolean; lines: readonly [string, string] };
+
+const statusOf = (view: SkillView, text: SkillStoreText, offline: boolean): Status => {
+  const { skill, progress } = view;
+  const downloaded = text.progress(size(progress?.done ?? 0), size(progress?.total ?? skill.size));
+  const installed = skill.installedVersion ?? '';
+  switch (view.state) {
+    case 'available': return { icon: 'download', tone: TONES.muted, lines: text.status.available(size(skill.size)) };
+    case 'unreachable': return { icon: 'cloud-off', tone: TONES.warning, lines: text.status.unreachable };
+    case 'installing': return { icon: 'loader-4', tone: TONES.primary, spin: true, lines: text.status.installing(downloaded) };
+    case 'updating': return { icon: 'loader-4', tone: TONES.primary, spin: true, lines: text.status.updating(skill.version, downloaded) };
+    case 'uninstalling': return { icon: 'loader-4', tone: TONES.muted, spin: true, lines: text.status.uninstalling };
+    case 'installed': return { icon: 'checkbox-circle', tone: TONES.success, lines: text.status.installed(installed) };
+    case 'updatable': return { icon: 'arrow-up', tone: TONES.info, lines: text.status.updatable(skill.version, installed, offline) };
+    case 'off': return { icon: 'pause', tone: TONES.muted, lines: text.status.off(installed) };
+    case 'deprecated': return { icon: 'alert', tone: TONES.warning, lines: text.status.deprecated(installed) };
+    case 'removed': return { icon: 'alert', tone: TONES.warning, lines: text.status.removed(installed) };
+    case 'gone': return { icon: 'close', tone: TONES.muted, lines: text.status.gone };
+    case 'failed': return { icon: 'error-warning', tone: TONES.error, lines: [text.status.failed[view.failure?.change ?? 'install'], view.failure?.message ?? ''] };
+  }
 };
 
-const REPOSITORY = 'https://github.com/zzhonglei/GeoCode-Release/tree/main/contributions';
-
-/** The store, listed as the page opens and again on Refresh. */
-const useStoreSkills = () => {
-  const load = useSkillStore((state) => state.load);
-  React.useEffect(() => { void load(); }, [load]);
-  return useSkillStore();
-};
-
-const SkillRow: React.FC<{ skill: StoreSkill; text: SkillStoreText; busy: boolean }> = ({ skill, text, busy }) => {
-  const install = useSkillStore((state) => state.install);
-  const uninstall = useSkillStore((state) => state.uninstall);
-  const installed = skill.installedVersion;
-  const meta = skill.removed ? [`v${skill.version}`] : [skill.author, `v${skill.version}`, text.downloads(skill.downloadCount)];
+const StatusBar: React.FC<{ view: SkillView; text: SkillStoreText; offline: boolean }> = ({ view, text, offline }) => {
+  const status = statusOf(view, text, offline);
+  const busy = isDownloading(view);
   return (
-    <div className="flex items-start gap-3 border-b border-[var(--interactive-border)] py-3 last:border-b-0">
-      <div className="min-w-0 flex-1">
-        <div className="typography-ui-label flex items-center gap-2 text-foreground">
-          <span className="truncate">{skill.displayName}</span>
-          {installed ? <span className="typography-micro text-muted-foreground">{text.installed(installed)}</span> : null}
-          {skill.deprecated ? <span className="typography-micro text-[var(--status-warning)]">{text.deprecated}</span> : null}
-          {skill.removed ? <span className="typography-micro text-[var(--status-warning)]">{text.removed}</span> : null}
+    <div className="oc-tile relative flex h-[3.5rem] items-center overflow-hidden rounded-lg px-3.5">
+      <div key={view.state} className={cn('flex min-w-0 flex-1 items-center gap-3', ENTER)}>
+        <Icon name={status.icon} className={cn('size-[1.125rem] shrink-0', status.tone, status.spin && 'animate-spin motion-reduce:animate-none')} />
+        <div className="min-w-0 flex-1">
+          <div className="typography-ui-label truncate font-medium text-foreground">{status.lines[0]}</div>
+          <div className="typography-micro truncate tabular-nums text-muted-foreground">{status.lines[1]}</div>
         </div>
-        <p className="typography-meta mt-0.5 text-muted-foreground">{skill.description}</p>
-        <p className="typography-micro mt-1 text-muted-foreground">
-          {meta.join(' · ')}
-          {skill.removed ? null : (
-            <>
-              {' · '}
-              <a className="underline" href={skill.sourceUrl ?? `${REPOSITORY}/${skill.id}`} target="_blank" rel="noreferrer">{text.details}</a>
-            </>
-          )}
-        </p>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        {installed && !skill.removed && installed !== skill.version ? (
-          <Button size="sm" disabled={busy} onClick={() => void install(skill.id)}>{text.update(skill.version)}</Button>
+        {view.state === 'off' ? (
+          <Button size="xs" variant="outline" className="shrink-0" onClick={() => openSkillSettings(view.skill.id)}>{text.status.turnOn}</Button>
         ) : null}
-        {installed ? (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void uninstall(skill.id)}>{text.uninstall}</Button>
-        ) : (
-          <Button size="sm" disabled={busy} onClick={() => void install(skill.id)}>{text.install}</Button>
-        )}
       </div>
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]">
+        <span
+          className="block h-full bg-[var(--primary-base)] transition-[width,opacity] duration-150 ease-out"
+          style={{ width: `${busy ? percentOf(view) : 0}%`, opacity: busy ? 1 : 0 }}
+        />
+      </span>
     </div>
   );
 };
 
-/** A first draft of the store's page: the list, with install, update and uninstall. */
-export const SkillStorePage: React.FC = () => {
-  const { locale } = useI18n();
-  const text = TEXT[locale] ?? TEXT.en;
-  const { skills, failure, loading, busy, load } = useStoreSkills();
+// Images standing alone in a paragraph, as a figure or a screenshot, keep one shape whether loaded, loading or failed,
+// so what follows does not move; inline ones, as badges, keep theirs. The failed label is upstream's, inside a link to
+// the image when it is remote (MediaLabel in components/chat/markdown/MarkdownMedia.tsx); the box is the background of
+// .oc-tile in styles/design-system.css, which a variant cannot apply as a class.
+const README_FIGURES = [
+  '[&_p>img:only-child]:block [&_p>img:only-child]:aspect-video [&_p>img:only-child]:w-full [&_p>img:only-child]:rounded-lg',
+  '[&_p>img:only-child]:object-contain [&_p>img:only-child]:bg-[color-mix(in_srgb,var(--foreground)_var(--oc-tile-tone),transparent)]',
+  '[&_p>[data-oc-media-state=failed]:only-child]:flex [&_p>[data-oc-media-state=failed]:only-child]:aspect-video',
+  '[&_p>[data-oc-media-state=failed]:only-child]:w-full [&_p>[data-oc-media-state=failed]:only-child]:items-center',
+  '[&_p>[data-oc-media-state=failed]:only-child]:justify-center [&_p>[data-oc-media-state=failed]:only-child]:rounded-lg',
+  '[&_p>[data-oc-media-state=failed]:only-child]:bg-[color-mix(in_srgb,var(--foreground)_var(--oc-tile-tone),transparent)]',
+  '[&_p>a:only-child>[data-oc-media-state=failed]]:flex [&_p>a:only-child>[data-oc-media-state=failed]]:aspect-video',
+  '[&_p>a:only-child>[data-oc-media-state=failed]]:w-full [&_p>a:only-child>[data-oc-media-state=failed]]:items-center',
+  '[&_p>a:only-child>[data-oc-media-state=failed]]:justify-center [&_p>a:only-child>[data-oc-media-state=failed]]:rounded-lg',
+  '[&_p>a:only-child>[data-oc-media-state=failed]]:bg-[color-mix(in_srgb,var(--foreground)_var(--oc-tile-tone),transparent)]',
+].join(' ');
+
+const readmeBody = (readme: Readme | undefined) => {
+  if (!readme?.read) return readme?.checking === false ? 'failed' : 'loading';
+  return readme.file ? 'shown' : 'none';
+};
+
+const ReadmeSection: React.FC<{ view: SkillView; text: SkillStoreText; locale: Locale }> = ({ view, text, locale }) => {
+  const { skill } = view;
+  const readme = useSkillStore((state) => state.readmes[readmeKey(skill.id, locale)]);
+  const loadReadme = useSkillStore((state) => state.loadReadme);
+  const body = readmeBody(readme);
+  const file = readme?.read ? readme.file : null;
+  const origin = !readme?.read ? '' : readme.checking ? text.readme.checking : readme.latest ? (file ? text.readme.latest(file) : '') : text.readme.copy;
+  const english = file === 'README.md' && locale !== 'en' ? text.readme.english : '';
+  const line = [origin, english].filter(Boolean).join(' · ');
+  return (
+    <section className="border-t border-[var(--interactive-border)] pt-4">
+      <div className="typography-micro mb-3 flex h-[1.25rem] items-center justify-between gap-3 text-muted-foreground">
+        <span key={line} className={cn('min-w-0 truncate', ENTER)}>{line}</span>
+        {readme?.read && readme.page ? (
+          <a className="shrink-0 hover:text-foreground hover:underline" href={readme.page} target="_blank" rel="noreferrer">
+            {text.readme.onGitHub}
+          </a>
+        ) : null}
+      </div>
+      {body === 'loading' ? (
+        <div className="flex flex-col gap-2.5 pt-1" aria-busy>
+          <div className="oc-tile h-[1.125rem] w-2/5 rounded" />
+          <div className="oc-tile h-[0.75rem] w-11/12 rounded" />
+          <div className="oc-tile h-[0.75rem] w-5/6 rounded" />
+          <div className="oc-tile h-[0.75rem] w-3/5 rounded" />
+        </div>
+      ) : body === 'failed' ? (
+        <div className={cn('typography-meta flex items-center gap-3 text-muted-foreground', ENTER)}>
+          {text.readme.failed}
+          <Button size="xs" variant="outline" onClick={() => loadReadme(skill.id, locale)}>{text.retry}</Button>
+        </div>
+      ) : body === 'none' ? (
+        <div className={cn('typography-meta text-muted-foreground', ENTER)}>
+          {skill.sourceUrl ? (
+            <>
+              {text.readme.noneWithSource}{' '}
+              <a className="text-[var(--primary-text)] hover:underline" href={skill.sourceUrl} target="_blank" rel="noreferrer">{text.readme.source}</a>
+            </>
+          ) : text.readme.none}
+        </div>
+      ) : (
+        <div key={`${file}:${readme?.markdown?.length ?? 0}`} className={cn(README_FIGURES, ENTER)}>
+          {/* allowRawHtml also puts the renderer in its document mode, the one that loads remote images (MarkdownRendererImpl.tsx). */}
+          <SimpleMarkdownRenderer content={readme?.markdown ?? ''} className="typography-markdown-body" enableFileReferences={false} allowRawHtml />
+        </div>
+      )}
+    </section>
+  );
+};
+
+const SkillDetail: React.FC<{ view: SkillView; text: SkillStoreText; locale: Locale; offline: boolean }> = ({ view, text, locale, offline }) => {
+  const { skill, state, offer, shadowed } = view;
+  const [confirming, setConfirming] = React.useState(false);
+  const loadReadme = useSkillStore((store) => store.loadReadme);
+  React.useEffect(() => {
+    loadReadme(skill.id, locale);
+  }, [loadReadme, skill.id, locale]);
+
+  const action: Offer = OFFERS[offer];
+  const changing = state === 'installing' || state === 'updating' || state === 'uninstalling';
+  const uninstallable = Boolean(skill.installedVersion) && offer !== 'gone';
+  const pills = skill.removed ? [] : [
+    text.pill.author(skill.author),
+    text.pill.version(skill.version),
+    text.pill.size(size(skill.size)),
+    text.pill.downloads(skill.downloadCount),
+    text.pill.license(skill.license),
+  ];
+
   return (
     <SettingsPageLayout
-      title={text.title}
-      description={text.description}
-      headerEnd={<Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>{text.refresh}</Button>}
+      title={skill.displayName}
+      description={skill.description || undefined}
+      headerEnd={(
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className={cn('w-[5.5rem] transition-opacity duration-150', !uninstallable && 'invisible opacity-0')}
+            disabled={!uninstallable || changing}
+            onClick={() => setConfirming(true)}
+          >
+            {text.button.uninstall}
+          </Button>
+          <Button
+            size="sm"
+            variant={action.tinted ? 'default' : 'chip'}
+            className="w-[7.5rem]"
+            disabled={!action.acts || changing || offline}
+            onClick={() => void installSkill(skill, text)}
+          >
+            <span key={offer} className={cn('inline-flex items-center gap-1.5', ENTER)}>
+              {action.icon ? <Icon name={action.icon} className={cn('size-3.5', action.spin && 'animate-spin motion-reduce:animate-none')} /> : null}
+              {text.button[action.label]}
+            </span>
+          </Button>
+        </div>
+      )}
     >
-      {failure ? <p className="typography-meta mb-3 text-[var(--status-error)]">{failure}</p> : null}
-      {loading && skills.length === 0 ? <p className="typography-meta text-muted-foreground">{text.loading}</p> : null}
-      <div>
-        {skills.map((skill) => <SkillRow key={skill.id} skill={skill} text={text} busy={busy.has(skill.id)} />)}
+      <div className="flex flex-col gap-4">
+        <StatusBar view={view} text={text} offline={offline} />
+        {pills.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {pills.map((pill) => <span key={pill} className="oc-tile typography-micro rounded-[5px] px-2 py-0.5 text-muted-foreground">{pill}</span>)}
+          </div>
+        ) : null}
+        {shadowed ? (
+          <div className="typography-meta rounded-lg bg-[color-mix(in_srgb,var(--status-warning)_10%,transparent)] px-3 py-2.5">
+            <div className="font-medium text-[var(--status-warning)]">{text.shadowed.title}</div>
+            <div className="text-foreground">
+              {text.shadowed.body(skill.id)}{' '}
+              <button type="button" className="text-[var(--primary-text)] hover:underline" onClick={() => openSkillSettings(skill.id)}>{text.shadowed.link}</button>
+            </div>
+          </div>
+        ) : null}
+        <ReadmeSection view={view} text={text} locale={locale} />
       </div>
+
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{text.confirm.title(skill.displayName)}</DialogTitle>
+            <DialogDescription>{skill.removed ? text.confirm.removedBody : text.confirm.body}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>{text.confirm.cancel}</Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => {
+                setConfirming(false);
+                void uninstallSkill(skill, text);
+              }}
+            >
+              {text.confirm.uninstall}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SettingsPageLayout>
   );
+};
+
+/** The selected skill of the store's list (SkillStoreSidebar.tsx), with install, update and uninstall. */
+export const SkillStorePage: React.FC = () => {
+  const { locale } = useI18n();
+  const text = skillStoreText(locale);
+  const views = useSkillViews();
+  const selected = useSkillStore((state) => state.selected);
+  const offline = useSkillStore((state) => state.unreachable);
+  const view = shownOf(views, selected);
+  // Nothing to show until the list comes, or while the store cannot be reached and was never read; the list says which.
+  if (!view) return <SettingsPageLayout title={text.title} namedBySidebar>{null}</SettingsPageLayout>;
+  return <SkillDetail view={view} text={text} locale={locale} offline={offline} />;
 };
