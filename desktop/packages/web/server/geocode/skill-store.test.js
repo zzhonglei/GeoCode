@@ -12,10 +12,14 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
   const store = path.join(kernelDataDir(), 'skill-store');
   // What the fake jsdelivr and GitHub raw serve, by path, and every path asked for. A fault, by the start of the paths
   // it hits, makes a source break the file off partway ('broken'), answer with other content ('other'), or drop the
-  // connection ('reset').
+  // connection ('reset'). A hook runs as its path is asked, before the answer. READMEs are served by their path under a
+  // source, as <id>/manifest/<file>; catalogDown makes the catalog's source fail.
   const files = new Map();
+  const readmes = new Map();
   const asked = [];
   const faults = new Map();
+  const hooks = new Map();
+  let catalogDown = false;
   const faultOf = (url) => [...faults].find(([start]) => url.startsWith(start))?.[1];
   let catalog;
   let server;
@@ -23,9 +27,10 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
   let base;
   let api;
 
-  const skillOf = (version, packageFiles) => ({
-    id: 'thematic-map', displayName: 'Thematic Map', version, description: 'Maps.', author: 'GeoCode', tags: ['maps'],
-    license: 'MIT', deprecated: false, downloadCount: 3, packageFiles,
+  const skillOf = (version, packageFiles, id = 'thematic-map') => ({
+    id, displayName: 'Thematic Map', version, description: 'Maps.', author: 'GeoCode', tags: ['maps'],
+    license: 'MIT', deprecated: false, downloadCount: 3,
+    size: packageFiles.reduce((size, file) => size + (files.get(file.source)?.length ?? 0), 0), packageFiles,
   });
   const publish = (version, packageFiles) => {
     catalog = {
@@ -46,15 +51,22 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
   const listed = async () => (await (await fetch(api)).json()).skills[0];
   const install = () => fetch(`${api}/thematic-map`, { method: 'POST' });
   const read = (file) => fs.readFile(path.join(store, 'thematic-map', file), 'utf8');
+  const readme = (id, locale, cached = false) => fetch(`${api}/${id}/readme?locale=${locale}${cached ? '&cached=1' : ''}`);
+  const progress = async () => (await (await fetch(`${api}/progress`)).json()).progress;
 
   beforeAll(async () => {
-    server = http.createServer((req, res) => {
+    server = http.createServer(async (req, res) => {
       asked.push(req.url);
-      if (req.url === '/catalog.json') return res.end(JSON.stringify(catalog));
+      if (req.url === '/catalog.json') {
+        res.statusCode = catalogDown ? 500 : 200;
+        return res.end(catalogDown ? '' : JSON.stringify(catalog));
+      }
       const fault = faultOf(req.url);
       if (fault === 'reset') return req.socket.destroy();
-      const source = req.url.split('/').slice(3).join('/');
-      const body = files.get(source);
+      await hooks.get(req.url)?.();
+      const body = req.url.startsWith('/readme-')
+        ? readmes.get(req.url.split('/').slice(2).join('/'))
+        : files.get(req.url.split('/').slice(3).join('/'));
       if (body === undefined) {
         res.statusCode = 404;
         return res.end();
@@ -68,13 +80,22 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
     const app = express();
-    registerSkillStore(app, { catalogUrls: [`${base}/catalog.json`] });
+    registerSkillStore(app, { catalogUrls: [`${base}/catalog.json`], readmeBases: [`${base}/readme-raw`, `${base}/readme-jsd`] });
     shell = http.createServer(app);
     await new Promise((resolve) => shell.listen(0, '127.0.0.1', resolve));
     api = `http://127.0.0.1:${shell.address().port}/api/geocode/skill-store`;
   });
 
-  afterEach(() => faults.clear());
+  afterEach(() => {
+    faults.clear();
+    hooks.clear();
+  });
+
+  // Guards the window against showing a store never reached as one with no skills, or a README never read as none.
+  it('answers that nothing was read before, rather than an empty list', async () => {
+    expect((await fetch(`${api}?cached=1`)).status).toBe(404);
+    expect((await readme('thematic-map', 'en', true)).status).toBe(404);
+  });
 
   afterAll(async () => {
     await new Promise((resolve) => shell.close(resolve));
@@ -196,6 +217,18 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     catalog = kept;
   });
 
+  // Guards the list shown while the store cannot be reached: the catalog read last, which a catalog of another version
+  // read since did not replace, with what is installed now.
+  it('lists from the catalog read last when the store cannot be reached', async () => {
+    catalogDown = true;
+    expect((await fetch(api)).status).toBe(502);
+    const cached = await (await fetch(`${api}?cached=1`)).json();
+    catalogDown = false;
+
+    expect(cached.skills).toMatchObject([{ id: 'thematic-map', installedVersion: '1.0.6', downloadCount: 3 }]);
+    expect(Number.isNaN(Date.parse(cached.fetchedAt))).toBe(false);
+  });
+
   // Guards a skill taken out of the store: still read by the kernel, it must stay listed so it can be uninstalled.
   it('lists an installed skill the store no longer has, and uninstalls it', async () => {
     catalog = { ...catalog, skills: [] };
@@ -206,5 +239,52 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
 
     expect((await (await fetch(api)).json()).skills).toEqual([]);
     await expect(fs.access(path.join(store, 'thematic-map'))).rejects.toThrow();
+  });
+
+  // Guards the install's progress against counting a file twice when a source breaks it off and the next sends it whole.
+  it('takes back from the progress the bytes of a source that broke a file off', async () => {
+    const legend = published('scripts/legend.py', 'legend 7');
+    faults.set(`/raw/assets/${legend.source}`, 'broken');
+    catalog = { ...catalog, skills: [skillOf('1.0.0', [legend], 'legend-only')] };
+    let during;
+    hooks.set(`/jsd/assets/${legend.source}`, async () => {
+      during = (await progress())['legend-only'];
+    });
+
+    expect((await fetch(`${api}/legend-only`, { method: 'POST' })).status).toBe(200);
+
+    expect(during).toEqual({ done: 0, total: 'legend 7'.length });
+    expect(await progress()).toEqual({});
+  });
+
+  // Guards the README the window shows: in its language, else the English one, its relative images pointing into its
+  // folder on the source that answered and its links to GitHub's pages, which raw, serving no folder, cannot stand for,
+  // and code left as written.
+  it("reads a README in the window's language, else README.md, making its relative targets absolute", async () => {
+    const pages = 'https://github.com/zzhonglei/GeoCode-Release/blob/main/contributions';
+    readmes.set('contributions/thematic-map/manifest/README.md', '![map](images/map.png) [site](https://example.test/a) [boundaries](../../china-admin-boundaries)\n```\n![kept](images/kept.png)\n```\n<img src="images/b.png">');
+    faults.set('/readme-raw/', 'reset');
+
+    const english = await (await readme('thematic-map', 'zh-CN')).json();
+
+    expect(english.file).toBe('README.md');
+    expect(english.page).toBe(`${pages}/thematic-map/manifest/README.md`);
+    expect(english.markdown).toBe(`![map](${base}/readme-jsd/contributions/thematic-map/manifest/images/map.png) [site](https://example.test/a) [boundaries](${pages}/china-admin-boundaries)\n\`\`\`\n![kept](images/kept.png)\n\`\`\`\n<img src="${base}/readme-jsd/contributions/thematic-map/manifest/images/b.png">`);
+    readmes.set('contributions/thematic-map/manifest/README.zh-CN.md', '# 地图');
+    expect(await (await readme('thematic-map', 'zh-CN')).json()).toMatchObject({ file: 'README.zh-CN.md', markdown: '# 地图' });
+  });
+
+  // Guards what the window shows offline: the answer given last in its language, a skill found without a README told
+  // from one that could not be reached, which is never taken for missing.
+  it('answers from the READMEs read before when no source can be reached', async () => {
+    expect(await (await readme('pdf', 'en')).json()).toEqual({ file: null, markdown: null, page: null });
+    faults.set('/readme-', 'reset');
+
+    expect((await readme('thematic-map', 'zh-CN')).status).toBe(502);
+    expect((await readme('xlsx', 'en')).status).toBe(502);
+
+    expect(await (await readme('thematic-map', 'zh-CN', true)).json()).toMatchObject({ file: 'README.zh-CN.md', markdown: '# 地图' });
+    expect(await (await readme('pdf', 'en', true)).json()).toEqual({ file: null, markdown: null, page: null });
+    expect((await readme('xlsx', 'en', true)).status).toBe(404);
   });
 });
