@@ -12,7 +12,7 @@ GeoCode 自带一套装好常用地理包的 Python 环境。GeoAgent 处理数�
 
 ### 2.1 随应用分发,在用户电脑上就地安装
 
-环境的包,包括 Python 本身,都来自 conda-forge:它是地理 Python 生态的标准来源,GDAL 在这里是完整的一套,PyPI 上没有现成的安装包。不用 Anaconda 公司的 defaults 频道,它要商业授权。唯一的例外是制图工具 frykit,conda-forge 上没有,从 PyPI 取;它是纯 Python 的,依赖都来自 conda-forge,不带自己的底层库。核心的地理包取完整的版本,不为省空间删减功能,如 GDAL 带上 conda-forge 单独打包的驱动:删减出来的缺口,GeoAgent 遇到时很难自己补上。用得少的包由 GeoAgent 按需装进可写环境(第 2.2 节)。读写 Office 文件与 PDF 的包,以及 pandoc 与 qpdf 两个程序,也预装在内:Anthropic 的 docx、xlsx、pptx 与 pdf 技能把它们当作已经装好,其中 pandoc 与 qpdf 用 pip 装不上。这些技能还用 LibreOffice 渲染文档、重算公式,它不在 conda-forge 上,不随环境分发,用户自己装了、`PATH` 中找得到时照常使用。
+环境的包,包括 Python 本身,都来自 conda-forge:它是地理 Python 生态的标准来源,GDAL 在这里是完整的一套,PyPI 上没有现成的安装包。不用 Anaconda 公司的 defaults 频道,它要商业授权。唯一的例外是制图工具 frykit,conda-forge 上没有,从 PyPI 取;它是纯 Python 的,依赖都来自 conda-forge,不带自己的底层库。核心的地理包取完整的版本,不为省空间删减功能,如 GDAL 带上 conda-forge 单独打包的驱动:删减出来的缺口,GeoAgent 遇到时很难自己补上。用得少的包由 GeoAgent 按需装进可写环境(第 2.2 节)。Anthropic 的 docx、xlsx、pptx 与 pdf 技能要用的包,以及 pandoc 与 qpdf,也预装在内。
 
 包按锁定清单打进安装包,第一次启动时由 GeoEngine 在 GeoCode 的数据目录里就地安装,不联网。必须就地安装,因为 conda 的包在安装时把所在的位置写进一些文件,包括二进制文件,GDAL 靠它找驱动插件与数据,证书也靠它找到;装好再搬过来,这些位置就不对了。代价是安装包因此变大。
 
