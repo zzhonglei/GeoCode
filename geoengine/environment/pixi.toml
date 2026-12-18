@@ -83,6 +83,18 @@ openpyxl = "*"
 requests = "*"
 # Searching STAC catalogs of imagery, such as Planetary Computer and Earth Search.
 pystac-client = "*"
+# For Anthropic's docx, xlsx, pptx and pdf skills, which take these as installed. Not markitdown: it brings an ONNX
+# runtime and Azure's SDK.
+lxml = "*"
+defusedxml = "*"
+python-pptx = "*"
+pypdf = "*"
+pdfplumber = "*"
+pypdfium2 = "*"
+pdf2image = "*"
+reportlab = "*"
+pandoc = "*"
+qpdf = "*"
 
 # The one package from PyPI, as conda-forge has none: frykit's graticule ticks, scale bars, north arrows, frames and
 # insets for cartopy maps. A pure Python wheel whose dependencies all come from conda-forge above, so it brings no
