@@ -56,15 +56,10 @@ export type SkillStoreText = {
   };
   shadowed: { title: string; body: (id: string) => string; link: string };
   readme: {
-    latest: (file: string) => string;
-    checking: string;
-    copy: string;
-    english: string;
     none: string;
     noneWithSource: string;
     source: string;
     failed: string;
-    onGitHub: string;
   };
   confirm: { title: (name: string) => string; body: string; removedBody: string; cancel: string; uninstall: string };
   toast: { installed: (name: string) => string; updated: (name: string, version: string) => string; uninstalled: (name: string) => string };
@@ -134,15 +129,10 @@ const EN: SkillStoreText = {
     link: 'Show in Skills',
   },
   readme: {
-    latest: (file) => `${file} on GitHub`,
-    checking: 'Checking for a newer version…',
-    copy: 'Offline · showing the copy read last',
-    english: 'Not written in your language, so here it is in English',
     none: 'This skill has no introduction yet.',
     noneWithSource: 'This skill has no introduction here. Its own repository describes it.',
     source: 'Open its repository',
     failed: 'The introduction can’t be read right now. Check the network and try again.',
-    onGitHub: 'View on GitHub',
   },
   confirm: {
     title: (name) => `Uninstall “${name}”?`,
@@ -221,15 +211,10 @@ const ZH_CN: SkillStoreText = {
     link: '在“技能”页查看',
   },
   readme: {
-    latest: (file) => `GitHub 上的 ${file}`,
-    checking: '正在检查有没有更新的版本…',
-    copy: '暂时连不上 · 显示的是上次读到的介绍',
-    english: '没有简体中文版，下面是英文版',
     none: '这个技能还没有介绍。',
     noneWithSource: '这里没有它的介绍，可以到它的原仓库查看。',
     source: '打开原仓库',
     failed: '介绍暂时取不到，检查网络后重试。',
-    onGitHub: '在 GitHub 上查看',
   },
   confirm: {
     title: (name) => `卸载“${name}”？`,
@@ -308,15 +293,10 @@ const ZH_TW: SkillStoreText = {
     link: '在「Skills」頁查看',
   },
   readme: {
-    latest: (file) => `GitHub 上的 ${file}`,
-    checking: '正在檢查有沒有更新的版本…',
-    copy: '暫時連不上 · 顯示的是上次讀到的介紹',
-    english: '沒有繁體中文版，下面是英文版',
     none: '這個技能還沒有介紹。',
     noneWithSource: '這裡沒有它的介紹，可以到它的原倉庫查看。',
     source: '打開原倉庫',
     failed: '介紹暫時取不到，檢查網路後重試。',
-    onGitHub: '在 GitHub 上查看',
   },
   confirm: {
     title: (name) => `解除安裝「${name}」？`,

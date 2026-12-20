@@ -36,8 +36,8 @@ const readmeFolder = (id: string) => `contributions/${id}/manifest/`;
 
 const SKILL_ID = /^[a-z][a-z0-9-]*[a-z0-9]$/;
 
-// A window language, as a README in it is named: README.zh-CN.md. README.md is the English one, which the window says
-// it shows in place of one in its language (ReadmeSection in ui/src/geocode/skills/SkillStorePage.tsx).
+// A window language, as a README in it is named: README.zh-CN.md. README.md is the English one, shown in place of one in
+// the window's language.
 const LOCALE = /^[a-z]{2}(?:-[A-Z]{2})?$/;
 
 // Only this version of the catalog is read; any other is a catalog this app was not written for.

@@ -123,19 +123,8 @@ const ReadmeSection: React.FC<{ view: SkillView; text: SkillStoreText; locale: L
   const loadReadme = useSkillStore((state) => state.loadReadme);
   const body = readmeBody(readme);
   const file = readme?.read ? readme.file : null;
-  const origin = !readme?.read ? '' : readme.checking ? text.readme.checking : readme.latest ? (file ? text.readme.latest(file) : '') : text.readme.copy;
-  const english = file === 'README.md' && locale !== 'en' ? text.readme.english : '';
-  const line = [origin, english].filter(Boolean).join(' · ');
   return (
     <section className="border-t border-[var(--interactive-border)] pt-4">
-      <div className="typography-micro mb-3 flex h-[1.25rem] items-center justify-between gap-3 text-muted-foreground">
-        <span key={line} className={cn('min-w-0 truncate', ENTER)}>{line}</span>
-        {readme?.read && readme.page ? (
-          <a className="shrink-0 hover:text-foreground hover:underline" href={readme.page} target="_blank" rel="noreferrer">
-            {text.readme.onGitHub}
-          </a>
-        ) : null}
-      </div>
       {body === 'loading' ? (
         <div className="flex flex-col gap-2.5 pt-1" aria-busy>
           <div className="oc-tile h-[1.125rem] w-2/5 rounded" />
@@ -185,6 +174,11 @@ const SkillDetail: React.FC<{ view: SkillView; text: SkillStoreText; locale: Loc
     text.pill.downloads(skill.downloadCount),
     text.pill.license(skill.license),
   ];
+  // The skill's page: its README on GitHub, or else the repository it was taken from, which GeoCode-Release's
+  // validate-skill.mjs checks is an http(s) URL.
+  const readmePage = useSkillStore((store) => store.readmes[readmeKey(skill.id, locale)]?.page);
+  const page = skill.removed ? null : readmePage ?? skill.sourceUrl ?? null;
+  const host = page ? new URL(page).hostname.replace(/^www\./, '') : '';
 
   return (
     <SettingsPageLayout
@@ -222,6 +216,18 @@ const SkillDetail: React.FC<{ view: SkillView; text: SkillStoreText; locale: Loc
         {pills.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {pills.map((pill) => <span key={pill} className="oc-tile typography-micro rounded-[5px] px-2 py-0.5 text-muted-foreground">{pill}</span>)}
+            {page ? (
+              <a
+                key={page}
+                href={page}
+                target="_blank"
+                rel="noreferrer"
+                className={cn('oc-tile typography-micro inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 text-muted-foreground hover:text-foreground', ENTER)}
+              >
+                {host === 'github.com' ? 'GitHub' : host}
+                <Icon name="external-link" className="size-3" />
+              </a>
+            ) : null}
           </div>
         ) : null}
         {shadowed ? (
