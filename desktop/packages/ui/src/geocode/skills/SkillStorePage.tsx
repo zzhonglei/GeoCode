@@ -95,12 +95,13 @@ const StatusBar: React.FC<{ view: SkillView; text: SkillStoreText; offline: bool
   );
 };
 
-// Images standing alone in a paragraph, as a figure or a screenshot, keep one shape whether loaded, loading or failed,
-// so what follows does not move; inline ones, as badges, keep theirs. The failed label is upstream's, inside a link to
-// the image when it is remote (MediaLabel in components/chat/markdown/MarkdownMedia.tsx); the box is the background of
-// .oc-tile in styles/design-system.css, which a variant cannot apply as a class.
+// Images standing alone in a paragraph, as a figure or a screenshot, take a 16:9 box while loading or failed, so what
+// follows moves at most once, and their own shape once loaded, since a README's figure may be of any shape; inline ones,
+// as badges, keep theirs. The failed label is upstream's, inside a link to the image when it is remote (MediaLabel in
+// components/chat/markdown/MarkdownMedia.tsx); the box is the background of .oc-tile in styles/design-system.css, which
+// a variant cannot apply as a class.
 const README_FIGURES = [
-  '[&_p>img:only-child]:block [&_p>img:only-child]:aspect-video [&_p>img:only-child]:w-full [&_p>img:only-child]:rounded-lg',
+  '[&_p>img:only-child]:block [&_p>img:only-child]:aspect-[auto_16/9] [&_p>img:only-child]:w-full [&_p>img:only-child]:rounded-lg',
   '[&_p>img:only-child]:object-contain [&_p>img:only-child]:bg-[color-mix(in_srgb,var(--foreground)_var(--oc-tile-tone),transparent)]',
   '[&_p>[data-oc-media-state=failed]:only-child]:flex [&_p>[data-oc-media-state=failed]:only-child]:aspect-video',
   '[&_p>[data-oc-media-state=failed]:only-child]:w-full [&_p>[data-oc-media-state=failed]:only-child]:items-center',
