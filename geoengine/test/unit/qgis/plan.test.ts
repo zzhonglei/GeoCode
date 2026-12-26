@@ -185,6 +185,23 @@ test("an output that would overwrite takes the first free name, a folder holding
   }
 })
 
+// A stopped launch must not remove a directory another process swapped in at the same path.
+test("undoing output folder creation leaves an empty replacement alone", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
+  try {
+    const folder = path.join(directory, "tiles")
+    const moved = path.join(directory, "moved")
+    const request = { algorithm: "native:tilesxyzdirectory", parameters: { OUTPUT_DIRECTORY: folder } }
+    const undo = await Plan.folders(located(request).slots)
+    await fs.rename(folder, moved)
+    await fs.mkdir(folder)
+    await undo()
+    assert.deepEqual((await fs.readdir(directory)).sort(), ["moved", "tiles"])
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true })
+  }
+})
+
 // Guards against a failed run leaving half-written folders behind, against taking with them what was there before it,
 // and against a GeoPackage it added a table to, which may hold another run's too, being removed or left unsaid.
 test("a run that does not finish loses the folders it made, nothing that was there, and tells of its GeoPackages", async () => {

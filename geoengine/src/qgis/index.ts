@@ -525,7 +525,6 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         if (over !== undefined) return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(over) })
         // What is there before it runs, which a run that does not finish leaves alone; asked before folders are made.
         const before = yield* Effect.promise(() => Plan.present(located.slots))
-        yield* Effect.promise(() => Plan.folders(located.slots))
         return yield* execute(runtime, current, params, located.algorithm, located.slots, before, context)
       }).pipe(
         Effect.ensuring(
@@ -857,11 +856,15 @@ function execute(
     pending[stream] = ""
   }
 
-  return runtime
+  // Before either stream reports the start, files that appeared while loading belong to another writer.
+  const begun = () => running.stdout || running.stderr
+  const run = runtime
     .run({
       ...python(install, Python.RUN, {
         algorithm: params.algorithm,
         parameters: params.parameters,
+        files: Plan.outputParts(slots),
+        folders: Plan.outputFolders(slots),
         tables: Plan.outputTables(slots),
         inputs: [...new Set(slots.filter((slot) => !slot.parameter.destination).map((slot) => slot.file))],
       }),
@@ -887,14 +890,14 @@ function execute(
           }
           if (result.reason === "abort") {
             // A stop can land after QGIS reported success, while it closes down; what it wrote is then whole.
-            const left = outcome?.ok ? [] : yield* Effect.promise(() => Plan.discard(slots, before))
+            const left = outcome?.ok || !begun() ? [] : yield* Effect.promise(() => Plan.discard(slots, before))
             return yield* new Engine.Failure({ code: "cancelled", message: Plan.cancelled(left), details })
           }
           if (outcome?.ok) {
             const outputs = (outcome.outputs ?? {}) as Record<string, unknown>
             return { ending: Plan.finished(result.durationMs, outputs) }
           }
-          const left = yield* Effect.promise(() => Plan.discard(slots, before))
+          const left = begun() ? yield* Effect.promise(() => Plan.discard(slots, before)) : []
           if (!outcome) {
             const ending = result.signal ? `signal ${result.signal}` : `code ${result.code}`
             const message = `QGIS's Python exited with ${ending} before reporting a result`
@@ -915,6 +918,12 @@ function execute(
         }),
       ),
     )
+
+  return Effect.acquireUseRelease(
+    Effect.promise(() => Plan.folders(slots)),
+    () => run,
+    (undo) => (begun() || outcome?.ok ? Effect.void : Effect.promise(undo)),
+  )
 }
 
 function tail(text: string) {

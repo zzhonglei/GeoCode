@@ -2,6 +2,7 @@ export * as Plan from "./plan.ts"
 
 import { createHash } from "node:crypto"
 import fsp from "node:fs/promises"
+import type { BigIntStats } from "node:fs"
 import path from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { Catalog } from "./catalog.ts"
@@ -300,19 +301,47 @@ export const plan = (
 /**
  * Makes the output folders that are not there, and the folders output files go into: some algorithms, as gdal:retile,
  * fail on a missing output folder, as a numbered one is, and QGIS makes none for a file it writes.
+ * Returns the cleanup for a launch that ends before the algorithm starts.
  */
-export const folders = (found: readonly Slot[]) =>
-  Promise.all(
-    found
-      .filter((slot) => slot.parameter.destination)
-      .map((slot) => (slot.parameter.type === "folderDestination" ? slot.file : path.dirname(slot.file)))
-      // One that cannot be made, the algorithm reports.
-      .map((folder) => fsp.mkdir(folder, { recursive: true }).catch(() => {})),
-  )
+export const folders = async (found: readonly Slot[]) => {
+  const created = new Map<string, BigIntStats>()
+  for (const slot of found) {
+    if (!slot.parameter.destination) continue
+    // A parent may be shared. Only a successful, non-recursive mkdir claims the destination itself.
+    await fsp.mkdir(path.dirname(slot.file), { recursive: true }).catch(() => {})
+    if (slot.parameter.type !== "folderDestination") continue
+    try {
+      await fsp.mkdir(slot.file)
+      created.set(slot.file, await fsp.lstat(slot.file, { bigint: true }))
+    } catch {
+      // An existing folder is not ours. QGIS reports a folder it cannot use.
+    }
+  }
+
+  // If QGIS never began, even a single new entry belongs to someone else. rmdir also checks emptiness
+  // at removal time, and the identity check leaves a replacement at the same path alone.
+  return async () => {
+    for (const [folder, original] of created) {
+      const current = await fsp.lstat(folder, { bigint: true }).catch(() => undefined)
+      if (
+        !current?.isDirectory() ||
+        current.dev !== original.dev ||
+        current.ino !== original.ino ||
+        current.birthtimeNs !== original.birthtimeNs
+      ) {
+        continue
+      }
+      await fsp.rmdir(folder).catch(() => {})
+    }
+  }
+}
+
+/** The file and each sidecar an algorithm must find free before it starts writing. */
+export const outputParts = (found: readonly Slot[]) => outputFiles(found).flatMap(made)
 
 /** Which of the files and output folders a run's outputs write, and what those folders hold, are there already. */
 export const present = async (found: readonly Slot[]) => {
-  const paths = [...outputFiles(found).flatMap(made), ...outputFolders(found)]
+  const paths = [...outputParts(found), ...outputFolders(found)]
   const there = await Promise.all(paths.map(exists))
   const held = await Promise.all(outputFolders(found).map(entries))
   return new Set([...paths.filter((_, index) => there[index]), ...held.flat()])
@@ -570,7 +599,7 @@ function outputFiles(found: readonly Slot[]) {
   return found.filter((slot) => renamable(slot) && !slot.before.startsWith("ogr:")).map((slot) => slot.file)
 }
 
-function outputFolders(found: readonly Slot[]) {
+export function outputFolders(found: readonly Slot[]) {
   return found.filter((slot) => slot.parameter.type === "folderDestination").map((slot) => slot.file)
 }
 
