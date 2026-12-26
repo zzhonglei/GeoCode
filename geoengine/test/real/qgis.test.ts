@@ -4,6 +4,7 @@ import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { test } from "node:test"
 import { Macos } from "../../src/qgis/macos.ts"
 import { Python } from "../../src/qgis/python.ts"
@@ -34,6 +35,44 @@ for (const { app } of found.filter((each) => !each.located)) {
 }
 
 for (const app of apps) {
+  test(`QGIS at ${app} leaves a GeoPackage table that appeared while the run waited for approval alone`, async () => {
+    const engine = await start(app)
+    try {
+      assert.equal((await engine.settled(150000)).status, "ready")
+      const input = path.join(engine.directory, "point.geojson")
+      const file = path.join(engine.directory, "roads.gpkg")
+      await fs.writeFile(input, JSON.stringify({ type: "Point", coordinates: [1, 1] }))
+      const algorithm = "native:buffer"
+      const parameters = { INPUT: input, DISTANCE: 0.01, OUTPUT: 'ogr:dbname=roads.gpkg table="roads" (geom)' }
+      const prepared = await engine.request({ algorithm, parameters, files: [input, file] }, 120000, "qgis.prepare")
+      assert.ok(prepared.ok, JSON.stringify(prepared))
+      const { plan } = prepared.result as { plan: { parameters: Record<string, unknown> } }
+      assert.ok(plan, JSON.stringify(prepared))
+
+      // A second writer creates the layer that QGIS would otherwise replace without warning.
+      const other = await engine.request(
+        { algorithm, parameters: { INPUT: input, DISTANCE: 0.02, OUTPUT: file } },
+        120000,
+      )
+      assert.ok(other.ok, JSON.stringify(other))
+      // A rejected run must leave no SQLite sidecars even when the new file uses WAL mode.
+      const db = new DatabaseSync(file)
+      try {
+        assert.equal(db.prepare("PRAGMA journal_mode=WAL").get()?.journal_mode, "wal")
+      } finally {
+        db.close()
+      }
+      assert.ok(!existsSync(file + "-wal") && !existsSync(file + "-shm"))
+      const before = await fs.readFile(file)
+      const run = await engine.request({ algorithm, parameters: plan.parameters }, 120000)
+      assert.ok(!run.ok && run.error.code === "taken", JSON.stringify(run))
+      assert.ok(before.equals(await fs.readFile(file)))
+      assert.ok(!existsSync(file + "-wal") && !existsSync(file + "-shm"))
+    } finally {
+      await engine.stop()
+    }
+  })
+
   test(`QGIS at ${app} gets ready and runs a built-in algorithm on Chinese paths and values`, async () => {
     const engine = await start(app)
     // Guards against a request reaching QGIS's Python changed: quotes and backslashes are escapes in the program it

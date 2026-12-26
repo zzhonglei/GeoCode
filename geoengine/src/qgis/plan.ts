@@ -352,14 +352,19 @@ export const discard = async (found: readonly Slot[], before: ReadonlySet<string
 
 /**
  * The first output something is there for now, as numbering finds it: the run was numbered before the user was asked,
- * and another program may have saved there meanwhile. A table added to a GeoPackage is not looked for, which only QGIS
- * lists.
+ * and another program may have saved there meanwhile. GeoPackage tables are checked inside the QGIS process.
  */
 export const taken = async (found: readonly Slot[]) => {
   for (const file of outputFiles(found)) if (await occupied(file, new Set())) return file
   for (const folder of outputFolders(found)) if (await filled(folder, new Set())) return folder
   return undefined
 }
+
+/** The layers QGIS would replace even if they appeared after numbering. */
+export const outputTables = (found: readonly Slot[]) =>
+  databases(found)
+    .filter((slot) => slot.file.toLowerCase().endsWith(".gpkg"))
+    .map((slot) => ({ file: slot.file, name: tableOf(slot).name }))
 
 export const takenWhileAsked = (output: string) =>
   `${output} was taken while the run waited for approval, so nothing was run. Run it again to get a free name.`

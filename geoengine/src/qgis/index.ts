@@ -809,7 +809,11 @@ function execute(
 
   return runtime
     .run({
-      ...python(install, Python.RUN, { algorithm: params.algorithm, parameters: params.parameters }),
+      ...python(install, Python.RUN, {
+        algorithm: params.algorithm,
+        parameters: params.parameters,
+        tables: Plan.outputTables(slots),
+      }),
       cwd: params.cwd,
       delivery: { mode: "incremental", source: "all", onChunk },
       // The caller ends a run: how long one may take, only GeoAgent can judge.
@@ -823,6 +827,13 @@ function execute(
           if (pending.stdout) line(pending.stdout, "stdout")
           if (pending.stderr) line(pending.stderr, "stderr")
           const details = { stderr, output: noise }
+          // The check precedes the algorithm. Nothing at the destination belongs to this run yet.
+          if (outcome?.stage === "taken" && outcome.error) {
+            return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(outcome.error) })
+          }
+          if (outcome?.stage === "check" && outcome.error) {
+            return yield* new Engine.Failure({ code: "check-failed", message: outcome.error, details })
+          }
           if (result.reason === "abort") {
             // A stop can land after QGIS reported success, while it closes down; what it wrote is then whole.
             if (!outcome?.ok) yield* Effect.promise(() => Plan.discard(slots, before))
