@@ -103,6 +103,28 @@ export const substitute = (
   return { parameters: next, slots: placed }
 }
 
+/**
+ * QGIS runs gdal_calc.bat on Windows, where %NAME% can expand even in a quoted path. Its launcher
+ * can set variables GeoEngine does not have. Check virtual sources too: /vsizip/ names no file
+ * for the kernel to resolve, but still reaches the command interpreter.
+ */
+export function rasterPathError(
+  algorithm: Catalog.Algorithm,
+  parameters: Request["parameters"],
+  platform: NodeJS.Platform,
+) {
+  if (platform !== "win32" || algorithm.id !== "gdal:rastercalculator") return
+  for (const parameter of algorithm.parameters) {
+    if (!parameter.destination && parameter.type !== "raster") continue
+    const value = parameters[parameter.name]
+    const values = Array.isArray(value) ? value : [value]
+    // Keep percentages in separate path components and ranges such as "10% to 90%".
+    if (values.some((item) => typeof item === "string" && /%[^\s%/\\][^%/\\]*%/.test(item))) {
+      return "Use paths without environment variable references for the GDAL raster calculator on Windows."
+    }
+  }
+}
+
 /** What the data must be asked before a run: the layers whose geometry is not declared, the GeoPackages added to. */
 export const survey = (found: readonly Slot[]) => {
   const layers = found.filter(surveyed)
