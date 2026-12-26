@@ -307,6 +307,45 @@ context = dataobjects.createContext(feedback)
 context.setEllipsoid("EPSG:7030")
 
 
+def open_sources(parameters):
+    from qgis.core import Qgis, QgsApplication, QgsProcessing, QgsVectorLayer
+    from qgis.PyQt.QtCore import QFileInfo
+
+    algorithm = QgsApplication.processingRegistry().algorithmById(request["algorithm"])
+    if algorithm is None or not hasattr(QgsVectorLayer.LayerOptions(), "forceReadOnly"):
+        return
+
+    def opened(value):
+        if not isinstance(value, str):
+            return value
+        file = value.partition("|")[0]
+        if not file.lower().endswith(".gpkg") or not os.path.isfile(file):
+            return value
+        # Opening by name lets QGIS try write access and switch the database out of WAL mode when it closes.
+        # Keep QGIS's layer name and URI options, including the chosen table and subset.
+        options = QgsVectorLayer.LayerOptions(context.transformContext())
+        options.forceReadOnly = True
+        options.loadDefaultStyle = False
+        options.skipCrsValidation = True
+        layer = QgsVectorLayer(value, QFileInfo(file).baseName(), "ogr", options)
+        return layer if layer.isValid() else value
+
+    for parameter in algorithm.parameterDefinitions():
+        name = parameter.name()
+        # A feature source is for reading. A vector layer parameter can instead be the target of an in-place edit.
+        if name not in parameters:
+            continue
+        if parameter.type() == "source":
+            parameters[name] = opened(parameters[name])
+        elif parameter.type() == "multilayer":
+            # QGIS moved the layer types to Qgis.ProcessingSourceType.
+            kind = getattr(Qgis, "ProcessingSourceType", None)
+            vector = kind.Vector if kind else QgsProcessing.TypeVector
+            if parameter.layerType() == vector:
+                value = parameters[name]
+                parameters[name] = [opened(item) for item in value] if isinstance(value, list) else opened(value)
+
+
 def failed(error):
     if error not in reported_errors:
         emit({"type": "message", "level": "error", "text": error})
@@ -316,6 +355,7 @@ def failed(error):
 try:
     from qgis.core import QgsMapLayer
 
+    open_sources(request["parameters"])
     # From here, whatever the process writes is the algorithm's; on each stream, which keep no order between them.
     emit({"type": "begin"})
     sys.stderr.write(MARKER + json.dumps({"type": "begin"}) + "\n")

@@ -4,6 +4,7 @@ import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { test } from "node:test"
 import { Macos } from "../../src/qgis/macos.ts"
 import { Python } from "../../src/qgis/python.ts"
@@ -231,6 +232,56 @@ for (const app of apps) {
       if (inherited === undefined) delete process.env.TMPDIR
       else process.env.TMPDIR = inherited
       await fs.rm(temporary, { recursive: true, force: true })
+    }
+  })
+
+  test(`QGIS at ${app} reads a GeoPackage without changing its journal mode`, async () => {
+    const engine = await start(app)
+    try {
+      assert.equal((await engine.settled(150000)).status, "ready")
+      const input = path.join(engine.directory, "point.geojson")
+      const source = path.join(engine.directory, "source.gpkg")
+      const output = path.join(engine.directory, "result.gpkg")
+      await fs.writeFile(input, JSON.stringify({ type: "Point", coordinates: [1, 1] }))
+      const buffer = (INPUT: string, OUTPUT: string) =>
+        engine.request({ algorithm: "native:buffer", parameters: { INPUT, DISTANCE: 0.01, OUTPUT } }, 120000)
+      const first = await buffer(input, source)
+      assert.ok(first.ok, JSON.stringify(first))
+
+      // A closed database has no WAL left to guard, but QGIS can still switch its header back to rollback mode.
+      const db = new DatabaseSync(source)
+      try {
+        assert.equal(db.prepare("PRAGMA journal_mode=WAL").get()?.journal_mode, "wal")
+      } finally {
+        db.close()
+      }
+      const before = await fs.readFile(source)
+      assert.ok(!existsSync(source + "-wal"))
+      const second = await buffer(source, output)
+      assert.ok(second.ok && existsSync(output), JSON.stringify(second))
+      assert.ok(before.equals(await fs.readFile(source)))
+      assert.ok(!existsSync(source + "-wal") && !existsSync(source + "-shm"))
+
+      const copy = path.join(engine.directory, "copy.gpkg")
+      const merged = path.join(engine.directory, "merged.gpkg")
+      await fs.copyFile(source, copy)
+      const merge = await engine.request(
+        { algorithm: "native:mergevectorlayers", parameters: { LAYERS: [source, copy], OUTPUT: merged } },
+        120000,
+      )
+      assert.ok(merge.ok, JSON.stringify(merge))
+      const result = new DatabaseSync(merged, { readOnly: true })
+      try {
+        assert.equal(result.prepare("SELECT count(*) AS n FROM merged").get()?.n, 2)
+      } finally {
+        result.close()
+      }
+      for (const file of [source, copy]) {
+        assert.ok(before.equals(await fs.readFile(file)))
+        assert.ok(!existsSync(file + "-wal") && !existsSync(file + "-shm"))
+      }
+    } finally {
+      await engine.stop()
     }
   })
 
