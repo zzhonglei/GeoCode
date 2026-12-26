@@ -15,10 +15,11 @@ test(
       const ready = await engine.settled()
       assert.ok(ready.status === "ready")
       const script = 'import os\nprint("中文", os.getcwd())\nprint(ee.Number(1).getInfo())'
-      const id = engine.send({ script, cwd: engine.directory })
+      // Windows may give the runner a short TEMP path. Ask Python to enter the same long path we compare.
+      const cwd = await fs.realpath(engine.directory)
+      const id = engine.send({ script, cwd })
       const done = result(await engine.response(id))
       assert.equal(done.outcome, "finished")
-      const cwd = await fs.realpath(engine.directory)
       assert.equal(done.output, `中文 ${cwd}\n1\n`)
       assert.doesNotMatch(done.output, /Earth Engine|__GEOCODE_GEE__/)
       // Guards against the tool row's log losing or adding to what the answer has.
