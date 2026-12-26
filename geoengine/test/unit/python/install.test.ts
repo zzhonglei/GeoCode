@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
+import { once } from "node:events"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
@@ -285,3 +286,60 @@ test("a missing bundle fails, and leaves the data directory alone", async () => 
     await fs.rm(directory, { recursive: true, force: true })
   }
 })
+
+test(
+  "an exclusively held Windows base interpreter leaves the working environment alone",
+  { skip: process.platform !== "win32", timeout: 30000 },
+  async () => {
+    const directory = await temporary()
+    try {
+      const where = Environment.layout(path.join(directory, "data"))
+      const bundled = path.join(directory, "bundle")
+      await fs.mkdir(bundled)
+      await fs.writeFile(
+        path.join(bundled, "python.json"),
+        JSON.stringify({ id: "one", python: "3.13.16", packages: 1 }),
+      )
+      await fs.mkdir(where.base, { recursive: true })
+      await fs.writeFile(where.marker, JSON.stringify({ id: "one" }))
+      await fs.writeFile(where.basePython, "")
+      // When pip is missing, rebuilding the working environment would first delete the user's packages.
+      await fs.mkdir(path.dirname(where.envPython), { recursive: true })
+      await fs.writeFile(where.envPython, "")
+      await fs.writeFile(path.join(where.env, "pyvenv.cfg"), "include-system-site-packages = true\n")
+      const own = path.join(where.env, "installed-by-the-user.txt")
+      await fs.writeFile(own, "keep")
+
+      const lock = spawn(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:LOCK_FILE,'Open','Read','None'); " +
+            "try { [Console]::WriteLine('ready'); [void][Console]::ReadLine() } finally { $f.Dispose() }",
+        ],
+        { env: { ...process.env, LOCK_FILE: where.basePython }, windowsHide: true },
+      )
+      const ended = once(lock, "exit")
+      try {
+        const [line] = await Promise.race([once(lock.stdout, "data"), ended])
+        assert.equal(String(line).trim(), "ready")
+        const { last, states } = await settle(directory, bundled)
+        assert.equal(last.status, "failed")
+        assert.deepEqual(
+          { creating: steps(states).includes("creating"), preserved: await exists(own) },
+          {
+            creating: false,
+            preserved: true,
+          },
+        )
+      } finally {
+        lock.stdin.end()
+        await ended
+      }
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  },
+)

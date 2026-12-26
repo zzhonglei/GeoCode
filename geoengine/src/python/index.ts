@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto"
 import fs from "node:fs"
 import fsp from "node:fs/promises"
 import path from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { Data, type Duration, Effect, Exit, Schema } from "effect"
 import { Bundled } from "../bundled.ts"
@@ -609,12 +610,30 @@ const missing = (error: NodeJS.ErrnoException) => {
   throw error
 }
 
+// An exclusive Windows handle lets a name be found but stops the program starting. A brief scan can finish
+// between attempts. Only a missing file warrants replacing the environment and the user's installed packages.
+async function available(file: string, windows = WINDOWS) {
+  if (!windows) return fs.existsSync(file)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const handle = await fsp.open(file, "r")
+      await handle.close()
+      return true
+    } catch (error) {
+      const failure = error as NodeJS.ErrnoException
+      if (failure.code === "ENOENT") return false
+      if (failure.code !== "EBUSY" || attempt >= 3) throw error
+      await delay(50 * (attempt + 1))
+    }
+  }
+}
+
 /** The base environment of this bundle is in place: its marker says so, and its interpreter is there. */
 async function installed(where: ReturnType<typeof layout>, id: string) {
   const text = await fsp.readFile(where.marker, "utf-8").catch(missing)
   const marker = text === undefined ? undefined : decodeMarker(text)
   if (marker === undefined || Exit.isFailure(marker)) return false
-  return marker.value.id === id && fs.existsSync(where.basePython)
+  return marker.value.id === id && (await available(where.basePython))
 }
 
 /**
@@ -626,8 +645,8 @@ async function made(where: ReturnType<typeof layout>) {
   const config = (await fsp.readFile(path.join(where.env, "pyvenv.cfg"), "utf-8").catch(missing)) ?? ""
   return (
     /^include-system-site-packages = true\r?$/m.test(config) &&
-    fs.existsSync(where.envPython) &&
-    fs.existsSync(where.envPip)
+    (await available(where.envPython)) &&
+    (await available(where.envPip))
   )
 }
 
