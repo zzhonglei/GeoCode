@@ -416,7 +416,9 @@ const stubbedPython = async (directory: string, raised: readonly Flag[] = []) =>
   }
   await fs.mkdir(path.join(stubs, "flags"), { recursive: true })
   for (const flag of raised) await fs.writeFile(path.join(stubs, "flags", flag), "")
-  return pythonWith(path.join(directory, "python"), python3!, [stubs, SOURCE])
+  // The configuration test runs even without Python. It never needs to launch the interpreter.
+  const file = path.join(directory, "python")
+  return python3 ? pythonWith(file, python3, [stubs, SOURCE]) : file
 }
 
 export const raise = (directory: string, flag: Flag) => fs.writeFile(path.join(directory, "stubs", "flags", flag), "")

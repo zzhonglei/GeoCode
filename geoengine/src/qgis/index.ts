@@ -412,6 +412,8 @@ export const capability: Engine.Capability = Effect.gen(function* () {
    */
   const reservations = new Map<string, number>()
   const numbering = yield* Semaphore.make(1)
+  // Different tables can still race to create the same GeoPackage. Hold its file through the final check and cleanup.
+  const inUse = new Map<string, Deferred.Deferred<void>>()
 
   const reserved = () => {
     const now = Date.now()
@@ -496,8 +498,24 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       }
       // The names it holds are kept while it runs, however long, and let go however it ends, refused here included.
       const claims = Plan.claims(located.slots)
+      const packages = yield* Effect.promise(() => sharedPackages(located.slots, process.platform))
+      const done = yield* Deferred.make<void>()
       for (const key of claims) reservations.set(key, Number.POSITIVE_INFINITY)
       return yield* Effect.gen(function* () {
+        // Take all files together so two runs naming them in opposite orders never wait on one another.
+        let queued = false
+        while (true) {
+          const pending = packages.map((file) => inUse.get(file)).find((writer) => writer !== undefined)
+          if (!pending) break
+          // The kernel counts silence from the call. Keep it alive without reporting that QGIS has begun.
+          queued = true
+          context.progress({ queued: true })
+          yield* Effect.raceFirst(Deferred.await(pending), cancelled(context.signal)).pipe(
+            Effect.timeoutOption("30 seconds"),
+          )
+        }
+        if (queued) context.progress({ queued: false })
+        for (const file of packages) inUse.set(file, done)
         // Checked here, or a missing one reads as a missing interpreter.
         const cwd = params.cwd
         if (cwd !== undefined && !(yield* Effect.promise(() => isDirectory(cwd)))) {
@@ -511,8 +529,10 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         return yield* execute(runtime, current, params, located.algorithm, located.slots, before, context)
       }).pipe(
         Effect.ensuring(
-          Effect.sync(() => {
+          Effect.gen(function* () {
+            for (const file of packages) if (inUse.get(file) === done) inUse.delete(file)
             for (const key of claims) reservations.delete(key)
+            yield* Deferred.succeed(done, undefined)
           }),
         ),
       )
@@ -665,6 +685,36 @@ function list(runtime: Runtime.Interface, install: Ready) {
     )
 }
 
+// QGIS creates empty journals even for a read of a closed WAL database. On Windows, overlapping
+// readers can keep each other from removing those files. A WAL already holding edits must stay.
+async function createsJournal(file: string) {
+  const log = await fsp.stat(file + "-wal").catch(() => undefined)
+  if (log?.size) return false
+  try {
+    const db = await fsp.open(file, "r")
+    try {
+      // SQLite's write and read versions at offsets 18 and 19 are both 2 in WAL mode.
+      const { buffer } = await db.read(Buffer.alloc(20), 0, 20, 0)
+      return buffer.toString("ascii", 0, 16) === "SQLite format 3\0" && buffer[18] === 2 && buffer[19] === 2
+    } finally {
+      await db.close()
+    }
+  } catch {
+    // Take a turn if the file was busy. QGIS will report a file it still cannot read.
+    return true
+  }
+}
+
+async function sharedPackages(slots: readonly Plan.Slot[], platform: NodeJS.Platform) {
+  const paths = new Set<string>()
+  for (const slot of slots) {
+    const key = path.normalize(slot.file).toLowerCase()
+    if (!key.endsWith(".gpkg") || paths.has(key)) continue
+    if (slot.parameter.destination || (platform === "win32" && (await createsJournal(slot.file)))) paths.add(key)
+  }
+  return [...paths]
+}
+
 async function isDirectory(target: string) {
   return fsp.stat(target).then(
     (stats) => stats.isDirectory(),
@@ -809,7 +859,12 @@ function execute(
 
   return runtime
     .run({
-      ...python(install, Python.RUN, { algorithm: params.algorithm, parameters: params.parameters }),
+      ...python(install, Python.RUN, {
+        algorithm: params.algorithm,
+        parameters: params.parameters,
+        tables: Plan.outputTables(slots),
+        inputs: [...new Set(slots.filter((slot) => !slot.parameter.destination).map((slot) => slot.file))],
+      }),
       cwd: params.cwd,
       delivery: { mode: "incremental", source: "all", onChunk },
       // The caller ends a run: how long one may take, only GeoAgent can judge.
@@ -823,10 +878,17 @@ function execute(
           if (pending.stdout) line(pending.stdout, "stdout")
           if (pending.stderr) line(pending.stderr, "stderr")
           const details = { stderr, output: noise }
+          // The check precedes the algorithm. Nothing at the destination belongs to this run yet.
+          if (outcome?.stage === "taken" && outcome.error) {
+            return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(outcome.error) })
+          }
+          if (outcome?.stage === "check" && outcome.error) {
+            return yield* new Engine.Failure({ code: "check-failed", message: outcome.error, details })
+          }
           if (result.reason === "abort") {
             // A stop can land after QGIS reported success, while it closes down; what it wrote is then whole.
-            if (!outcome?.ok) yield* Effect.promise(() => Plan.discard(slots, before))
-            return yield* new Engine.Failure({ code: "cancelled", message: "the run was cancelled", details })
+            const left = outcome?.ok ? [] : yield* Effect.promise(() => Plan.discard(slots, before))
+            return yield* new Engine.Failure({ code: "cancelled", message: Plan.cancelled(left), details })
           }
           if (outcome?.ok) {
             const outputs = (outcome.outputs ?? {}) as Record<string, unknown>

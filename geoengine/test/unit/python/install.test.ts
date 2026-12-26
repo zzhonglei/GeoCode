@@ -1,10 +1,11 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
+import { once } from "node:events"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
-import { python3 } from "../../support/common.ts"
+import { shellPython } from "../../support/common.ts"
 import { PACKAGES, bundle, calls, exists, settle, steps, temporary } from "../../support/python.ts"
 
 /** In order: a folder's listing is not in one on every file system. */
@@ -12,7 +13,7 @@ const listed = async (folder: string) => (await fs.readdir(folder)).sort()
 
 test(
   "a first start installs the bundled environment and makes the working one from it",
-  { skip: !python3 },
+  { skip: !shellPython },
   async () => {
     const directory = await temporary()
     try {
@@ -49,7 +50,7 @@ test(
   },
 )
 
-test("the environment is ready only once the base interpreter has warmed it up", { skip: !python3 }, async () => {
+test("the environment is ready only once the base interpreter has warmed it up", { skip: !shellPython }, async () => {
   const directory = await temporary()
   try {
     await settle(directory, await bundle(directory, "one", { slowWarm: true }))
@@ -71,7 +72,7 @@ test("the environment is ready only once the base interpreter has warmed it up",
 
 test(
   "the loading screen counts the packages as pixi-unpack unpacks and installs them",
-  { skip: !python3 },
+  { skip: !shellPython },
   async () => {
     const directory = await temporary()
     try {
@@ -105,7 +106,7 @@ test(
 
 test(
   "pixi-unpack has its temporary folder in the data directory, and none of the user's variables",
-  { skip: !python3 },
+  { skip: !shellPython },
   async () => {
     const directory = await temporary()
     process.env.GEOENGINE_TEST_USER_ONLY = "the user's"
@@ -126,7 +127,7 @@ test(
 
 test(
   "a later start with the same bundle installs nothing, and makes the working environment again only once it is gone",
-  { skip: !python3 },
+  { skip: !shellPython },
   async () => {
     const directory = await temporary()
     try {
@@ -152,7 +153,7 @@ test(
   },
 )
 
-test("a working environment whose making was cut short is made again", { skip: !python3 }, async () => {
+test("a working environment whose making was cut short is made again", { skip: !shellPython }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -183,7 +184,7 @@ test("a working environment whose making was cut short is made again", { skip: !
   }
 })
 
-test("a working environment that cannot be read fails the start and stays", { skip: !python3 }, async () => {
+test("a working environment that cannot be read fails the start and stays", { skip: !shellPython }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -205,27 +206,31 @@ test("a working environment that cannot be read fails the start and stays", { sk
   }
 })
 
-test("a new bundle replaces the base environment and the working one made from it", { skip: !python3 }, async () => {
-  const directory = await temporary()
-  try {
-    const where = Environment.layout(path.join(directory, "data"))
-    await settle(directory, await bundle(directory, "one"))
-    await fs.writeFile(path.join(where.env, "installed"), "")
+test(
+  "a new bundle replaces the base environment and the working one made from it",
+  { skip: !shellPython },
+  async () => {
+    const directory = await temporary()
+    try {
+      const where = Environment.layout(path.join(directory, "data"))
+      await settle(directory, await bundle(directory, "one"))
+      await fs.writeFile(path.join(where.env, "installed"), "")
 
-    const { last, states } = await settle(directory, await bundle(directory, "two"))
-    assert.equal(last.status, "ready")
-    assert.deepEqual([...new Set(steps(states))], ["installing", "creating", "warming"])
-    assert.ok(await exists(path.join(where.base, "from-two")))
-    assert.ok(!(await exists(path.join(where.base, "from-one"))))
-    assert.ok(!(await exists(path.join(where.env, "installed"))))
-    assert.equal(JSON.parse(await fs.readFile(where.marker, "utf-8")).id, "two")
-    assert.deepEqual(await listed(where.root), ["base", "base.json", "envs"])
-  } finally {
-    await fs.rm(directory, { recursive: true, force: true })
-  }
-})
+      const { last, states } = await settle(directory, await bundle(directory, "two"))
+      assert.equal(last.status, "ready")
+      assert.deepEqual([...new Set(steps(states))], ["installing", "creating", "warming"])
+      assert.ok(await exists(path.join(where.base, "from-two")))
+      assert.ok(!(await exists(path.join(where.base, "from-one"))))
+      assert.ok(!(await exists(path.join(where.env, "installed"))))
+      assert.equal(JSON.parse(await fs.readFile(where.marker, "utf-8")).id, "two")
+      assert.deepEqual(await listed(where.root), ["base", "base.json", "envs"])
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  },
+)
 
-test("an installation cut short is cleared away and done again", { skip: !python3 }, async () => {
+test("an installation cut short is cleared away and done again", { skip: !shellPython }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -248,7 +253,7 @@ test("an installation cut short is cleared away and done again", { skip: !python
 
 test(
   "an installation that fails says so, and leaves nothing that a later start would use",
-  { skip: !python3 },
+  { skip: !shellPython },
   async () => {
     const directory = await temporary()
     try {
@@ -285,3 +290,64 @@ test("a missing bundle fails, and leaves the data directory alone", async () => 
     await fs.rm(directory, { recursive: true, force: true })
   }
 })
+
+test(
+  "an exclusively held Windows base interpreter leaves the working environment alone",
+  { skip: process.platform !== "win32", timeout: 30000 },
+  async () => {
+    const directory = await temporary()
+    try {
+      const where = Environment.layout(path.join(directory, "data"))
+      const bundled = path.join(directory, "bundle")
+      await fs.mkdir(bundled)
+      await fs.writeFile(
+        path.join(bundled, "python.json"),
+        JSON.stringify({ id: "one", python: "3.13.16", packages: 1 }),
+      )
+      await fs.mkdir(where.base, { recursive: true })
+      await fs.writeFile(where.marker, JSON.stringify({ id: "one" }))
+      // When pip is missing, rebuilding the working environment would first delete the user's packages.
+      await fs.mkdir(path.dirname(where.envPython), { recursive: true })
+      await fs.writeFile(where.envPython, "")
+      await fs.writeFile(path.join(where.env, "pyvenv.cfg"), "include-system-site-packages = true\n")
+      const own = path.join(where.env, "installed-by-the-user.txt")
+      await fs.writeFile(own, "keep")
+
+      const lock = spawn(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:LOCK_FILE,'CreateNew','ReadWrite','None'); " +
+            "try { $f.WriteByte(1); $f.Flush(); [Console]::WriteLine('ready'); [Threading.Thread]::Sleep(45000) } " +
+            "finally { $f.Dispose() }",
+        ],
+        { env: { ...process.env, LOCK_FILE: where.basePython }, windowsHide: true },
+      )
+      const ended = once(lock, "exit")
+      try {
+        const [line] = await Promise.race([once(lock.stdout, "data"), ended])
+        assert.equal(String(line).trim(), "ready")
+        // The holder creates the file, so the test also verifies that it locked the very path we use.
+        assert.equal((await fs.stat(where.basePython)).size, 1)
+        assert.equal(lock.exitCode, null)
+        await assert.rejects(fs.readFile(where.basePython), { code: "EBUSY" })
+        const { last, states } = await settle(directory, bundled)
+        assert.equal(last.status, "failed")
+        assert.deepEqual(
+          { creating: steps(states).includes("creating"), preserved: await exists(own) },
+          {
+            creating: false,
+            preserved: true,
+          },
+        )
+      } finally {
+        lock.kill()
+        await ended
+      }
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  },
+)

@@ -3,24 +3,9 @@ export * as Inspect from "./inspect.ts"
 import { Schema } from "effect"
 import { Python } from "./python.ts"
 
-/**
- * Opens a dataset read-only and leaves nothing beside it; needs `gdal` and `os`. `file` is the file on disk, which a
- * subdataset's target only names. `untouched` in geocodekit/_opening.py gives the same options to the readers in
- * GeoCode's Python environment.
- */
-const OPENING = String.raw`
-def untouched(target, flags, file):
-    identified = gdal.IdentifyDriverEx(target, flags)
-    driver = identified.ShortName if identified is not None else None
-    # Without an .xsd the GML driver writes a .gfs beside the data.
-    if driver == "GML":
-        return ["WRITE_GFS=NO"]
-    # SQLite would write a -wal and a -shm beside a GeoPackage in WAL mode. Without a -wal there, the file holds all of
-    # its data; with one, another program has it open, and its changes are read too.
-    if driver == "GPKG" and not os.path.exists(file + "-wal"):
-        return ["IMMUTABLE=YES"]
-    return []
-
+const OPENING =
+  Python.opening +
+  String.raw`
 
 def open_dataset(target, flags, options=(), file=None):
     try:
@@ -104,10 +89,15 @@ def tables(target):
 
 # Data GDAL cannot read through is left unknown: QGIS says what is wrong with it when it runs.
 def surveyed(survey, item):
+    reader = None
     try:
+        reader = wal_reader(item["path"] if isinstance(item, dict) else item)
         return survey(item)
     except Exception:
         return None
+    finally:
+        if reader is not None:
+            reader.close()
 
 
 finish(

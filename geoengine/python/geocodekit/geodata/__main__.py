@@ -113,6 +113,8 @@ def open_dataset(target, flags, options=(), file=None):
         return None
 
 
+# A read lasts for this process, including all the layers and subdatasets it opens.
+wal = _opening.wal_reader(path)
 vector = open_dataset(path, gdal.OF_VECTOR)
 raster = open_dataset(path, gdal.OF_RASTER)
 if vector is None and raster is None:

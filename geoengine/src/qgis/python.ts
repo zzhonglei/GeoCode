@@ -1,5 +1,10 @@
 export * as Python from "./python.ts"
 
+import { Geocodekit } from "../python/geocodekit.ts"
+
+// QGIS uses its own Python, so send it the same standalone GDAL safeguards the bundled readers use.
+export const opening = Geocodekit.PACKAGE.files["geocodekit/_opening.py"]
+
 /** Prefixes every structured line: QGIS and its libraries also write to stdout, so only these lines are parsed. */
 export const MARKER = "__GEOCODE_QGIS__"
 
@@ -246,6 +251,7 @@ finish(
 /** Runs one algorithm, as the request names it. */
 export const RUN =
   prelude +
+  opening +
   String.raw`
 request = json.loads(REQUEST)
 
@@ -307,15 +313,106 @@ context = dataobjects.createContext(feedback)
 context.setEllipsoid("EPSG:7030")
 
 
+def open_sources(parameters):
+    from qgis.core import Qgis, QgsApplication, QgsProcessing, QgsVectorLayer
+    from qgis.PyQt.QtCore import QFileInfo
+
+    algorithm = QgsApplication.processingRegistry().algorithmById(request["algorithm"])
+    if algorithm is None or not hasattr(QgsVectorLayer.LayerOptions(), "forceReadOnly"):
+        return
+
+    def opened(value):
+        if not isinstance(value, str):
+            return value
+        file = value.partition("|")[0]
+        if not file.lower().endswith(".gpkg") or not os.path.isfile(file):
+            return value
+        # Opening by name lets QGIS try write access and switch the database out of WAL mode when it closes.
+        # Keep QGIS's layer name and URI options, including the chosen table and subset.
+        options = QgsVectorLayer.LayerOptions(context.transformContext())
+        options.forceReadOnly = True
+        options.loadDefaultStyle = False
+        options.skipCrsValidation = True
+        layer = QgsVectorLayer(value, QFileInfo(file).baseName(), "ogr", options)
+        if not layer.isValid():
+            return value
+        # QGIS normally registers a source it opens by URI. Expressions look up @layer_id in this store.
+        context.temporaryLayerStore().addMapLayer(layer)
+        return layer
+
+    for parameter in algorithm.parameterDefinitions():
+        name = parameter.name()
+        # A feature source is for reading. A vector layer parameter can instead be the target of an in-place edit.
+        if name not in parameters:
+            continue
+        if parameter.type() == "source":
+            parameters[name] = opened(parameters[name])
+        elif parameter.type() == "multilayer":
+            # QGIS moved the layer types to Qgis.ProcessingSourceType.
+            kind = getattr(Qgis, "ProcessingSourceType", None)
+            vector = kind.Vector if kind else QgsProcessing.TypeVector
+            if parameter.layerType() == vector:
+                value = parameters[name]
+                parameters[name] = [opened(item) for item in value] if isinstance(value, list) else opened(value)
+
+
 def failed(error):
     if error not in reported_errors:
         emit({"type": "message", "level": "error", "text": error})
     finish({"type": "result", "ok": False, "stage": "run", "error": error})
 
 
+def check_table(file, name):
+    import sqlite3
+    from contextlib import closing
+    from pathlib import Path
+
+    try:
+        os.stat(file)
+    except FileNotFoundError:
+        return
+
+    def occupied(options):
+        with closing(sqlite3.connect(Path(file).as_uri() + options, uri=True)) as db:
+            return db.execute("SELECT 1 FROM sqlite_master WHERE name = ? COLLATE NOCASE", (name,)).fetchone()
+
+    # On a closed WAL database even a read-only connection can create journals. Let the main file alone veto
+    # a collision, never approve a write: only a normal SQLite read sees committed changes still in the WAL.
+    no_journal = not os.path.exists(file + "-wal") and not os.path.exists(file + "-journal")
+    if (no_journal and occupied("?mode=ro&immutable=1")) or occupied("?mode=ro"):
+        finish({"type": "result", "ok": False, "stage": "taken", "error": f"{file} (table {name})"})
+
+
+for table in request["tables"]:
+    try:
+        check_table(table["file"], table["name"])
+    except Exception as error:
+        message = f"Could not check {table['file']} for table {table['name']}, so nothing was run: {error}"
+        finish({"type": "result", "ok": False, "stage": "check", "error": message})
+
+
 try:
+    # Loading a raster can cache statistics next to it. Keep reading existing PAM metadata, including
+    # georeferencing and no-data values. Other output formats and creation options can need their own sidecar.
+    parameters = request["parameters"]
+    calculator = request["algorithm"] in ("native:rastercalc", "qgis:rastercalculator", "gdal:rastercalculator")
+    if request["algorithm"] == "native:rasterlayerstatistics" or (
+        calculator
+        and str(parameters.get("OUTPUT", "")).lower().endswith((".tif", ".tiff"))
+        and not parameters.get("CREATION_OPTIONS")
+        and not parameters.get("OPTIONS")
+        and not parameters.get("EXTRA")
+    ):
+        from osgeo import gdal
+
+        gdal.SetThreadLocalConfigOption("GDAL_PAM_ENABLE_MARK_DIRTY", "NO")
+
     from qgis.core import QgsMapLayer
 
+    # Keep these until QGIS has closed its providers, including those opened by an external GDAL command.
+    readers = [wal_reader(file) for file in request["inputs"]]
+
+    open_sources(request["parameters"])
     # From here, whatever the process writes is the algorithm's; on each stream, which keep no order between them.
     emit({"type": "begin"})
     sys.stderr.write(MARKER + json.dumps({"type": "begin"}) + "\n")

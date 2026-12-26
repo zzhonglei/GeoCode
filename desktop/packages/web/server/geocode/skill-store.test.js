@@ -287,4 +287,34 @@ describe('GeoCode: the skill store installs skills for the kernel to read', () =
     expect(await (await readme('pdf', 'en', true)).json()).toEqual({ file: null, markdown: null, page: null });
     expect((await readme('xlsx', 'en', true)).status).toBe(404);
   });
+
+  // A record that another process permits reading but not replacing must leave both the files and version intact.
+  it.skipIf(process.platform !== 'win32')('rolls back updates and removals if the version record is locked', async () => {
+    const { spawn } = await import('node:child_process');
+    const { once } = await import('node:events');
+    publish('2.0.0', [published('SKILL.md', 'original')]);
+    expect((await install()).status).toBe(200);
+    const lock = spawn('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-Command',
+      "$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:LOCK_FILE,'Open','Read','Read'); " +
+        "try { [Console]::WriteLine('ready'); [void][Console]::ReadLine() } finally { $f.Dispose() }",
+    ], { env: { ...process.env, LOCK_FILE: path.join(store, 'installed.json') }, windowsHide: true });
+    const ended = once(lock, 'exit');
+    try {
+      const [line] = await Promise.race([once(lock.stdout, 'data'), ended]);
+      expect(String(line).trim()).toBe('ready');
+      publish('2.0.1', [published('SKILL.md', 'replacement')]);
+      expect((await install()).status).toBe(502);
+      expect(await read('SKILL.md')).toBe('original');
+      expect((await fetch(`${api}/thematic-map`, { method: 'DELETE' })).status).toBe(502);
+      expect(await read('SKILL.md')).toBe('original');
+      expect((await listed()).installedVersion).toBe('2.0.0');
+    } finally {
+      lock.stdin.end();
+      await ended;
+    }
+    expect((await install()).status).toBe(200);
+    expect(await read('SKILL.md')).toBe('replacement');
+    expect((await listed()).installedVersion).toBe('2.0.1');
+  }, 30000);
 });

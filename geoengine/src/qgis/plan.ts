@@ -1,7 +1,9 @@
 export * as Plan from "./plan.ts"
 
+import { createHash } from "node:crypto"
 import fsp from "node:fs/promises"
 import path from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 import { Catalog } from "./catalog.ts"
 import { Doc } from "./doc.ts"
 import type { Inspect } from "./inspect.ts"
@@ -194,7 +196,8 @@ export const number = async (
       slots.push(slot)
       continue
     }
-    if (slot.before.startsWith("ogr:")) {
+    // A run with the whole file reserved would replace every table. Take a free file in that case.
+    if (slot.before.startsWith("ogr:") && !taken.has(slot.file.toLowerCase())) {
       const table = tableOf(slot)
       const existing = new Set((tables.get(slot.file) ?? []).map((name) => name.toLowerCase()))
       const free = (name: string) => !existing.has(name.toLowerCase()) && !taken.has(tableKey(slot.file, name))
@@ -330,7 +333,7 @@ export const discard = async (found: readonly Slot[], before: ReadonlySet<string
     ...files
       .flatMap(made)
       .filter((file) => !before.has(file))
-      .map(remove),
+      .map(removeOutput),
     ...folders.map(async (folder) =>
       before.has(folder)
         ? Promise.all((await entries(folder)).filter((entry) => !before.has(entry)).map(remove))
@@ -352,14 +355,19 @@ export const discard = async (found: readonly Slot[], before: ReadonlySet<string
 
 /**
  * The first output something is there for now, as numbering finds it: the run was numbered before the user was asked,
- * and another program may have saved there meanwhile. A table added to a GeoPackage is not looked for, which only QGIS
- * lists.
+ * and another program may have saved there meanwhile. GeoPackage tables are checked inside the QGIS process.
  */
 export const taken = async (found: readonly Slot[]) => {
   for (const file of outputFiles(found)) if (await occupied(file, new Set())) return file
   for (const folder of outputFolders(found)) if (await filled(folder, new Set())) return folder
   return undefined
 }
+
+/** The layers QGIS would replace even if they appeared after numbering. */
+export const outputTables = (found: readonly Slot[]) =>
+  databases(found)
+    .filter((slot) => slot.file.toLowerCase().endsWith(".gpkg"))
+    .map((slot) => ({ file: slot.file, name: tableOf(slot).name }))
 
 export const takenWhileAsked = (output: string) =>
   `${output} was taken while the run waited for approval, so nothing was run. Run it again to get a free name.`
@@ -396,6 +404,8 @@ export const crashed = (ms: number, left: readonly string[]) =>
  */
 const seconds = (ms: number) =>
   ms < 1000 ? `${Math.max(1, Math.round(ms / 100)) / 10} s` : `${Math.round(ms / 1000)} s`
+
+export const cancelled = (left: readonly string[]) => ["the run was cancelled", ...incomplete(left)].join("\n")
 
 function incomplete(left: readonly string[]) {
   return left.length ? ["These outputs may be incomplete:", ...left.map((file) => `- ${file}`)] : []
@@ -569,6 +579,27 @@ function databases(found: readonly Slot[]) {
   return found.filter((slot) => renamable(slot) && slot.before.startsWith("ogr:"))
 }
 
+/** Windows can keep a stopped writer's files busy briefly. Never retry on a replacement or a directory. */
+async function removeOutput(file: string) {
+  const inspect = () => fsp.lstat(file, { bigint: true }).catch(() => undefined)
+  const first = await inspect()
+  if (!first) return
+  if (!first.isFile()) {
+    if (/\.gpkg\.tmp_rtree_[a-z0-9_.]{1,32}\.db$/i.test(file)) return
+    return remove(file)
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fsp.unlink(file)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EBUSY" || attempt >= 3) return
+    }
+    await delay(50 * (attempt + 1))
+    const now = await inspect()
+    if (!now?.isFile() || now.dev !== first.dev || now.ino !== first.ino || now.mtimeNs !== first.mtimeNs) return
+  }
+}
+
 function remove(target: string) {
   return fsp.rm(target, { recursive: true, force: true }).catch(() => {})
 }
@@ -582,7 +613,16 @@ function entries(folder: string) {
 
 /** What writing a file makes: a Shapefile's parts, or the file with the journals SQLite keeps beside it. */
 function made(file: string) {
-  if (!file.toLowerCase().endsWith(".shp")) return [file, `${file}-wal`, `${file}-shm`, `${file}-journal`]
+  if (!file.toLowerCase().endsWith(".shp")) {
+    const parts = [file, `${file}-wal`, `${file}-shm`, `${file}-journal`]
+    if (file.toLowerCase().endsWith(".gpkg")) {
+      // GDAL builds the spatial index in a sibling database. Match only the default layer's exact name.
+      const layer = path.parse(file).name
+      const suffix = /^[a-zA-Z0-9_.]{1,32}$/.test(layer) ? layer : createHash("md5").update(layer).digest("hex")
+      parts.push(`${file}.tmp_rtree_${suffix}.db`)
+    }
+    return parts
+  }
   const stem = file.slice(0, -".shp".length)
   return SHAPEFILE.map((extension) => stem + extension)
 }

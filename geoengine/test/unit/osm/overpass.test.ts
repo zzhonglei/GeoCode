@@ -229,8 +229,10 @@ test("a word is looked at as each way OSM tags it, with how many features carry 
 
 test("a call no instance can be reached for stops at once", { skip: !python3 }, async () => {
   const services = await serve({})
-  // Nothing listens on port 1: each connection is refused, as when this computer is offline.
-  const nowhere = Array.from({ length: 3 }, (_, index) => `http://127.0.0.1:1/${index}/interpreter`)
+  // On Windows a refused connection takes two seconds per instance. Port zero fails immediately, so the
+  // time below measures the tool's retries without spending its whole budget waiting for the OS.
+  const port = process.platform === "win32" ? 0 : 1
+  const nowhere = Array.from({ length: 3 }, (_, index) => `http://127.0.0.1:${port}/${index}/interpreter`)
   const engine = await start(python3!, { ...services.services, overpass: nowhere })
   try {
     const began = Date.now()

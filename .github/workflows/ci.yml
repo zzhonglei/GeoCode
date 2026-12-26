@@ -117,6 +117,10 @@ jobs:
         if: ${{ !inputs.tests }}
         run: node scripts/own-anti-slop.mjs
 
+      - name: Install Python time zone data for manually selected tests
+        if: runner.os == 'Windows' && inputs.tests
+        run: &tzdata 'python.exe -I -m pip install --only-binary=:all: --no-deps tzdata==2026.6'
+
       # Exit 3, a suite not run, fails the job too: these suites need nothing a runner lacks. GeoEngine's run in a job
       # of their own, as they wait out real time.
       - name: Unit tests
@@ -153,6 +157,11 @@ jobs:
       - name: Install geoengine dependencies
         working-directory: geoengine
         run: bun install --frozen-lockfile
+
+      # Windows has no system IANA database for the Pacific month boundaries in the quota tests.
+      - name: Install Python time zone data
+        if: runner.os == 'Windows'
+        run: *tzdata
 
       - name: GeoEngine unit tests
         run: node scripts/test.mjs geoengine

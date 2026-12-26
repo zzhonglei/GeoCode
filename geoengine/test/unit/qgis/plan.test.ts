@@ -163,6 +163,17 @@ test("an output that would overwrite takes the first free name, a folder holding
     )
     assert.equal(adding.slots[0]!.file, at("new_1.gpkg"))
 
+    // A run writing a whole GeoPackage would replace a layer another run had just added to it.
+    await fs.writeFile(at("part_1.gpkg"), "existing")
+    const table = await number(
+      { algorithm: "native:buffer", parameters: { OUTPUT: 'ogr:dbname=part.gpkg table="roads" (geom)' } },
+      [at("part.gpkg")],
+      new Set([at("part.gpkg").toLowerCase(), at("part_2.gpkg").toLowerCase() + "|places"]),
+    )
+    assert.equal(table.slots[0]!.file, at("part_3.gpkg"))
+    assert.deepEqual(table.claimed, [at("part_3.gpkg").toLowerCase() + "|roads"])
+    assert.equal(await fs.readFile(at("part_1.gpkg"), "utf8"), "existing")
+
     // Guards against a rerun writing into the folder of the last, over its files and among them.
     const tiles = { algorithm: "native:tilesxyzdirectory", parameters: { OUTPUT_DIRECTORY: "tiles" } }
     const folder = await number(tiles, [directory])
@@ -349,4 +360,32 @@ test("an output that is no file says where it writes: a database by its connecti
   ])
   assert.deepEqual(place("/vsizip/out.zip/roads.shp"), [[[], "/vsizip/out.zip/roads.shp"]])
   assert.deepEqual(place("out.gpkg"), [[["out.gpkg"], undefined]])
+})
+
+// GDAL uses the layer name for a simple name and a digest for one containing a hyphen.
+test("discard removes only a new GeoPackage's own temporary spatial index", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
+  const at = (name: string) => path.join(directory, name)
+  try {
+    const outputs = ["roads.gpkg", "cancel-4.gpkg", "old.gpkg"].flatMap((file) => {
+      const request = { algorithm: "native:buffer", parameters: { OUTPUT: file } }
+      return Plan.substitute(request.parameters, located(request).slots, [at(file)]).slots
+    })
+    const old = at("old.gpkg.tmp_rtree_old.db")
+    await fs.writeFile(old, "existing")
+    const before = await Plan.present(outputs)
+    const other = at("roads.gpkg.tmp_rtree_other.db")
+    await fs.writeFile(other, "unrelated")
+    const temporary = [
+      at("roads.gpkg.tmp_rtree_roads.db"),
+      at("cancel-4.gpkg.tmp_rtree_a6174cfb157e61053953b6fc074a440e.db"),
+    ]
+    for (const file of temporary) await fs.writeFile(file, "partial")
+    assert.deepEqual(await Plan.discard(outputs, before), [])
+    assert.deepEqual((await fs.readdir(directory)).sort(), [path.basename(old), path.basename(other)])
+    assert.equal(await fs.readFile(old, "utf8"), "existing")
+    assert.equal(await fs.readFile(other, "utf8"), "unrelated")
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true })
+  }
 })

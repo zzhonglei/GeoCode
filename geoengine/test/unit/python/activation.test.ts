@@ -4,13 +4,13 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
-import { python3 } from "../../support/common.ts"
+import { shellPython } from "../../support/common.ts"
 import { start } from "../../support/engine.ts"
 import { bundle, settle, sitePackages, temporary } from "../../support/python.ts"
 
 test(
   "the working environment's pip takes every package the base has at every start as a constraint",
-  { skip: !python3 },
+  { skip: !shellPython },
   async () => {
     // In a home with a space and a Chinese character, as many users' are.
     const directory = path.join(await temporary(), "Lei Zhong 张三")
@@ -49,7 +49,7 @@ test(
 
 test(
   "once the environment is ready, python.activation gives what GeoAgent's shell needs to run it",
-  { skip: !python3 },
+  { skip: !shellPython },
   async () => {
     const directory = await temporary()
     const where = Environment.layout(path.join(directory, "data"))

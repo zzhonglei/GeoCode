@@ -522,6 +522,10 @@ test(
     const locked = path.join(engine.directory, "locked")
     await fs.mkdir(locked, { mode: 0o555 })
     try {
+      // Windows ignores mkdir's mode. Deny adding files and subfolders to this temporary directory alone.
+      if (process.platform === "win32") {
+        execFileSync("icacls.exe", [locked, "/deny", "*S-1-1-0:(WD,AD)"], { windowsHide: true })
+      }
       for (const [method, params] of [
         ["objects", { ids: ["W1"] }],
         ["features", { area: "bbox:0,0,1,1", tags: ["building"] }],

@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto"
 import fs from "node:fs"
 import fsp from "node:fs/promises"
 import path from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { Data, type Duration, Effect, Exit, Schema } from "effect"
 import { Bundled } from "../bundled.ts"
@@ -192,12 +193,25 @@ def _sessions_read_variables(client):
     session.__init__ = __init__
 
 
+# The Windows runtime can hand GDAL paths in the local code page, while GDAL expects UTF-8. Pass them through
+# its Python binding before the first client registers drivers. Leave unrelated Python programs free of GDAL.
+_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if (
+    _WINDOWS and not sys.base_prefix.isascii()
+) else set()
+
+
 # By module, once it has run: neither is imported here, which would slow every start.
 _ADJUSTED = {"urllib.request": _proxies_from_variables, "aiohttp.client": _sessions_read_variables}
 
 
 class _Adjusting:
     def find_spec(self, name, path=None, target=None):
+        if name in _GDAL_CLIENTS:
+            from osgeo import _gdal
+
+            for key, value in _variables().items():
+                _gdal.SetConfigOption(key, value)
+            _GDAL_CLIENTS.clear()
         adjust = _ADJUSTED.get(name)
         if adjust is None:
             return None
@@ -609,12 +623,30 @@ const missing = (error: NodeJS.ErrnoException) => {
   throw error
 }
 
+// An exclusive Windows handle lets a name be found but stops the program starting. A brief scan can finish
+// between attempts. Only a missing file warrants replacing the environment and the user's installed packages.
+async function available(file: string, windows = WINDOWS) {
+  if (!windows) return fs.existsSync(file)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const handle = await fsp.open(file, "r")
+      await handle.close()
+      return true
+    } catch (error) {
+      const failure = error as NodeJS.ErrnoException
+      if (failure.code === "ENOENT") return false
+      if (failure.code !== "EBUSY" || attempt >= 3) throw error
+      await delay(50 * (attempt + 1))
+    }
+  }
+}
+
 /** The base environment of this bundle is in place: its marker says so, and its interpreter is there. */
 async function installed(where: ReturnType<typeof layout>, id: string) {
   const text = await fsp.readFile(where.marker, "utf-8").catch(missing)
   const marker = text === undefined ? undefined : decodeMarker(text)
   if (marker === undefined || Exit.isFailure(marker)) return false
-  return marker.value.id === id && fs.existsSync(where.basePython)
+  return marker.value.id === id && (await available(where.basePython))
 }
 
 /**
@@ -626,8 +658,8 @@ async function made(where: ReturnType<typeof layout>) {
   const config = (await fsp.readFile(path.join(where.env, "pyvenv.cfg"), "utf-8").catch(missing)) ?? ""
   return (
     /^include-system-site-packages = true\r?$/m.test(config) &&
-    fs.existsSync(where.envPython) &&
-    fs.existsSync(where.envPip)
+    (await available(where.envPython)) &&
+    (await available(where.envPip))
   )
 }
 

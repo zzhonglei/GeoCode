@@ -387,7 +387,7 @@ describe("GeoCode", () => {
       yield* writeAgents(path.resolve(outside.path, "AGENTS.md"), "outside-instructions")
       yield* Effect.promise(() => fs.writeFile(path.resolve(outside.path, "data", "file.txt"), "file content"))
       yield* Effect.promise(() =>
-        fs.symlink(path.resolve(outside.path, "data"), path.resolve(location.directory, "linked")),
+        fs.symlink(path.resolve(outside.path, "data"), path.resolve(location.directory, "linked"), "junction"),
       )
 
       const session = yield* Session.Service

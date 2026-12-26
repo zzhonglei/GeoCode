@@ -46,7 +46,7 @@ const seed = async (root: string) => {
     path.join(root, "managed.json"),
     JSON.stringify({ plugins: [path.join(root, "shell-tool"), "-opencode.browser"] }),
   )
-  await fs.symlink(root, path.join(root, "link"))
+  await fs.symlink(root, path.join(root, "link"), "junction")
   return { root, global, project, managed: path.join(root, "link", "managed.json") }
 }
 

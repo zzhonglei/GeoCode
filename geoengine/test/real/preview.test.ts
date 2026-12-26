@@ -853,6 +853,40 @@ test(
   },
 )
 
+// A read of a GeoPackage left with uncheckpointed edits must not checkpoint those edits or remove its journal.
+test("a preview preserves the GeoPackage and its WAL", { skip: missing }, async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "geocode-wal-"))
+  const source = path.join(directory, "source.gpkg")
+  const target = path.join(directory, "edited.gpkg")
+  const wal = target + "-wal"
+  try {
+    fs.copyFileSync(file("shapes.gpkg"), source)
+    const prepare = String.raw`
+import shutil, sqlite3, sys
+source, target = sys.argv[1:]
+db = sqlite3.connect(source)
+db.execute("PRAGMA journal_mode=WAL")
+db.execute("PRAGMA wal_autocheckpoint=0")
+db.execute("CREATE TABLE added (value INTEGER)")
+db.commit()
+shutil.copyfile(source, target)
+shutil.copyfile(source + "-wal", target + "-wal")
+db.close()
+`
+    execFileSync(base, ["-I", "-B", "-c", prepare, source, target])
+    const original = fs.readFileSync(target)
+    const journal = fs.readFileSync(wal)
+    const layer = await ask("describe", { path: target, layer: "towns" })
+    assert.equal(layer.kind, "vector")
+    assert.ok(fs.existsSync(wal), "the WAL was removed")
+    assert.ok(fs.readFileSync(wal).equals(journal), "the WAL changed")
+    assert.ok(fs.readFileSync(target).equals(original), "the database changed")
+    fs.renameSync(target, target + ".moved")
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 // Guards the user's folder: the statistics GDAL writes down once it has computed them are what reading would leave.
 test("the readers leave nothing beside the data", { skip: missing }, () => {
   const made = fs.readdirSync(folder).filter((name) => !name.endsWith(".webp"))
@@ -860,48 +894,53 @@ test("the readers leave nothing beside the data", { skip: missing }, () => {
 })
 
 const LSOF = "/usr/sbin/lsof"
+const windows = process.platform === "win32"
+const cannotCheck = missing || (!windows && !fs.existsSync(LSOF) && `no ${LSOF} to list a reader's open files with`)
 
-// Guards a file GeoAgent is about to replace: Windows refuses to replace a file a process holds open. Looked for
-// where lsof can show it, which is not on Windows.
-test(
-  "the readers hold none of the data's files open once they have answered",
-  { skip: missing || (!fs.existsSync(LSOF) && `no ${LSOF} to list a reader's open files with`) },
-  () => {
-    const readers = engine.sent.flatMap((message) =>
-      message.type === "task" && message.event === "start" ? [message.pid] : [],
-    )
-    const running = readers.filter(alive)
-    assert.ok(running.length > 0)
-    for (const pid of running) {
-      const open = execFileSync(LSOF, ["-p", String(pid), "-Fn"], { encoding: "utf-8" })
-      // It lists what a reader does hold, its interpreter for one.
-      assert.ok(open.includes(path.dirname(path.dirname(base))), "lsof lists the reader's files")
-      const held = open.split("\n").filter((line) => line.includes(folder))
-      assert.deepEqual(held, [])
-    }
-  },
-)
+// A Windows handle opened without delete sharing blocks renames. Restore each fixture for the next read.
+const checkMovable = () => {
+  for (const name of listed) {
+    const source = file(name)
+    const moved = source + ".moved"
+    fs.renameSync(source, moved)
+    fs.renameSync(moved, source)
+  }
+}
+
+// Guards a file GeoAgent is about to replace while the reader is idle.
+test("the readers hold none of the data's files open once they have answered", { skip: cannotCheck }, () => {
+  const readers = engine.sent.flatMap((message) =>
+    message.type === "task" && message.event === "start" ? [message.pid] : [],
+  )
+  const running = readers.filter(alive)
+  assert.ok(running.length > 0)
+  if (windows) return checkMovable()
+  for (const pid of running) {
+    const open = execFileSync(LSOF, ["-p", String(pid), "-Fn"], { encoding: "utf-8" })
+    // It lists what a reader does hold, its interpreter for one.
+    assert.ok(open.includes(path.dirname(path.dirname(base))), "lsof lists the reader's files")
+    const held = open.split("\n").filter((line) => line.includes(folder))
+    assert.deepEqual(held, [])
+  }
+})
 
 // Guards a file GeoAgent is about to replace, of a layer too large to draw: what the refusal is kept with must not
 // keep what read the layer alive, the file open with it, for as long as the reader serves the layer's table.
-test(
-  "a layer too large to draw is refused, and its file is not held open",
-  { skip: missing || (!fs.existsSync(LSOF) && `no ${LSOF} to list a reader's open files with`) },
-  async () => {
-    const long = await open("long.gpkg")
-    assert.deepEqual(await long.tile(), { code: "too-large" })
-    assert.equal((await long.rows(0)).rows?.length, 1)
-    const reader = engine.sent
-      .flatMap((message) => (message.type === "task" && message.event === "start" ? [message.pid] : []))
-      .at(-1)
-    assert.ok(reader !== undefined && alive(reader))
-    const held = execFileSync(LSOF, ["-p", String(reader), "-Fn"], { encoding: "utf-8" })
-    assert.deepEqual(
-      held.split("\n").filter((line) => line.includes(folder)),
-      [],
-    )
-  },
-)
+test("a layer too large to draw is refused, and its file is not held open", { skip: cannotCheck }, async () => {
+  const long = await open("long.gpkg")
+  assert.deepEqual(await long.tile(), { code: "too-large" })
+  assert.equal((await long.rows(0)).rows?.length, 1)
+  const reader = engine.sent
+    .flatMap((message) => (message.type === "task" && message.event === "start" ? [message.pid] : []))
+    .at(-1)
+  assert.ok(reader !== undefined && alive(reader))
+  if (windows) return checkMovable()
+  const held = execFileSync(LSOF, ["-p", String(reader), "-Fn"], { encoding: "utf-8" })
+  assert.deepEqual(
+    held.split("\n").filter((line) => line.includes(folder)),
+    [],
+  )
+})
 
 const bandsOf = (answer: Answer) => {
   assert.ok(answer.grid && answer.bytes, `no grid: ${answer.code ?? "no bytes"}`)
