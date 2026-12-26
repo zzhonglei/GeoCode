@@ -825,8 +825,8 @@ function execute(
           const details = { stderr, output: noise }
           if (result.reason === "abort") {
             // A stop can land after QGIS reported success, while it closes down; what it wrote is then whole.
-            if (!outcome?.ok) yield* Effect.promise(() => Plan.discard(slots, before))
-            return yield* new Engine.Failure({ code: "cancelled", message: "the run was cancelled", details })
+            const left = outcome?.ok ? [] : yield* Effect.promise(() => Plan.discard(slots, before))
+            return yield* new Engine.Failure({ code: "cancelled", message: Plan.cancelled(left), details })
           }
           if (outcome?.ok) {
             const outputs = (outcome.outputs ?? {}) as Record<string, unknown>
