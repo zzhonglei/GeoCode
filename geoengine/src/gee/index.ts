@@ -86,15 +86,12 @@ const Report = Schema.Struct({
 })
 
 /**
- * The task a run works in: whether GeoAgent starts it, which a name already taken refuses; and whether this
- * conversation started it before, without which a task to continue must have a folder in GeoCode's.
+ * Inline or from a file, never both; `cwd` is the session's directory, and `projectID` the kernel's ID of the project
+ * the session works in, whose folder in GeoCode's holds what the run saves.
  */
-const Task = Schema.Struct({ name: Schema.String, new: Schema.Boolean, started: Schema.Boolean })
-
-/** Inline or from a file, never both; `cwd` is the session's directory. */
 const RunParams = Schema.Union([
-  Schema.Struct({ script: Schema.String, cwd: Schema.String, task: Task }),
-  Schema.Struct({ file: Schema.String, cwd: Schema.String, task: Task }),
+  Schema.Struct({ script: Schema.String, cwd: Schema.String, projectID: Schema.String }),
+  Schema.Struct({ file: Schema.String, cwd: Schema.String, projectID: Schema.String }),
 ])
 
 const CheckParams = Schema.Struct({ cwd: Schema.String, file: Schema.optionalKey(Schema.String) })
@@ -103,12 +100,9 @@ const Event = Schema.Union([
   Schema.Struct({ type: Schema.Literal("begin") }),
   Schema.Struct({ type: Schema.Literal("waiting"), seconds: Schema.Number }),
   Schema.Struct({ type: Schema.Literal("initialize-failed"), error: Schema.String }),
-  /** What the task holds, for the kernel to describe at the start of the answer. */
+  /** What the project's folder holds, for the kernel to describe at the start of the answer. */
   Schema.Struct({ type: Schema.Literal("space"), space: Schema.Unknown }),
   Schema.Struct({ type: Schema.Literal("space-failed"), error: Schema.String }),
-  /** A few of the taken task's assets, and how many more it has. */
-  Schema.Struct({ type: Schema.Literal("task-taken"), assets: Schema.Array(Schema.String), more: Schema.Number }),
-  Schema.Struct({ type: Schema.Literal("task-missing"), latest: Schema.Array(Schema.String) }),
   /**
    * What one of GeoCode's functions is doing, numbered so the tool row can tell one it missed; its share done from 0
    * to 1 when known, and no text once no function is doing anything.
@@ -432,9 +426,6 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       return {}
     })
 
-  /** The tasks being run, by project and name: two runs of one task, from any conversation, would race to save. */
-  const running = new Set<string>()
-
   /** Runs GeoAgent's script in the base environment, ending it after IDLE_SECONDS with neither output nor a wait. */
   const run: Engine.Method = (raw, context) =>
     Effect.gen(function* () {
@@ -443,27 +434,12 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
       }
       const params = decoded.value
-      if (!Library.NAME.test(params.task.name)) {
-        return yield* new Engine.Failure({
-          code: "invalid-params",
-          message: `"${params.task.name}" is not a task name: ${Library.NAME_RULE}`,
-        })
-      }
       const current = yield* admit(
         { cwd: params.cwd, ...("file" in params ? { file: params.file } : {}) },
         context.signal,
       )
-      // Ready only once the environment was. Awaited before the task is looked up: nothing may yield between finding it
-      // free and taking it.
+      // Ready only once the environment was.
       const python = yield* Deferred.await(environment)
-      const key = `${current.project}/${params.task.name}`
-      if (running.has(key)) {
-        return yield* new Engine.Failure({
-          code: "task-busy",
-          message: `The task ${params.task.name} is already running in another call`,
-        })
-      }
-      running.add(key)
       return yield* execute(runtime, python, current, params, context).pipe(
         // The environment changed since it was found ready, as when the credentials were revoked: it is checked again,
         // so this call says what is wrong and the indicator stops showing it ready.
@@ -479,7 +455,6 @@ export const capability: Engine.Capability = Effect.gen(function* () {
               return yield* new Engine.Failure({ code: "not-ready", message: hint(next, config.file), details: next })
             }),
         ),
-        Effect.ensuring(Effect.sync(() => running.delete(key))),
       )
     })
 
@@ -645,8 +620,6 @@ function execute(
   let initializeError: string | undefined
   let space: unknown
   let spaceError: string | undefined
-  let taken: { readonly assets: readonly string[]; readonly more: number } | undefined
-  let missing: readonly string[] | undefined
   let traceback: string | undefined
   const partials = new Set<string>()
   const pending = { stdout: "", stderr: "" }
@@ -693,14 +666,6 @@ function execute(
       spaceError = event.error
       return
     }
-    if (event.type === "task-taken") {
-      taken = { assets: event.assets, more: event.more }
-      return
-    }
-    if (event.type === "task-missing") {
-      missing = event.latest
-      return
-    }
     if (event.type === "status") {
       const status = { seq: event.seq, text: event.text }
       return context.progress({
@@ -738,8 +703,8 @@ function execute(
 
   const request = {
     project: current.project,
-    task: params.task,
     folder: Library.FOLDER,
+    space: Library.space(params.projectID),
     ...("file" in params ? { file: params.file } : { script: params.script }),
   }
 
@@ -786,23 +751,6 @@ function execute(
           if (spaceError !== undefined) {
             return yield* new Engine.Failure({ code: "space-failed", message: spaceError, details: { noise } })
           }
-          if (taken !== undefined) {
-            const count = taken.assets.length + taken.more
-            const rest = taken.more ? ` and ${taken.more} more` : ""
-            const held = count ? `, with ${plural(count, "asset")}: ${taken.assets.join(", ")}${rest}` : ""
-            return yield* new Engine.Failure({
-              code: "task-taken",
-              message: `The task ${params.task.name} already exists${held}`,
-              details: taken,
-            })
-          }
-          if (missing !== undefined) {
-            return yield* new Engine.Failure({
-              code: "task-missing",
-              message: `There is no task ${params.task.name}`,
-              details: { latest: missing },
-            })
-          }
           const exit = result.signal ? `signal ${result.signal}` : `code ${result.code}`
           const outcome =
             result.reason === "idle" ? "idle" : ended === undefined ? "crashed" : ended.ok ? "finished" : "failed"
@@ -827,10 +775,6 @@ async function isKind(target: string, kind: "file" | "directory") {
     (stats) => (kind === "file" ? stats.isFile() : stats.isDirectory()),
     () => false,
   )
-}
-
-function plural(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`
 }
 
 function tail(text: string) {

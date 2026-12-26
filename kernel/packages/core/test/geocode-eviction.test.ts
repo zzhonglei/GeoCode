@@ -167,7 +167,7 @@ describe("GeoCode: a geographic run and idle eviction", () => {
       const job = yield* jobs.start({
         id: "job_geerun",
         type: "geerun",
-        recovery: { kind: "geerun", sessionID, task: "ndvi", description: "Mean NDVI", callID: "call_geerun" },
+        recovery: { kind: "geerun", sessionID, description: "Mean NDVI", callID: "call_geerun" },
         run: Effect.never,
       })
       yield* jobs.background(job.id)

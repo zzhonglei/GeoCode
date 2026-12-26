@@ -65,8 +65,6 @@ const CELLS = {
     },
   ],
 }
-const TASK = `geo-check-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}`
-
 // Each call, and what what it gives back must hold, if that is how it is judged.
 const CALLS = [
   { name: 'readgeodata', arguments: { path: 'data/cells.geojson' }, gives: /north60/ },
@@ -98,18 +96,17 @@ const CALLS = [
     ? [
         {
           name: 'geerun',
-          arguments: { new_task: TASK, script: 'print(ee.Number(40).add(2).getInfo())', description: 'A query' },
+          arguments: { script: 'print(ee.Number(40).add(2).getInfo())', description: 'A query' },
           gives: /\b42\b/,
         },
         {
           name: 'geerun',
           arguments: {
-            task: TASK,
             script: 'import time\ntime.sleep(5)\nprint(ee.Number(1).add(1).getInfo())',
             description: 'A query in the background',
             background: true,
           },
-          gives: new RegExp(`Task ${TASK} is running in the background`),
+          gives: /The script is running in the background/,
         },
       ]
     : []),
@@ -195,10 +192,10 @@ await check({ app, box, model, keep, credentials, reaches, ms: 600000 }, async (
   if (!gee) return
   // The background run's notice lands in the session after the turn, as a message of its own.
   await item('geerun in the background: its answer reaches the conversation', async () => {
-    // Its text as it stands in a message, however the message holds it: the notice opens with the task and the state
-    // and holds what the script printed.
+    // Its text as it stands in a message, however the message holds it: the notice opens with the state and holds
+    // what the script printed.
     const inside = (text) => JSON.stringify(text).slice(1, -1)
-    const opening = inside(`<background-result kind="geerun" task="${TASK}" state="completed"`)
+    const opening = inside('<background-result kind="geerun" state="completed"')
     let notice = ''
     for (let waited = 0; waited < 180000 && !notice; waited += 5000) {
       await sleep(5000)

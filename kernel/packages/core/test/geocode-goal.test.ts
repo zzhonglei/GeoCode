@@ -11,7 +11,6 @@ describe("GeoCode: geerun in the background", () => {
     const run: Job.Recovery = {
       kind: "geerun",
       sessionID,
-      task: "ndvi",
       description: "Mean NDVI of the park",
       callID: "call_geerun",
     }

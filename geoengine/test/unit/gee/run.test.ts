@@ -89,6 +89,35 @@ test(
   },
 )
 
+// Guards against a missing package sending the agent to install it with pip and run again, which fails the same way:
+// pip installs into the Python of its shell, never into the one geerun runs scripts in.
+test(
+  "a script that imports a package geerun does not have is told pip will not bring it",
+  { skip: !python3 },
+  async () => {
+    const engine = await start("majestic")
+    try {
+      assert.equal((await engine.settled()).status, "ready")
+      const run = async (script: string) =>
+        result(await engine.response(engine.send({ script, cwd: engine.directory })))
+      const missing = await run("import no_such_package.part\n")
+      assert.equal(missing.outcome, "failed")
+      assert.match(missing.output, /ModuleNotFoundError: No module named 'no_such_package'\nno_such_package .*\bpip\b/)
+      // Guards against the same being said of any other failure, where it would only mislead.
+      const other = await run("import json\njson.loads('{')\n")
+      assert.equal(other.outcome, "failed")
+      assert.doesNotMatch(other.output, /\bpip\b/)
+      // Guards against a package that is there being told as missing, for a part of it named wrong.
+      const part = await run("import json.no_such_part\n")
+      assert.equal(part.outcome, "failed")
+      assert.match(part.output, /No module named 'json\.no_such_part'/)
+      assert.doesNotMatch(part.output, /\bpip\b/)
+    } finally {
+      await engine.stop()
+    }
+  },
+)
+
 // Guards against a request Earth Engine failed being told as an asset that is not there, which the agent would export
 // again.
 test("an asset Earth Engine could not read is told apart from one that is not there", { skip: !python3 }, async () => {

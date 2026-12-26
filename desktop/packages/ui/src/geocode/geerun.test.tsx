@@ -17,14 +17,14 @@ const call = (state: ToolState): ToolPart => ({
   state,
 });
 
-const INPUT = { description: '下载台北真彩色影像', task: 'taipei-rgb-20261012', script: 'print(1)' };
+const INPUT = { description: '下载台北真彩色影像', script: 'print(1)' };
 
 /** The kernel's answer to a call whose run went on in the background. */
 const backgrounded = (metadata: Metadata = {}) =>
   call({
     status: 'completed',
     input: INPUT,
-    output: 'Task taipei-rgb-20261012 is running in the background.',
+    output: 'The script is running in the background.',
     metadata: { started: 1000, statuses: [], log: '', status: 'running', ...metadata },
     time: { start: 900, end: 1500 },
   });
@@ -36,8 +36,8 @@ const noticeOf = (description: string): SyntheticMessage => ({
   role: 'synthetic',
   time: { created: 5000 },
   description,
-  text: `<background-result kind="geerun" task="${INPUT.task}" state="completed" description="${description}">\nimages: 0\n\nThe script failed.\n</background-result>`,
-  metadata: { source: 'geerun', callID: 'call_gee', task: INPUT.task, state: 'completed', outcome: 'failed', ended: 4000 },
+  text: `<background-result kind="geerun" state="completed" description="${description}">\nimages: 0\n\nThe script failed.\n</background-result>`,
+  metadata: { source: 'geerun', callID: 'call_gee', state: 'completed', outcome: 'failed', ended: 4000 },
 });
 
 describe("GeoCode: geerun's row", () => {
@@ -67,11 +67,11 @@ describe("GeoCode: geerun's row", () => {
   // Guards against what the script printed showing twice once the user stopped the run: the row has it from the run,
   // and the notification gives it to the conversation too.
   test('a run the user stopped shows what it printed once, then the stop', () => {
-    const stop = 'The user stopped the run. Assets its exports already saved, or still save, stay in the task.';
+    const stop = 'The user stopped the run. Assets its exports already saved, or still save, stay in the project.';
     const notice: SyntheticMessage = {
       ...noticeOf(INPUT.description),
-      text: `<background-result kind="geerun" task="${INPUT.task}" state="cancelled" description="${INPUT.description}">\n2019: NDVI 0.41\n\n${stop}\n</background-result>`,
-      metadata: { source: 'geerun', callID: 'call_gee', task: INPUT.task, state: 'cancelled', outcome: 'stopped', ended: 4000, log: '2019: NDVI 0.41\n' },
+      text: `<background-result kind="geerun" state="cancelled" description="${INPUT.description}">\n2019: NDVI 0.41\n\n${stop}\n</background-result>`,
+      metadata: { source: 'geerun', callID: 'call_gee', state: 'cancelled', outcome: 'stopped', ended: 4000, log: '2019: NDVI 0.41\n' },
     };
     const view = geeRunView(backgrounded(), notice, false, 'en');
     expect(view.lines.map((line) => line.text)).toEqual(['2019: NDVI 0.41', stop]);

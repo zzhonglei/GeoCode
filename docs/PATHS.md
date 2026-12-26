@@ -45,7 +45,7 @@
 
 ```
 ~/.local/share/geocode/
-├── geocode.db            数据库:会话与消息、模型服务商的登录凭据与托管 SSH 密钥的口令、MCP 服务的授权、「始终允许」的权限、模型目录、各会话建过的 GEE 任务名
+├── geocode.db            数据库:会话与消息、模型服务商的登录凭据与托管 SSH 密钥的口令、MCP 服务的授权、「始终允许」的权限、模型目录
 ├── geocode.db-wal, -shm  数据库运行时的附属文件,随数据库一起存在
 ├── auth.json             早先的内核存登录凭据的文件,升级数据库时若有就读入一次;使用 GitLab 服务商、内核没有把密钥交给 GitLab 的 SDK 时,SDK 也读写它
 ├── log/                  内核日志 geocode.log,超过 50 MB 时自动截去旧内容;收到调试信号时(Windows 上没有)还写堆快照(heap-*.heapsnapshot)与 CPU 剖析(cpu-*.cpuprofile),在应用里保存内核的内存快照时也写堆快照

@@ -1,40 +1,58 @@
-Run a Python script that uses Google Earth Engine, within a task, and return its output.
+Run a Python script that uses Google Earth Engine and return its output.
 
-The script runs in the session's directory, in GeoCode's built-in Python with the common packages for geospatial work. `ee` is already initialized for the user's project: do not call ee.Authenticate() or ee.Initialize(). Nothing can be installed into this Python; if an import fails, do that part outside geerun.
+The script runs in the session's directory, in GeoCode's Python environment. `ee` is already initialized with the user's Google Cloud project: do not call ee.Authenticate() or ee.Initialize().
 
-Each piece of work the user asks for, such as the NDVI of a study area or a land-cover map, is one task: create it with "new_task", then run every later script of that work with "task". A task keeps the assets its scripts save, for later steps and later conversations; a script can also load another task's assets with gee.load("other-task-id/name").
+Functions: GeoCode's package geocodekit.gee (import geocodekit.gee as gee) has a function for each of the steps below. Use them for these steps instead of writing your own.
 
-Split complex work into several scripts in the same task, each saving its checked result with gee.save for the next to load, so a failing step is fixed and rerun alone. Download an image the user wants with gee.download; export to Google Drive with gee.to_drive only when the user asks for it. Do not delete tasks or assets unless the user asks.
-
-Use these functions of GeoCode's package geocodekit.gee (import geocodekit.gee as gee) for these steps instead of writing your own:
-
-  gee.region(path: str, layer: str | None = None) -> ee.Geometry
-    Reads the study region, the one polygon feature of a local vector file, in the file's coordinate system.
+  gee.upload(path: str, name: str, *, title: str, description: str, layer: str | None = None, replace: bool = False) -> ee.FeatureCollection
+    Uploads a local vector file to the project as the asset "name", and returns its features.
 
   gee.images(collection: str | ee.ImageCollection, region: ee.Geometry, start: str, end: str, **masking) -> ee.ImageCollection
-    Finds the dataset's images over the region from start to end, printing for each acquisition the share of the region it covers and how much of that is cloud-free. Clouds are not masked yet; gee.composite masks them.
+    Finds a dataset's images over the region from start to end, the end excluded. Their clouds are not masked yet: gee.composite masks them.
 
-  gee.composite(images: ee.ImageCollection, region: ee.Geometry, dates: str | list[str] | None = None, method: str | None = None, mask: bool = True, min_coverage: float = 0.999) -> ee.Image
-    Composites the images with clouds masked, the clearest first; stops when holes leave less than 99.9% of the region's pixels covered, saying where they are and how to fill them.
+  gee.inspect(data: ee.ImageCollection | ee.Image, region: ee.Geometry, dates: str | list[str] | None = None, scale: float | None = None) -> list[dict]
+    Prints a table of the data over the region: the coverage and cloud of the images gee.images found, or the statistics of an image's bands. Returns its rows, each a dict by the column names, with shares in percent. "dates" looks only at the images of those days, such as "2024-07-28". "scale" sets the pixel size in metres of the grid an image is measured on, a coarse one by default.
 
-  gee.save(data: ee.Image | ee.FeatureCollection, name: str, *, title: str, description: str, crs: str | None = None, crs_transform: list[float] | None = None, shape: tuple[int, int] | None = None, scale: float | None = None, bands: list[str] | None = None) -> ee.Image | ee.FeatureCollection
-    Saves to the task and reads it back, reusing the same content saved before. Write title and description in the user's language.
+  gee.composite(images: ee.ImageCollection, region: ee.Geometry, dates: str | list[str] | None = None, method: str | None = None, mask: bool = True) -> ee.Image
+    Composites the images gee.images found, with their clouds masked. "dates" keeps only the images of those days. "method" is "q-mosaic" (the default), "mosaic", "median", "mean", "mode" or "medoid".
+
+  gee.save(data: ee.Image | ee.FeatureCollection, name: str, *, title: str, description: str, replace: bool = False, **grid) -> ee.Image | ee.FeatureCollection
+    Saves an image or a table to the project as the asset "name", and returns the saved asset.
 
   gee.load(name: str) -> ee.Image | ee.ImageCollection | ee.FeatureCollection
-    Reads an asset of this task, "other-task-id/name" of another, or "projects/..." by its full path.
+    Reads an asset of the project by its name, or any asset by its full path, "projects/...".
 
-  gee.download(image: ee.Image, path: str, *, crs: str | None = None, crs_transform: list[float] | None = None, shape: tuple[int, int] | None = None, scale: float | None = None, resampling: str = "near", dtype: str | None = None, scale_offset: bool = False, bands: list[str] | None = None) -> str
-    Downloads the image to a GeoTIFF in the session's directory and returns the path it saved to.
+  gee.download(image: ee.Image, path: str, **grid) -> str
+    Downloads an image to a GeoTIFF in the session's directory, and returns the file's path.
 
-  gee.to_drive(image: ee.Image, name: str, folder: str = "GeoCode", *, crs: str | None = None, crs_transform: list[float] | None = None, shape: tuple[int, int] | None = None, scale: float | None = None, resampling: str = "near", dtype: str | None = None, scale_offset: bool = False, bands: list[str] | None = None) -> None
-    Exports the image to a folder of the user's Google Drive, waiting until it is done.
+  gee.to_drive(image: ee.Image, name: str, folder: str = "GeoCode", **grid) -> None
+    Exports an image to a folder of the user's Google Drive, and waits for it.
 
-Example:
+  **grid: the keyword arguments crs: str, crs_transform: list[float], shape: tuple[int, int], scale: float and bands: list[str] set the grid and the bands of what is saved, downloaded or exported, such as scale=30. Without them it has the image's own grid and all its bands. gee.download and gee.to_drive also take geedim's resampling: str = "near", dtype: str | None = None and scale_offset: bool = False.
+
+Steps: work one step at a time, as in the Code Editor. Each call runs the whole script so far with one new step, and ends by checking that step's result. When the result is right, add the next step; when it is not, change the step and check again. For example, an NDVI map in three calls.
+
+First, the region and its images. Do the images cover the region, and how much of it is clear of cloud?
+
     import geocodekit.gee as gee
 
-    region = gee.region("data/taipei.shp")
+    region = gee.upload("data/taipei.shp", "taipei", title="Taipei City", description="The city's boundary, from data/taipei.shp").geometry()
     images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-06-01", "2024-09-01")
-    composite = gee.composite(images, region)
-    # A composite has no bounds: clip it before gee.save, gee.download or gee.to_drive.
-    composite = composite.clip(region)
-    gee.download(composite.select(["B4", "B3", "B2"]), "output/taipei_rgb.tif")
+    gee.inspect(images, region)
+
+Then the method. The region is an asset of the project now, so the script reads it with gee.load. Does the result have values over the whole region, and the values NDVI should have?
+
+    import geocodekit.gee as gee
+
+    region = gee.load("taipei").geometry()
+    images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-06-01", "2024-09-01")
+    ndvi = gee.composite(images, region).normalizedDifference(["B8", "B4"]).rename("NDVI")
+    gee.inspect(ndvi, region)
+
+Then the output, in place of the last line. A composite has no bounds of its own, so clip it to the region.
+
+    gee.download(ndvi.clip(region), "taipei_ndvi.tif")
+
+Assets: read an asset the project already has with gee.load instead of making it again. Give each asset a title and a description in the user's language. A save takes minutes and uses the user's Earth Engine quota, so save what is worth keeping, not every step, and run it in a "background" call. Do not delete assets unless the user asks.
+
+Results: download an image the user wants with gee.download. Take the numbers the user wants, such as an image's mean over a region, from the rows gee.inspect returns, and give them with the share of the region they come from. Export to Google Drive with gee.to_drive only when the user asks. Earth Engine gives a getInfo() or a download about five minutes and limited memory: a result too heavy for them goes through gee.save first.
