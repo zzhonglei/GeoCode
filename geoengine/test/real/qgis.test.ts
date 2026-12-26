@@ -323,3 +323,114 @@ for (const app of apps) {
     }
   })
 }
+
+// Populate the catalog first so the next process is the one that will actually write the outputs.
+async function launching(
+  engine: Awaited<ReturnType<typeof start>>,
+  algorithm: string,
+  parameters: Record<string, unknown> & { INPUT: string; OUTPUT: string },
+) {
+  const files = [parameters.INPUT, parameters.OUTPUT]
+  const prepared = await engine.request({ algorithm, parameters, files }, 120000, "qgis.prepare")
+  assert.ok(prepared.ok, JSON.stringify(prepared))
+  const { plan } = prepared.result as { plan: { parameters: Record<string, unknown> } }
+  assert.equal(plan.parameters.OUTPUT, parameters.OUTPUT)
+  const offset = engine.sent.length
+  const id = engine.send({ algorithm, parameters: plan.parameters })
+  await until(
+    () => engine.sent.slice(offset).some((message) => message.type === "task" && message.event === "start"),
+    60000,
+    "QGIS to start",
+  )
+  return id
+}
+
+for (const app of apps) {
+  for (const cancel of [false, true]) {
+    test(`QGIS at ${app} preserves files created during startup on ${cancel ? "cancellation" : "execution"}`, async () => {
+      const engine = await start(app)
+      try {
+        assert.equal((await engine.settled(150000)).status, "ready")
+        const input = path.join(engine.directory, "point.geojson")
+        const output = path.join(engine.directory, "buffer.gpkg")
+        await fs.writeFile(input, JSON.stringify({ type: "Point", coordinates: [1, 1] }))
+        const id = await launching(engine, "native:buffer", { INPUT: input, DISTANCE: 0.01, OUTPUT: output })
+        await fs.writeFile(output, "another writer", { flag: "wx" })
+        assert.deepEqual(engine.progress(id), [])
+        if (cancel) engine.deliver({ type: "cancel", id })
+        const response = await engine.response(id, 120000)
+        assert.equal(await fs.readFile(output, "utf8"), "another writer")
+        assert.ok(!response.ok && response.error.code === (cancel ? "cancelled" : "taken"), JSON.stringify(response))
+      } finally {
+        await engine.stop()
+      }
+    })
+  }
+
+  test(`QGIS at ${app} checks output folders again before writing or cleaning up a failed split`, async () => {
+    const engine = await start(app)
+    try {
+      assert.equal((await engine.settled(150000)).status, "ready")
+      const input = path.join(engine.directory, "point.geojson")
+      await fs.writeFile(
+        input,
+        JSON.stringify({
+          type: "Feature",
+          properties: { group_id: "A" },
+          geometry: { type: "Point", coordinates: [1, 1] },
+        }),
+      )
+      const algorithm = "native:splitvectorlayer"
+      const parameters = { INPUT: input, FIELD: "group_id", OUTPUT: path.join(engine.directory, "sample") }
+      const sample = await engine.request({ algorithm, parameters }, 120000)
+      assert.ok(sample.ok, JSON.stringify(sample))
+      const [name] = await fs.readdir(parameters.OUTPUT)
+      assert.ok(name)
+
+      for (const existing of [false, true]) {
+        const folder = path.join(engine.directory, existing ? "existing" : "new")
+        if (existing) await fs.mkdir(folder)
+        const id = await launching(engine, algorithm, { ...parameters, OUTPUT: folder })
+        // One writer takes the name the split will use. An unrelated file must also survive if the input disappears.
+        const other = existing ? "unrelated.txt" : name
+        await fs.writeFile(path.join(folder, other), "another writer", { flag: "wx" })
+        if (existing) await fs.rename(input, input + ".moved")
+        assert.deepEqual(engine.progress(id), [])
+        const response = await engine.response(id, 120000)
+        assert.ok(!response.ok && response.error.code === "taken", JSON.stringify(response))
+        assert.deepEqual(await fs.readdir(folder), [other])
+        assert.equal(await fs.readFile(path.join(folder, other), "utf8"), "another writer")
+      }
+    } finally {
+      await engine.stop()
+    }
+  })
+
+  test(`QGIS at ${app} removes only its own empty folder when cancelled during startup`, async () => {
+    const engine = await start(app)
+    try {
+      assert.equal((await engine.settled(150000)).status, "ready")
+      const input = path.join(engine.directory, "point.geojson")
+      await fs.writeFile(
+        input,
+        JSON.stringify({ type: "Feature", properties: { id: 1 }, geometry: { type: "Point", coordinates: [1, 1] } }),
+      )
+      for (const name of ["existing", "occupied", "empty"]) {
+        const folder = path.join(engine.directory, name)
+        if (name === "existing") await fs.mkdir(folder)
+        const id = await launching(engine, "native:splitvectorlayer", { INPUT: input, FIELD: "id", OUTPUT: folder })
+        assert.ok(existsSync(folder))
+        const file = path.join(folder, "keep.txt")
+        if (name === "occupied") await fs.writeFile(file, "keep", { flag: "wx" })
+        assert.deepEqual(engine.progress(id), [])
+        engine.deliver({ type: "cancel", id })
+        const response = await engine.response(id, 120000)
+        assert.ok(!response.ok && response.cancelled && response.error.code === "cancelled", JSON.stringify(response))
+        assert.equal(existsSync(folder), name !== "empty")
+        if (name === "occupied") assert.equal(await fs.readFile(file, "utf8"), "keep")
+      }
+    } finally {
+      await engine.stop()
+    }
+  })
+}

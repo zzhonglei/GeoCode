@@ -316,6 +316,21 @@ def failed(error):
 try:
     from qgis.core import QgsMapLayer
 
+    # Another writer may have finished while QGIS loaded its providers, after the engine checked the files.
+    for file in request["files"]:
+        try:
+            os.lstat(file)
+        except FileNotFoundError:
+            continue
+        finish({"type": "result", "ok": False, "stage": "taken", "error": file})
+
+    for folder in request["folders"]:
+        # The engine has already created the folder. Even an unrelated entry rules out treating it as our output.
+        with os.scandir(folder) as entries:
+            occupied = next(entries, None) is not None
+        if occupied:
+            finish({"type": "result", "ok": False, "stage": "taken", "error": folder})
+
     # From here, whatever the process writes is the algorithm's; on each stream, which keep no order between them.
     emit({"type": "begin"})
     sys.stderr.write(MARKER + json.dumps({"type": "begin"}) + "\n")
