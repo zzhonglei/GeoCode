@@ -242,7 +242,8 @@ for (const app of apps) {
       const input = path.join(engine.directory, "point.geojson")
       const source = path.join(engine.directory, "source.gpkg")
       const output = path.join(engine.directory, "result.gpkg")
-      await fs.writeFile(input, JSON.stringify({ type: "Point", coordinates: [1, 1] }))
+      const geometry = { type: "Point", coordinates: [1, 1] }
+      await fs.writeFile(input, JSON.stringify({ type: "Feature", properties: { value: 47 }, geometry }))
       const buffer = (INPUT: string, OUTPUT: string) =>
         engine.request({ algorithm: "native:buffer", parameters: { INPUT, DISTANCE: 0.01, OUTPUT } }, 120000)
       const first = await buffer(input, source)
@@ -261,6 +262,29 @@ for (const app of apps) {
       assert.ok(second.ok && existsSync(output), JSON.stringify(second))
       assert.ok(before.equals(await fs.readFile(source)))
       assert.ok(!existsSync(source + "-wal") && !existsSync(source + "-shm"))
+
+      // A pre-opened source must still be discoverable by expressions that look it up by layer ID.
+      const calculated = path.join(engine.directory, "calculated.gpkg")
+      const run = await engine.request(
+        {
+          algorithm: "native:fieldcalculator",
+          parameters: {
+            INPUT: source,
+            FIELD_NAME: "found",
+            FIELD_TYPE: 1,
+            FORMULA: "attribute(get_feature_by_id(@layer_id, 1), 'value')",
+            OUTPUT: calculated,
+          },
+        },
+        120000,
+      )
+      assert.ok(run.ok, JSON.stringify(run))
+      const fields = new DatabaseSync(calculated, { readOnly: true })
+      try {
+        assert.equal(fields.prepare("SELECT found FROM calculated").get()?.found, 47)
+      } finally {
+        fields.close()
+      }
 
       const copy = path.join(engine.directory, "copy.gpkg")
       const merged = path.join(engine.directory, "merged.gpkg")

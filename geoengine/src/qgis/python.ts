@@ -328,7 +328,11 @@ def open_sources(parameters):
         options.loadDefaultStyle = False
         options.skipCrsValidation = True
         layer = QgsVectorLayer(value, QFileInfo(file).baseName(), "ogr", options)
-        return layer if layer.isValid() else value
+        if not layer.isValid():
+            return value
+        # QGIS normally registers a source it opens by URI. Expressions look up @layer_id in this store.
+        context.temporaryLayerStore().addMapLayer(layer)
+        return layer
 
     for parameter in algorithm.parameterDefinitions():
         name = parameter.name()
