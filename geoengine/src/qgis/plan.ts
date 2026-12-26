@@ -194,7 +194,8 @@ export const number = async (
       slots.push(slot)
       continue
     }
-    if (slot.before.startsWith("ogr:")) {
+    // A run with the whole file reserved would replace every table. Take a free file in that case.
+    if (slot.before.startsWith("ogr:") && !taken.has(slot.file.toLowerCase())) {
       const table = tableOf(slot)
       const existing = new Set((tables.get(slot.file) ?? []).map((name) => name.toLowerCase()))
       const free = (name: string) => !existing.has(name.toLowerCase()) && !taken.has(tableKey(slot.file, name))
