@@ -192,12 +192,25 @@ def _sessions_read_variables(client):
     session.__init__ = __init__
 
 
+# The Windows runtime can hand GDAL paths in the local code page, while GDAL expects UTF-8. Pass them through
+# its Python binding before the first client registers drivers. Leave unrelated Python programs free of GDAL.
+_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if (
+    _WINDOWS and not sys.base_prefix.isascii()
+) else set()
+
+
 # By module, once it has run: neither is imported here, which would slow every start.
 _ADJUSTED = {"urllib.request": _proxies_from_variables, "aiohttp.client": _sessions_read_variables}
 
 
 class _Adjusting:
     def find_spec(self, name, path=None, target=None):
+        if name in _GDAL_CLIENTS:
+            from osgeo import _gdal
+
+            for key, value in _variables().items():
+                _gdal.SetConfigOption(key, value)
+            _GDAL_CLIENTS.clear()
         adjust = _ADJUSTED.get(name)
         if adjust is None:
             return None
