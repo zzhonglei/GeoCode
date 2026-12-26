@@ -455,7 +455,9 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         const message = `the parameters name ${located.slots.length} files, not ${request.files.length}`
         return yield* new Engine.Failure({ code: "invalid-params", message })
       }
-      const { slots } = Plan.substitute(request.parameters, located.slots, request.files)
+      const { parameters, slots } = Plan.substitute(request.parameters, located.slots, request.files)
+      const reason = Plan.rasterPathError(located.algorithm, parameters, process.platform)
+      if (reason) return { refused: Plan.refusal(catalog, located.algorithm, [reason]) }
       const survey = Plan.survey(slots)
       const systems = Plan.coordinateSystems(located.algorithm, request.parameters)
       const [inspection, read] = yield* Effect.all(
@@ -496,6 +498,8 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       if (located.kind === "refused") {
         return yield* new Engine.Failure({ code: "invalid-params", message: located.text })
       }
+      const reason = Plan.rasterPathError(located.algorithm, params.parameters, process.platform)
+      if (reason) return yield* new Engine.Failure({ code: "invalid-params", message: reason })
       // The names it holds are kept while it runs, however long, and let go however it ends, refused here included.
       const claims = Plan.claims(located.slots)
       const packages = yield* Effect.promise(() => sharedPackages(located.slots, process.platform))

@@ -259,6 +259,23 @@ for (const app of apps) {
       assert.ok((await reproject(`PROJ:${tmerc}`)).plan)
       assert.ok((await reproject("cells.geojson")).plan)
 
+      // A relative input can acquire a variable reference from its project directory. A refused
+      // request must not reserve the output, and a direct run must not even create its parent.
+      const calculator = "gdal:rastercalculator"
+      const raster = { INPUT_A: "grid.tif", FORMULA: "A*2", OUTPUT: "result.tif" }
+      const prepare = (file: string) =>
+        step("qgis.prepare", { algorithm: calculator, parameters: raster, files: [at(file), at("result.tif")] })
+      const checked = await prepare("%OS%/grid.tif")
+      if (process.platform !== "win32") assert.equal(checked.plan.parameters.INPUT_A, at("%OS%/grid.tif"))
+      if (process.platform === "win32") {
+        assert.ok(checked.refused && !checked.plan)
+        assert.equal((await prepare("grid.tif")).plan.parameters.OUTPUT, at("result.tif"))
+        const parameters = { ...raster, INPUT_A: at("grid.tif"), OUTPUT: at("new/%OS%/result.tif") }
+        const run = await engine.request({ algorithm: calculator, parameters }, 120000)
+        assert.ok(!run.ok && run.error.code === "invalid-params", JSON.stringify(run))
+        assert.equal(existsSync(at("new")), false)
+      }
+
       // Guards against losing what PROJ and GDAL write themselves while the algorithm runs, and against telling
       // Qt's own diagnostics as QGIS starts.
       const unread = await engine.request(

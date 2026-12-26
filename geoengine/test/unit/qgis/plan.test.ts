@@ -72,6 +72,37 @@ const located = (request: Plan.Request) => {
   return found as Extract<Plan.Located, { kind: "located" }>
 }
 
+test("Windows checks resolved GDAL calculator paths, including sources outside the file list", () => {
+  const calc = algorithm({
+    id: "gdal:rastercalculator",
+    name: "Raster calculator",
+    parameters: [
+      parameter({ name: "INPUT_A", type: "raster" }),
+      parameter({ name: "INPUT_B", type: "raster" }),
+      parameter({ name: "FORMULA", type: "string" }),
+      parameter({ name: "OUTPUT", type: "rasterDestination", destination: true }),
+    ],
+  })
+  const request = {
+    algorithm: calc.id,
+    parameters: { INPUT_A: "grid.tif", INPUT_B: "/vsizip/C:/%os%/tiles.zip/grid.tif", OUTPUT: "result.tif" },
+  }
+  const found = Plan.locate({ ...catalog, algorithms: [calc] }, request)
+  assert.equal(found.kind, "located")
+  assert.deepEqual(
+    found.slots.map((slot) => slot.file),
+    ["grid.tif", "result.tif"],
+  )
+  assert.ok(Plan.rasterPathError(calc, request.parameters, "win32"))
+  assert.ok(Plan.rasterPathError(calc, { INPUT_A: "C:\\%OS%\\grid.tif" }, "win32"))
+  assert.ok(Plan.rasterPathError(calc, { INPUT_B: ["C:/%QGIS_PREFIX_PATH%/grid.tif"] }, "win32"))
+  assert.ok(Plan.rasterPathError(calc, { OUTPUT: "C:\\tiles\\%TEMP%.tif" }, "win32"))
+  assert.equal(Plan.rasterPathError(calc, request.parameters, "darwin"), undefined)
+  assert.equal(Plan.rasterPathError(buffer, { OUTPUT: "C:\\%OS%\\out.gpkg" }, "win32"), undefined)
+  const normal = { INPUT_A: "50%\\20%\\grid.tif", INPUT_B: "%%/50%.tif", FORMULA: "A%2+B%3", OUTPUT: "10% 至 90%.tif" }
+  assert.equal(Plan.rasterPathError(calc, normal, "win32"), undefined)
+})
+
 test("files are found by the type of a parameter, never by what its value looks like", () => {
   const found = located({
     algorithm: "native:buffer",
