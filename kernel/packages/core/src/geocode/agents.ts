@@ -2,6 +2,7 @@ export * as GeoAgents from "./agents.js"
 
 import { define } from "@opencode/plugin/effect/plugin"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
+import { Global } from "@opencode/util/global"
 import { Effect } from "effect"
 import { Agent } from "../agent.js"
 import { OsmGetTools } from "./osmget.js"
@@ -101,6 +102,20 @@ export const Subagents = define({
   }),
 })
 
+// The bundled environment lives under the data directory. On Windows, GDAL commands can misread
+// non-ASCII resource paths and silently lose the CRS. The Python bindings set those paths directly.
+export function gdalTool(data: string, platform: NodeJS.Platform) {
+  return platform === "win32" && /[^\x00-\x7f]/.test(data) ? "python" : "command"
+}
+
+export const basePrompt = (tool: "python" | "command") =>
+  PROMPT.replace(
+    "${GEOCODE_GDAL_GUIDANCE}",
+    tool === "python"
+      ? "For format conversion, attribute filtering, and raster mosaics, use GDAL’s Python bindings. Reopen the output and verify its coordinate reference system before delivery."
+      : "Simple tasks, such as converting formats, filtering by attributes or mosaicking rasters: solve them directly in the shell with a GDAL command.",
+  )
+
 /**
  * Runs after OptimizePlugin, whose hooks put OpenCode's prompt, or a model's variant of it, where an agent has none of
  * its own; this puts GeoCode's there instead, for every model.
@@ -108,12 +123,14 @@ export const Subagents = define({
 export const Prompt = define({
   id: "geocode.agent.prompt",
   effect: Effect.fn("GeoAgents.Prompt")(function* (ctx) {
+    const global = yield* Global.Service
+    const prompt = basePrompt(gdalTool(global.data, process.platform))
     const hook = (event: SessionHooks["context"]) =>
       Effect.gen(function* () {
         if ((yield* ctx.agent.get({ agentID: event.agent })).data.system) return
         const system = event.system[0]
         if (!system) return
-        event.system[0] = { ...system, text: SessionSystemPrompt.render(PROMPT, Object.keys(event.tools)) }
+        event.system[0] = { ...system, text: SessionSystemPrompt.render(prompt, Object.keys(event.tools)) }
       }).pipe(Effect.catch(() => Effect.void))
     yield* ctx.session.hook("context", hook)
     yield* ctx.session.hook("compaction", hook)

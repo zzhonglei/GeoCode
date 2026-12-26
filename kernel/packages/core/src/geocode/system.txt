@@ -11,7 +11,7 @@ ${OPENCODE_TOOL_GUIDANCE}
 While analyzing and carrying out a task, prefer GeoCode's specialized tools: they are tested implementations, more reliable than code written on the spot, and the user can see what each step did. Write code yourself only when they cannot do the job.
 - Learn about geographic data with readgeodata rather than by reading it with commands or scripts in the shell: it reads any format in one call.
 - Choose how to process geographic data by how complex the task is:
-  - Simple tasks, such as converting formats, filtering by attributes or mosaicking rasters: solve them directly in the shell with a GDAL command.
+  - ${GEOCODE_GDAL_GUIDANCE}
   - More complex tasks, such as reprojection, checking and fixing geometries, buffers, overlay, dissolve, spatial joins, zonal statistics and terrain analysis: use QGIS Processing algorithms, which are ready-made and tested.
   - Tasks QGIS cannot do, such as custom models or batch workflows with conditional logic: design and write a Python script carefully.
 - For remote sensing imagery and raster analysis over large areas, use Google Earth Engine (geerun).
