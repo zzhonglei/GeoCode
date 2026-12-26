@@ -503,11 +503,18 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       for (const key of claims) reservations.set(key, Number.POSITIVE_INFINITY)
       return yield* Effect.gen(function* () {
         // Take all files together so two runs naming them in opposite orders never wait on one another.
+        let queued = false
         while (true) {
           const pending = packages.map((file) => inUse.get(file)).find((writer) => writer !== undefined)
           if (!pending) break
-          yield* Effect.raceFirst(Deferred.await(pending), cancelled(context.signal))
+          // The kernel counts silence from the call. Keep it alive without reporting that QGIS has begun.
+          queued = true
+          context.progress({ queued: true })
+          yield* Effect.raceFirst(Deferred.await(pending), cancelled(context.signal)).pipe(
+            Effect.timeoutOption("30 seconds"),
+          )
         }
+        if (queued) context.progress({ queued: false })
         for (const file of packages) inUse.set(file, done)
         // Checked here, or a missing one reads as a missing interpreter.
         const cwd = params.cwd

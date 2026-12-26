@@ -310,8 +310,23 @@ for (const app of apps) {
         "progress and the output begun",
       )
       const task = engine.sent.findLast((message) => message.type === "task" && message.event === "start")
-      engine.deliver({ type: "cancel", id })
-      const response = await engine.response(id)
+      // A writer queued for the same file reports activity, but must not start QGIS or cancel the current writer.
+      const queued = engine.send({ algorithm: "native:buffer", parameters: { INPUT: output, OUTPUT: output } })
+      let response
+      try {
+        await until(() => engine.progress(queued).length > 0, 5000, "a heartbeat from the queued writer")
+        assert.deepEqual(engine.progress(queued)[0], { queued: true })
+        engine.deliver({ type: "cancel", id: queued })
+        const stopped = await engine.response(queued)
+        assert.ok(!stopped.ok && stopped.cancelled && stopped.error.code === "cancelled")
+        assert.equal(
+          engine.sent.findLast((message) => message.type === "task" && message.event === "start"),
+          task,
+        )
+      } finally {
+        engine.deliver({ type: "cancel", id })
+        response = await engine.response(id)
+      }
       assert.ok(!response.ok && response.cancelled && response.error.code === "cancelled", JSON.stringify(response))
       assert.ok(task?.type === "task")
       await until(() => !alive(task.pid), 5000, "QGIS to end")
