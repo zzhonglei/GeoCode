@@ -119,7 +119,7 @@ jobs:
 
       - name: Install Python time zone data for manually selected tests
         if: runner.os == 'Windows' && inputs.tests
-        run: &tzdata python.exe -I -m pip install --only-binary=:all: --no-deps tzdata==2026.6
+        run: &tzdata 'python.exe -I -m pip install --only-binary=:all: --no-deps tzdata==2026.6'
 
       # Exit 3, a suite not run, fails the job too: these suites need nothing a runner lacks. GeoEngine's run in a job
       # of their own, as they wait out real time.
