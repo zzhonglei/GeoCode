@@ -314,6 +314,21 @@ def failed(error):
 
 
 try:
+    # Loading a raster can cache statistics next to it. Keep reading existing PAM metadata, including
+    # georeferencing and no-data values. Other output formats and creation options can need their own sidecar.
+    parameters = request["parameters"]
+    calculator = request["algorithm"] in ("native:rastercalc", "qgis:rastercalculator", "gdal:rastercalculator")
+    if request["algorithm"] == "native:rasterlayerstatistics" or (
+        calculator
+        and str(parameters.get("OUTPUT", "")).lower().endswith((".tif", ".tiff"))
+        and not parameters.get("CREATION_OPTIONS")
+        and not parameters.get("OPTIONS")
+        and not parameters.get("EXTRA")
+    ):
+        from osgeo import gdal
+
+        gdal.SetThreadLocalConfigOption("GDAL_PAM_ENABLE_MARK_DIRTY", "NO")
+
     from qgis.core import QgsMapLayer
 
     # From here, whatever the process writes is the algorithm's; on each stream, which keep no order between them.

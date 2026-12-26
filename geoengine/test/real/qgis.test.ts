@@ -290,6 +290,34 @@ for (const app of apps) {
     }
   })
 
+  test(`QGIS at ${app} leaves raster metadata beside a statistics input alone`, async () => {
+    const engine = await start(app)
+    try {
+      assert.equal((await engine.settled(150000)).status, "ready")
+      const input = path.join(engine.directory, "elevation.asc")
+      const sidecar = input + ".aux.xml"
+      const grid = "ncols 3\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 1\n1 2 3\n4 5 -37\n"
+      await fs.writeFile(input, grid)
+      const statistics = async () => {
+        const result = await engine.request(
+          { algorithm: "native:rasterlayerstatistics", parameters: { INPUT: input, BAND: 1 } },
+          120000,
+        )
+        assert.ok(result.ok, JSON.stringify(result))
+      }
+      // Reading statistics must neither create a sidecar nor overwrite a no-data value kept only there.
+      await statistics()
+      assert.ok(!existsSync(sidecar))
+      const xml = '<PAMDataset><PAMRasterBand band="1"><NoDataValue>-37</NoDataValue></PAMRasterBand></PAMDataset>'
+      await fs.writeFile(sidecar, xml)
+      await statistics()
+      assert.equal(await fs.readFile(sidecar, "utf8"), xml)
+      assert.equal(await fs.readFile(input, "utf8"), grid)
+    } finally {
+      await engine.stop()
+    }
+  })
+
   test(`QGIS at ${app} stops a cancelled run and its process, removing what it began to write`, async () => {
     const engine = await start(app)
     try {
