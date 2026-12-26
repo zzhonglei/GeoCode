@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "fs/promises"
+import os from "os"
 import path from "path"
-import { describe, expect } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { OpenAIChat } from "@opencode/ai/protocols"
 import { Duration, Effect, Exit, Layer, Schema } from "effect"
 import { Agent } from "@opencode/core/agent"
@@ -34,7 +35,6 @@ import { Global } from "@opencode/util/global"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Bus } from "../src/bus"
 import { Database } from "../src/database/database"
-import PROMPT from "../src/geocode/system.txt"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -145,6 +145,15 @@ describe("GeoCode: GeoAgent", () => {
 })
 
 describe("GeoCode: the default prompt", () => {
+  // A GDAL command can finish successfully with the wrong CRS when its installation path loses characters.
+  test("uses the bindings only for non-ASCII Windows data directories", () => {
+    expect(GeoAgents.gdalTool("C:\\Users\\张三\\.local\\share\\geocode", "win32")).toBe("python")
+    expect(GeoAgents.gdalTool("D:\\José\\Data", "win32")).toBe("python")
+    expect(GeoAgents.gdalTool("C:\\Users\\Space User\\Data", "win32")).toBe("command")
+    expect(GeoAgents.gdalTool("/Users/张三/.local/share/geocode", "darwin")).toBe("command")
+    expect(GeoAgents.basePrompt("python")).not.toBe(GeoAgents.basePrompt("command"))
+  })
+
   // Guards against an agent without a prompt of its own reaching a model with OpenCode's coding prompt, or with the
   // variant OpenCode keeps for that model, and against the replacement landing on the instructions instead.
   it.live("is GeoCode's for every model, in place of the base prompt alone", () =>
@@ -160,6 +169,7 @@ describe("GeoCode: the default prompt", () => {
           location: Location.Ref.make({ directory: (yield* Location.Service).directory }),
         })
         const instructions = "Instructions from: /project/AGENTS.md"
+        const prompt = GeoAgents.basePrompt(process.platform === "win32" ? "python" : "command")
 
         for (const id of ["gpt-5", "gpt-6-astra", "claude-sonnet-4", "kimi-k2", "gemini-2.5-pro"]) {
           const model = SessionRunnerModel.resolved(OpenAIChat.route.model({ id, provider: "test" }), {
@@ -184,10 +194,12 @@ describe("GeoCode: the default prompt", () => {
           })
 
           const system = prepared.request.system.map((part) => part.text)
-          expect(system[0]).toBe(SessionSystemPrompt.render(PROMPT, Object.keys(prepared.event.tools)))
+          expect(system[0]).toBe(SessionSystemPrompt.render(prompt, Object.keys(prepared.event.tools)))
           expect(system.some((text) => text.includes(instructions))).toBe(true)
         }
       }),
+      // The bundled environment lives here, independently of the project directory.
+      path.join(os.tmpdir(), "测试用户"),
     ),
   )
 })
