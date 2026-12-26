@@ -1,26 +1,41 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { test } from "node:test"
+import launch from "cross-spawn"
 import { Macos } from "../../src/qgis/macos.ts"
 import { Python } from "../../src/qgis/python.ts"
+import { Windows } from "../../src/qgis/windows.ts"
 import { Runtime } from "../../src/runtime.ts"
 import { until, alive } from "../support/common.ts"
 import { darwin, start } from "../support/qgis.ts"
 
 const realApps = async () => {
-  if (!darwin) return []
+  if (!darwin && process.platform !== "win32") return []
   if (process.env.GEOENGINE_QGIS_APPS) {
-    return process.env.GEOENGINE_QGIS_APPS.split(":")
+    return process.env.GEOENGINE_QGIS_APPS.split(path.delimiter)
       .filter(Boolean)
       .map((app) => ({ app, located: true }))
   }
+  if (!darwin) return []
   const names = await fs.readdir("/Applications").catch(() => [] as string[])
   const apps = names.filter((name) => /^QGIS.*\.app$/.test(name)).map((name) => path.join("/Applications", name))
   return Promise.all(apps.map(async (app) => ({ app, located: (await Macos.locate(app)).ok })))
+}
+
+const query = (file: string, sql: string) => {
+  const db = new DatabaseSync(file, { readOnly: true })
+  try {
+    return db
+      .prepare(sql)
+      .all()
+      .map((row) => Object.values(row)[0])
+  } finally {
+    db.close()
+  }
 }
 
 const found = await realApps()
@@ -28,7 +43,8 @@ const apps = found.flatMap((each) => (each.located ? [each.app] : []))
 
 // Guards against these tests reported as passed with none run: on a machine without QGIS, or for a QGIS installed where
 // GeoEngine no longer finds its Python.
-if (found.length === 0) test("a real QGIS", { skip: "no QGIS found on this machine (macOS only)" }, () => {})
+if (found.length === 0)
+  test("a real QGIS", { skip: "set GEOENGINE_QGIS_APPS to the QGIS installations to check" }, () => {})
 for (const { app } of found.filter((each) => !each.located)) {
   test(`QGIS at ${app}`, { skip: "its Python is not where GeoEngine looks for it" }, () => {})
 }
@@ -38,7 +54,10 @@ for (const app of apps) {
     const engine = await start(app)
     // Guards against a request reaching QGIS's Python changed: quotes and backslashes are escapes in the program it
     // reads, and %, ^, & and ! are what Windows's command interpreter would rewrite on a command line.
-    const data = path.join(engine.directory, String.raw`数据 目录 "%PATH%" ^&! \n 😀`)
+    const data = path.join(
+      engine.directory,
+      darwin ? String.raw`数据 目录 "%PATH%" ^&! \n 😀` : "数据 目录 %PATH% ^&! 😀",
+    )
     try {
       const state = await engine.settled(150000)
       assert.equal(state.status, "ready", JSON.stringify(state))
@@ -66,17 +85,25 @@ for (const app of apps) {
       )
       assert.ok(response.ok, JSON.stringify(response))
       // Guards against attribute text reaching QGIS through a codec other than UTF-8.
-      const value = execFileSync("sqlite3", [output, 'SELECT "名称" FROM "缓冲区"'], { encoding: "utf-8" })
-      assert.equal(value.trim(), "台北")
+      const value = query(output, 'SELECT "名称" FROM "缓冲区"')
+      assert.deepEqual(value, ["台北"])
     } finally {
       await engine.stop()
     }
   })
 
-  test(`QGIS at ${app} checks a run as the kernel does, and measures on the WGS 84 ellipsoid`, async () => {
-    const inherited = process.env.TMPDIR
+  test(`QGIS at ${app} checks a run as the kernel does, and measures on the WGS 84 ellipsoid`, async (t) => {
+    const keys = darwin ? ["TMPDIR"] : ["TMP", "TEMP", "TMPDIR"]
+    const inherited = keys.map((key) => [key, process.env[key]] as const)
     const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-tmp-"))
-    process.env.TMPDIR = temporary
+    t.after(async () => {
+      for (const [key, value] of inherited) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+      await fs.rm(temporary, { recursive: true, force: true })
+    })
+    for (const key of keys) process.env[key] = temporary
     const engine = await start(app)
     const at = (name: string) => path.join(engine.directory, name)
     const square = (south: number) => ({
@@ -127,12 +154,7 @@ for (const app of apps) {
       assert.ok(plan.algorithm.translations["zh-CN"].name && plan.algorithm.translations["zh-TW"].name)
       assert.notEqual(plan.algorithm.translations["zh-CN"].name, plan.algorithm.name)
       await step("qgis.run", { algorithm: request.algorithm, parameters: plan.parameters })
-      const areas = execFileSync("sqlite3", [at("area_1.gpkg"), 'SELECT "a" FROM "area_1" ORDER BY "south"'], {
-        encoding: "utf-8",
-      })
-        .trim()
-        .split("\n")
-        .map(Number)
+      const areas = query(at("area_1.gpkg"), 'SELECT "a" FROM "area_1" ORDER BY "south"').map(Number)
       // A planar measure gives the two cells one area; on the ellipsoid the one at 60° N is about half.
       assert.ok(Math.abs(areas[0]! / 1.2308e10 - 1) < 0.01, String(areas))
       assert.ok(Math.abs(areas[1]! / areas[0]! - 0.493) < 0.02, String(areas))
@@ -228,9 +250,6 @@ for (const app of apps) {
       )
     } finally {
       await engine.stop()
-      if (inherited === undefined) delete process.env.TMPDIR
-      else process.env.TMPDIR = inherited
-      await fs.rm(temporary, { recursive: true, force: true })
     }
   })
 
@@ -266,21 +285,28 @@ for (const app of apps) {
 
   // Guards against a failed check losing where QGIS's launcher pointed Python, which tells a broken install apart.
   test(`QGIS at ${app} reports where its launcher pointed Python when a check fails`, async () => {
-    const located = await Macos.locate(app)
+    const platform = darwin ? Macos : Windows
+    const located = await platform.locate(app)
     assert.ok(located.ok)
     const empty = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-proj-"))
     try {
-      const output = execFileSync(located.install.interpreter, ["-"], {
-        input: Python.program(Python.PROBE),
+      const result = launch.sync(located.install.interpreter, ["-"], {
+        windowsHide: true,
+        // OSGeo4W sets PROJ_DATA again in its launcher, so point Python at the empty directory after that.
+        input:
+          (darwin ? "" : 'import os; os.environ["PROJ_DATA"] = os.environ["EMPTY_PROJ"]\n') +
+          Python.program(Python.PROBE),
         env: {
           ...Runtime.base(process.env, process.platform),
-          ...Macos.environment(located.install),
+          ...platform.environment(located.install),
           PROJ_DATA: empty,
+          EMPTY_PROJ: empty,
         },
         encoding: "utf-8",
         stdio: ["pipe", "pipe", "ignore"],
       })
-      const report = Python.marked(output).at(-1) as { failed: string; environment: Record<string, string> }
+      assert.equal(result.status, 0, result.error?.message)
+      const report = Python.marked(result.stdout).at(-1) as { failed: string; environment: Record<string, string> }
       assert.equal(report.failed, "proj")
       assert.ok(report.environment.PATH)
       // Guards against reporting the rest of the environment, which can hold the user's secrets.

@@ -32,7 +32,7 @@ node scripts/test.mjs --list changed     # 只列出要运行什么以及原因,
 | `kernel` | 内核各包中 GeoCode 的测试:GeoCode 自己的测试文件整份运行,上游测试文件中只运行名称含 `GeoCode:` 的用例 | 无 |
 | `ui`、`web`、`electron` | 桌面端这三个包 `geocode/` 目录下的测试 | 无 |
 | `geoengine` | GeoEngine 的单元测试;`geoengine/<能力域>` 只运行 `engine`(引擎本身)、`python`、`qgis`、`gee`、`osm`、`preview`、`geodata`、`basemap` 或 `browser` 目录下的测试 | `PATH` 中的 `python3`,没有时相关的用例跳过 |
-| `qgis` | 在本机的每一套 QGIS 上运行 | macOS 上的 QGIS |
+| `qgis` | 在指定的 QGIS 上运行 | macOS 上的 QGIS,或 Windows 上用 `GEOENGINE_QGIS_APPS` 指定的安装 |
 | `gee` | 在真实的 Earth Engine 上运行 | `GEOENGINE_GEE_PROJECT=<项目 ID>`、已登录 Earth Engine、装好的内置环境 |
 | `osm` | 在装好的内置环境上运行 OSM 下载,服务是本机的假服务 | 装好的内置环境 |
 | `preview` | 在装好的内置环境上运行预览的读取端,读取测试自己生成的数据 | 装好的内置环境 |
@@ -54,7 +54,7 @@ GeoEngine 的单元测试中,OSM 与 GEE 的部分运行较慢:它们验证暂�
 
 每次运行都有一个新建的临时主目录,运行结束后删除。`HOME`、`TMPDIR`(在 Windows 上还有 `USERPROFILE`、`APPDATA` 等)都指向它;会把测试引向用户自己的目录、账号、仓库或上游应用的变量,应用自己也会去掉的运行时开关,以及密钥与令牌,都会被去掉。完整的清单在 `scripts/test.mjs` 中。
 
-真实软件的测试另外会拿到运行器在替换主目录之前确定的几样东西。内置环境由 `GEOENGINE_DATA` 指向 GeoCode 的数据目录,默认是真实主目录下的那一个,测试不会往其中安装任何东西;如果环境中的启动文件与 `geocodekit` 不是由当前的代码写入的,GEE 的测试会失败并说明原因,这时启动一次开发版即可,而没有装好的环境时,这些用例跳过。Earth Engine 的凭据会复制一份到临时主目录中,随临时主目录一起删除。QGIS 使用 `/Applications` 下的应用包,或 `GEOENGINE_QGIS_APPS` 列出的应用包(以冒号分隔)。
+真实软件的测试另外会拿到运行器在替换主目录之前确定的几样东西。内置环境由 `GEOENGINE_DATA` 指向 GeoCode 的数据目录,默认是真实主目录下的那一个,测试不会往其中安装任何东西;如果环境中的启动文件与 `geocodekit` 不是由当前的代码写入的,GEE 的测试会失败并说明原因,这时启动一次开发版即可,而没有装好的环境时,这些用例跳过。Earth Engine 的凭据会复制一份到临时主目录中,随临时主目录一起删除。QGIS 在 macOS 上默认使用 `/Applications` 下的应用包。`GEOENGINE_QGIS_APPS` 可指定要检查的安装:macOS 上列出应用包,用冒号分隔;Windows 上列出 QGIS 安装目录,用分号分隔,不指定则该套件不运行。
 
 隔离只作用于环境变量。直接写入绝对路径、或不看 `HOME` 而直接向系统询问主目录的程序,隔离拦不住,打包版的检查也是如此:真实的 QGIS 在 macOS 上会按它的默认位置写入自己的配置(`~/Library/Application Support/QGIS`),应用的偏好设置也照样写进用户的 `~/Library/Preferences`(`PATHS.md` 第 5 节)。其他产品的目录由写入检测把关。
 
