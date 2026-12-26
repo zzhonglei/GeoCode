@@ -302,7 +302,6 @@ test(
       )
       await fs.mkdir(where.base, { recursive: true })
       await fs.writeFile(where.marker, JSON.stringify({ id: "one" }))
-      await fs.writeFile(where.basePython, "")
       // When pip is missing, rebuilding the working environment would first delete the user's packages.
       await fs.mkdir(path.dirname(where.envPython), { recursive: true })
       await fs.writeFile(where.envPython, "")
@@ -316,8 +315,9 @@ test(
           "-NoProfile",
           "-NonInteractive",
           "-Command",
-          "$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:LOCK_FILE,'Open','Read','None'); " +
-            "try { [Console]::WriteLine('ready'); Start-Sleep -Seconds 45 } finally { $f.Dispose() }",
+          "$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:LOCK_FILE,'CreateNew','ReadWrite','None'); " +
+            "try { $f.WriteByte(1); $f.Flush(); [Console]::WriteLine('ready'); [Threading.Thread]::Sleep(45000) } " +
+            "finally { $f.Dispose() }",
         ],
         { env: { ...process.env, LOCK_FILE: where.basePython }, windowsHide: true },
       )
@@ -325,7 +325,9 @@ test(
       try {
         const [line] = await Promise.race([once(lock.stdout, "data"), ended])
         assert.equal(String(line).trim(), "ready")
-        // A runner can close redirected stdin early. Keep the lock until this test ends and verify it is effective.
+        // The holder creates the file, so the test also verifies that it locked the very path we use.
+        assert.equal((await fs.stat(where.basePython)).size, 1)
+        assert.equal(lock.exitCode, null)
         await assert.rejects(fs.readFile(where.basePython), { code: "EBUSY" })
         const { last, states } = await settle(directory, bundled)
         assert.equal(last.status, "failed")
