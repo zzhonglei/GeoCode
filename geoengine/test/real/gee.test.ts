@@ -343,6 +343,9 @@ test("a local file's features are built with their attributes, for an upload", {
       "import geocodekit.gee._inputs as inputs",
       'features = inputs.features("zones.geojson")',
       'found = {"count": features.size(), "names": features.aggregate_array("名称"), "people": features.aggregate_array("人口")}',
+      // Without an error margin, as of a table read from the project: a geometry planar in the file's system takes one,
+      // and the line would fail in the call that uploads the file and work in those after it.
+      'found["area"] = features.geometry().area()',
       'found["bare"] = inputs.features("bare.geojson").size()',
       'found["rates"] = inputs.features("rated.geojson").aggregate_array("rate")',
       // A Shapefile in Big5 that declares no encoding, as much data of Taiwan is: its names must not reach the asset
@@ -357,7 +360,9 @@ test("a local file's features are built with their attributes, for an upload", {
     ].join("\n")
     const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), CHECKED))
     assert.equal(done.outcome, "finished", done.output)
-    const found = JSON.parse(done.output.match(/^FOUND (.+)$/m)?.[1] ?? "null")
+    const { area, ...found } = JSON.parse(done.output.match(/^FOUND (.+)$/m)?.[1] ?? "{}")
+    // Two squares of 0.01° at 25°N.
+    assert.ok(area > 2e6 && area < 3e6, String(area))
     assert.deepEqual(found, {
       count: 2,
       names: ["东区", "西区"],

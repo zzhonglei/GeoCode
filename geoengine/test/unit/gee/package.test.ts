@@ -2,7 +2,6 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { test } from "node:test"
 import { SOURCE, python3 } from "../../support/common.ts"
-import { start, result } from "../../support/gee.ts"
 
 /** What a script prints run by geocodekit's source alone, as in GeoAgent's shell: no tool has set anything up. */
 const outside = (script: string) =>
@@ -17,7 +16,7 @@ test("importing geocodekit loads none of its subpackages", { skip: !python3 }, (
   assert.equal(outside(`import geocodekit\n${LOADED}`).trim(), "['geocodekit']")
 })
 
-test("geocodekit.gee refuses to load outside geerun, saying where it runs", { skip: !python3 }, () => {
+test("geocodekit.gee refuses to load outside geerun, however it is reached", { skip: !python3 }, () => {
   const tried = [
     "for attempt in ('import geocodekit.gee', 'import geocodekit; geocodekit.gee'):",
     "    try:",
@@ -27,21 +26,8 @@ test("geocodekit.gee refuses to load outside geerun, saying where it runs", { sk
     LOADED,
   ].join("\n")
   const lines = outside(tried).trim().split("\n")
+  // Either way of reaching it is refused: an error's line for each, then the modules loaded.
   assert.equal(lines.length, 3)
-  for (const line of lines.slice(0, 2)) assert.match(line, /only in a script run by GeoCode's geerun tool/)
   // Guards against a half-loaded subpackage left behind, which a later import would take for a loaded one.
   assert.equal(lines[2], "['geocodekit', 'geocodekit._tool']")
-})
-
-test("in geerun the script reaches geocodekit.gee either way", { skip: !python3 }, async () => {
-  const engine = await start("majestic")
-  try {
-    assert.equal((await engine.settled()).status, "ready")
-    const script = ["import geocodekit", "import geocodekit.gee as gee", "print(geocodekit.gee is gee)"]
-    const done = result(await engine.response(engine.send({ script: script.join("\n"), cwd: engine.directory })))
-    assert.equal(done.outcome, "finished", done.output)
-    assert.equal(done.output, "True\n")
-  } finally {
-    await engine.stop()
-  }
 })

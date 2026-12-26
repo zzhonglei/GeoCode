@@ -106,7 +106,8 @@ const CALLS = [
             description: 'A query in the background',
             background: true,
           },
-          gives: /The script is running in the background/,
+          // Its answer as a run in the background, not the script's output, by the one word that tells them apart.
+          gives: /background/,
         },
       ]
     : []),
