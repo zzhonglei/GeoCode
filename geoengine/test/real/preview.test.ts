@@ -853,6 +853,40 @@ test(
   },
 )
 
+// A read of a GeoPackage left with uncheckpointed edits must not checkpoint those edits or remove its journal.
+test("a preview preserves the GeoPackage and its WAL", { skip: missing }, async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "geocode-wal-"))
+  const source = path.join(directory, "source.gpkg")
+  const target = path.join(directory, "edited.gpkg")
+  const wal = target + "-wal"
+  try {
+    fs.copyFileSync(file("shapes.gpkg"), source)
+    const prepare = String.raw`
+import shutil, sqlite3, sys
+source, target = sys.argv[1:]
+db = sqlite3.connect(source)
+db.execute("PRAGMA journal_mode=WAL")
+db.execute("PRAGMA wal_autocheckpoint=0")
+db.execute("CREATE TABLE added (value INTEGER)")
+db.commit()
+shutil.copyfile(source, target)
+shutil.copyfile(source + "-wal", target + "-wal")
+db.close()
+`
+    execFileSync(base, ["-I", "-B", "-c", prepare, source, target])
+    const original = fs.readFileSync(target)
+    const journal = fs.readFileSync(wal)
+    const layer = await ask("describe", { path: target, layer: "towns" })
+    assert.equal(layer.kind, "vector")
+    assert.ok(fs.existsSync(wal), "the WAL was removed")
+    assert.ok(fs.readFileSync(wal).equals(journal), "the WAL changed")
+    assert.ok(fs.readFileSync(target).equals(original), "the database changed")
+    fs.renameSync(target, target + ".moved")
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 // Guards the user's folder: the statistics GDAL writes down once it has computed them are what reading would leave.
 test("the readers leave nothing beside the data", { skip: missing }, () => {
   const made = fs.readdirSync(folder).filter((name) => !name.endsWith(".webp"))

@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from osgeo import gdal
 
+from geocodekit import _opening
 from geocodekit.preview import _describe, _pyramid, _raster, _source
 
 THREADS = 4
@@ -250,6 +251,35 @@ def main():
             answers.write(json.dumps(header, allow_nan=False).encode() + b"\n" + data)
             answers.flush()
 
+    def read(request, cancelled):
+        # Release the WAL reader before reporting completion: the caller may rename the file at once.
+        wal = _opening.wal_reader(opening["path"])
+        try:
+            data = b""
+            if request["do"] == "describe":
+                result = reader.describe(cancelled)
+            elif request["do"] == "tile":
+                tile = reader.tile(request, cancelled)
+                result, data = {"empty": tile is None}, tile or b""
+            elif request["do"] == "identify":
+                result = {"found": reader.identify(request, cancelled)}
+            elif request["do"] == "rows":
+                result = reader.rows(request)
+            elif request["do"] == "pixel":
+                result = {"pixel": reader.pixel(request, cancelled)}
+            elif request["do"] == "statistics":
+                result = {"statistics": reader.statistics(request, cancelled)}
+            elif request["do"] == "features":
+                result, data = {}, reader.features(request, cancelled)
+            elif request["do"] == "grid":
+                result, data = reader.grid(request, cancelled)
+            else:
+                return {"error": {"code": "failed", "message": "no such request: %s" % request["do"]}}, data
+            return {"result": result}, data
+        finally:
+            if wal is not None:
+                wal.close()
+
     def answer(request):
         number = request["id"]
 
@@ -259,26 +289,8 @@ def main():
         try:
             if cancelled():
                 raise _source.Cancelled()
-            if request["do"] == "describe":
-                write({"id": number, "result": reader.describe(cancelled)})
-            elif request["do"] == "tile":
-                data = reader.tile(request, cancelled)
-                write({"id": number, "result": {"empty": data is None}}, data or b"")
-            elif request["do"] == "identify":
-                write({"id": number, "result": {"found": reader.identify(request, cancelled)}})
-            elif request["do"] == "rows":
-                write({"id": number, "result": reader.rows(request)})
-            elif request["do"] == "pixel":
-                write({"id": number, "result": {"pixel": reader.pixel(request, cancelled)}})
-            elif request["do"] == "statistics":
-                write({"id": number, "result": {"statistics": reader.statistics(request, cancelled)}})
-            elif request["do"] == "features":
-                write({"id": number, "result": {}}, reader.features(request, cancelled))
-            elif request["do"] == "grid":
-                header, data = reader.grid(request, cancelled)
-                write({"id": number, "result": header}, data)
-            else:
-                write({"id": number, "error": {"code": "failed", "message": "no such request: %s" % request["do"]}})
+            header, data = read(request, cancelled)
+            write({"id": number, **header}, data)
         except _source.Cancelled:
             write({"id": number, "cancelled": True})
         except _source.Unshown as error:
