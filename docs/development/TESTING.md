@@ -31,7 +31,7 @@ node scripts/test.mjs --list changed     # 只列出要运行什么以及原因,
 |---|---|---|
 | `kernel` | 内核各包中 GeoCode 的测试:GeoCode 自己的测试文件整份运行,上游测试文件中只运行名称含 `GeoCode:` 的用例 | 无 |
 | `ui`、`web`、`electron` | 桌面端这三个包 `geocode/` 目录下的测试 | 无 |
-| `geoengine` | GeoEngine 的单元测试;`geoengine/<能力域>` 只运行 `engine`(引擎本身)、`python`、`qgis`、`gee`、`osm`、`preview`、`geodata`、`basemap` 或 `browser` 目录下的测试 | `PATH` 中的 `python3`,没有时相关的用例跳过 |
+| `geoengine` | GeoEngine 的单元测试;`geoengine/<能力域>` 只运行 `engine`(引擎本身)、`python`、`qgis`、`gee`、`osm`、`preview`、`geodata`、`basemap` 或 `browser` 目录下的测试 | `PATH` 中的 `python3`(Windows 上为 `python.exe`),没有时相关的用例跳过 |
 | `qgis` | 在本机的每一套 QGIS 上运行 | macOS 上的 QGIS |
 | `gee` | 在真实的 Earth Engine 上运行 | `GEOENGINE_GEE_PROJECT=<项目 ID>`、已登录 Earth Engine、装好的内置环境 |
 | `osm` | 在装好的内置环境上运行 OSM 下载,服务是本机的假服务 | 装好的内置环境 |
@@ -75,8 +75,8 @@ GeoEngine 的单元测试中,OSM 与 GEE 的部分运行较慢:它们验证暂�
 单元测试中用替身代替了什么,哪些只有在真实软件或应用中才能验证:
 
 - QGIS:单元测试使用假的应用包,其中的解释器是一段 shell 脚本,只在 macOS 上运行。Windows 上识别路径、发现安装的逻辑在任何平台上都会测试,使用按 OSGeo4W 布局搭建的假目录树;通过启动脚本运行 QGIS,则只能在 Windows 上验证。
-- 内置的 Python 环境:单元测试使用一个很小的假包与替身 pixi-unpack,转而运行 `PATH` 中的 `python3`;真实的环境要在应用中验证。
-- GEE:单元测试不联网,earthengine-api 与 Google 的库都换成替身,脚本由 `PATH` 中的 `python3` 真实执行。保存资产的 `gee.save` 不在其中,修改它之后要另外在真实服务上验证(`CONVENTIONS.md` 第 5.2 节)。真实软件的测试只做查询和下载到临时目录,不保存资产。
+- 内置的 Python 环境:单元测试使用一个很小的假包与替身 pixi-unpack,转而运行 `PATH` 中的 `python3`。替身需要 POSIX shell,Windows 上跳过;真实的环境要在应用中验证。
+- GEE:单元测试不联网,earthengine-api 与 Google 的库都换成替身,脚本由系统 Python 真实执行。保存资产的 `gee.save` 不在其中,修改它之后要另外在真实服务上验证(`CONVENTIONS.md` 第 5.2 节)。真实软件的测试只做查询和下载到临时目录,不保存资产。
 - OSM:都不联网,公共服务换成本机回环地址上的一个假服务。下载需要 shapely 与 GDAL,由 `osm` 套件在装好的内置环境上运行。对真实公共服务的检查不做成自动测试(`CONVENTIONS.md` 第 5.2 节)。
 - 预览:单元测试中的读取进程是由 Node 运行的一段替身,两个平台都能运行,测的是引擎怎样管理读取进程。读取端本身需要 GDAL、shapely 与 pyproj,由 `preview` 套件在装好的内置环境上运行,使用的是源码中的读取端,而不是装在环境中的那一份;矢量瓦片由测试中按格式规范另写的解码器读回核对。地图在窗口中是否画得正确,不在测试范围之内。
 - 读取地理数据:单元测试检验读到的事实怎样写成答复。读取本身需要 GDAL,由 `geodata` 套件在装好的内置环境上运行,同样使用源码中的读取脚本;测试中的引擎没有 QGIS,以此守住读取数据不依赖 QGIS 这一点。
