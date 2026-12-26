@@ -317,7 +317,7 @@ test(
           "-NonInteractive",
           "-Command",
           "$ErrorActionPreference='Stop'; $f=[IO.File]::Open($env:LOCK_FILE,'Open','Read','None'); " +
-            "try { [Console]::WriteLine('ready'); [void][Console]::ReadLine() } finally { $f.Dispose() }",
+            "try { [Console]::WriteLine('ready'); Start-Sleep -Seconds 45 } finally { $f.Dispose() }",
         ],
         { env: { ...process.env, LOCK_FILE: where.basePython }, windowsHide: true },
       )
@@ -325,6 +325,8 @@ test(
       try {
         const [line] = await Promise.race([once(lock.stdout, "data"), ended])
         assert.equal(String(line).trim(), "ready")
+        // A runner can close redirected stdin early. Keep the lock until this test ends and verify it is effective.
+        await assert.rejects(fs.readFile(where.basePython), { code: "EBUSY" })
         const { last, states } = await settle(directory, bundled)
         assert.equal(last.status, "failed")
         assert.deepEqual(
@@ -335,7 +337,7 @@ test(
           },
         )
       } finally {
-        lock.stdin.end()
+        lock.kill()
         await ended
       }
     } finally {
