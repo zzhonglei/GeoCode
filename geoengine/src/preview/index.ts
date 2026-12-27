@@ -133,7 +133,7 @@ const cancellation = () => new Engine.Failure({ code: "cancelled", message: "the
  * What the interface shows of a geographic dataset, each read from the file by a reader that stays for the next
  * request. `pyramids` is the folder the readers keep the overviews they make for large rasters in.
  */
-export const capability = (pyramids: string, launch: Launch = READER): Engine.Capability =>
+export const capability = (pyramids: string, launch: Launch = READER, platform = process.platform): Engine.Capability =>
   Effect.gen(function* () {
     const status = yield* Status.Service
     const runtime = yield* Runtime.Service
@@ -185,6 +185,8 @@ export const capability = (pyramids: string, launch: Launch = READER): Engine.Ca
         const worker = yield* runtime
           .worker({
             ...launch(python),
+            // On Windows the OpenBLAS thread pool can commit gigabytes per reader even for a small layer.
+            env: platform === "win32" ? { OPENBLAS_NUM_THREADS: "1" } : undefined,
             idle: IDLE,
             onFrame: (header, bytes) => {
               const answer = decodeAnswer(header)

@@ -20,6 +20,7 @@ import { LayerNode } from "@opencode/util/effect/layer-node"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Permission } from "@opencode/core/permission"
 import { PermissionSaved } from "@opencode/core/permission/saved"
+import { Project } from "@opencode/core/project"
 import type { PermissionEvaluation } from "@opencode/plugin/effect/permission"
 import { Session } from "@opencode/core/session"
 import { SessionMessage } from "@opencode/core/session/message"
@@ -77,7 +78,6 @@ let evaluate: ((event: PermissionEvaluation) => Effect.Effect<void>) | undefined
 /** What "always allow" saved for the project. */
 let saved: Array<{ action: string; resource: string }> = []
 
-const stored = new Map<string, Schema.Json>()
 /** The scope the plugin is started in, which the plugin service closes when the plugin's location is evicted. */
 let pluginScope: Scope.Closeable | undefined
 let runsRpc: { list: () => Effect.Effect<unknown>; stop: (input: { id: string }) => Effect.Effect<unknown> } | undefined
@@ -113,9 +113,9 @@ const geoToolsNode = makeLocationNode({
       // The shell's activation is geocode-shell.test.ts's.
       shell: { hook: () => Effect.succeed({ dispose: Effect.void }) },
       storage: {
-        get: (key) => Effect.sync(() => stored.get(key)),
-        set: (key, value) => Effect.sync(() => void stored.set(key, value)),
-        remove: (key) => Effect.sync(() => void stored.delete(key)),
+        get: () => Effect.die("unused storage.get"),
+        set: () => Effect.die("unused storage.set"),
+        remove: () => Effect.die("unused storage.remove"),
         scan: () => Effect.die("unused storage.scan"),
       },
     }).pipe(
@@ -207,7 +207,6 @@ const reset = () => {
   refused = undefined
   pending = undefined
   saved = []
-  stored.clear()
   notices.length = 0
   published.length = 0
   noticed = undefined
@@ -846,19 +845,20 @@ describe("GeoCode: qgisrun", () => {
   )
 })
 
-const TASK = "taipei-ndvi-20261008"
-
-/** A call of GeoAgent's, continuing TASK with a label unless the input says otherwise; `bare` leaves both out. */
-const gee = (input: Record<string, unknown>, bare = false) => ({
+/** A call of GeoAgent's, with a label unless the input gives another. */
+const gee = (input: Record<string, unknown>) => ({
   sessionID,
   ...toolIdentity,
   call: {
     type: "tool-call" as const,
     id: "call-geerun",
     name: "geerun",
-    input: bare ? input : { description: "统计影像", task: TASK, ...input },
+    input: { description: "统计影像", ...input },
   },
 })
+
+/** The project of the conversation, as the test's location has it. */
+const PROJECT_ID = Project.ID.global
 
 const PYTHON = { version: "3.13.17" }
 
@@ -874,12 +874,10 @@ const ran = (fields: Record<string, unknown> = {}) =>
 
 const COMPOSITE = { name: "composite", type: "IMAGE", saved: "2026-10-08T06:05:00Z" }
 
-/** What GeoEngine read of TASK and GeoCode's folder before the script ran. */
+/** What GeoEngine read of the project's folder before the script ran. */
 const space = (fields: Record<string, unknown> = {}) => ({
   assets: [],
   more: 0,
-  others: [],
-  tasks: 0,
   ...fields,
 })
 
@@ -895,76 +893,25 @@ describe("GeoCode: geerun", () => {
       expect(done).toMatchObject({
         status: "completed",
         content: [{ type: "text", text: expect.stringContaining("images: 73") }],
-        metadata: { description: "统计影像", task: TASK, outcome: "finished" },
+        metadata: { description: "统计影像", outcome: "finished" },
       })
       expect(assertions).toMatchObject([
         {
           action: "geerun",
           resources: ["*"],
           save: ["*"],
-          metadata: { description: "统计影像", task: TASK, script: "print(1)" },
+          metadata: { description: "统计影像", script: "print(1)" },
         },
       ])
-      // Guards against the run reaching GeoEngine without the kernel's token, or outside the project's directory.
-      const task = { name: TASK, new: false, started: false }
+      // Guards against the run reaching GeoEngine without the kernel's token, outside the project's directory, or
+      // without the project whose folder keeps what it saves.
       expect(calls).toEqual([
         { authorization: `Bearer ${TOKEN}`, body: { method: "gee.check", params: { cwd: PROJECT } } },
         {
           authorization: `Bearer ${TOKEN}`,
-          body: { method: "gee.run", params: { cwd: PROJECT, task, script: "print(1)" } },
+          body: { method: "gee.run", params: { cwd: PROJECT, projectID: PROJECT_ID, script: "print(1)" } },
         },
       ])
-
-      reset()
-      yield* executeTool(
-        registry,
-        gee({ description: "新任务", new_task: "hualien-flood-20261008", path: "scripts/a.py" }, true),
-      )
-      expect(calls.at(-1)?.body).toEqual({
-        method: "gee.run",
-        params: {
-          cwd: PROJECT,
-          task: { name: "hualien-flood-20261008", new: true, started: false },
-          file: path.join(PROJECT, "scripts/a.py"),
-        },
-      })
-    }),
-  )
-
-  // Guards against a task that saved nothing being lost to the conversation that started it, and against a mistyped
-  // name being taken for a new task.
-  it.effect("remembers the tasks a conversation starts, for that conversation alone", () =>
-    Effect.gen(function* () {
-      reset()
-      const registry = yield* Tool.Service
-      const start = gee({ description: "新任务", new_task: "hualien-flood-20261008", script: "x" }, true)
-      // Guards against keeping a name the run refused, or never got to check: a Python that ended before the header.
-      answer = () => [JSON.stringify({ type: "result", ok: false, error: { code: "task-taken", message: "taken" } })]
-      expect((yield* executeTool(registry, start)).status).toBe("error")
-      answer = () => ran({ outcome: "crashed", output: "Segmentation fault\n" })
-      expect((yield* executeTool(registry, start)).status).toBe("completed")
-      expect(stored.size).toBe(0)
-
-      // Kept once the run got past the checks, though its script failed.
-      answer = () => ran({ outcome: "failed", space: space() })
-      expect((yield* executeTool(registry, start)).status).toBe("completed")
-      expect(stored.get(`geerun/tasks/${sessionID}`)).toEqual(["hualien-flood-20261008"])
-      calls.length = 0
-      expect((yield* executeTool(registry, start)).status).toBe("error")
-      expect(calls).toEqual([])
-
-      yield* executeTool(registry, gee({ task: "hualien-flood-20261008", script: "x" }))
-      expect(calls.at(-1)?.body).toMatchObject({
-        params: { task: { name: "hualien-flood-20261008", new: false, started: true } },
-      })
-      // Guards against one conversation's tasks without a folder being continued from another.
-      yield* executeTool(registry, {
-        ...gee({ task: "hualien-flood-20261008", script: "x" }),
-        sessionID: Session.ID.make("ses_geocode_tools_other"),
-      })
-      expect(calls.at(-1)?.body).toMatchObject({
-        params: { task: { name: "hualien-flood-20261008", new: false, started: false } },
-      })
     }),
   )
 
@@ -977,13 +924,12 @@ describe("GeoCode: geerun", () => {
       expect(assertions.map((input) => input.action)).toEqual(["geerun"])
       expect(assertions[0]?.metadata).toEqual({
         description: "统计影像",
-        task: TASK,
         path: path.join(PROJECT, "scripts/ndvi.py"),
       })
-      const task = { name: TASK, new: false, started: false }
+      const file = path.join(PROJECT, "scripts/ndvi.py")
       expect(calls.map((call) => call.body)).toEqual([
-        { method: "gee.check", params: { cwd: PROJECT, file: path.join(PROJECT, "scripts/ndvi.py") } },
-        { method: "gee.run", params: { cwd: PROJECT, task, file: path.join(PROJECT, "scripts/ndvi.py") } },
+        { method: "gee.check", params: { cwd: PROJECT, file } },
+        { method: "gee.run", params: { cwd: PROJECT, projectID: PROJECT_ID, file } },
       ])
 
       reset()
@@ -997,22 +943,8 @@ describe("GeoCode: geerun", () => {
       // Guards against GeoEngine looking at a file outside the project before the user allows its directory.
       expect(calls.map((call) => call.body)).toEqual([
         { method: "gee.check", params: { cwd: PROJECT } },
-        { method: "gee.run", params: { cwd: PROJECT, task, file: outside } },
+        { method: "gee.run", params: { cwd: PROJECT, projectID: PROJECT_ID, file: outside } },
       ])
-    }),
-  )
-
-  // Guards against the latest tasks, which GeoEngine hands over apart from its message, not reaching GeoAgent.
-  it.effect("names the latest tasks when the task to continue is missing", () =>
-    Effect.gen(function* () {
-      reset()
-      const latest = ["hualien-flood-20261001", "taipei-ndvi-20261002"]
-      const error = { code: "task-missing", message: `There is no task ${TASK}`, details: { latest } }
-      answer = () => [JSON.stringify({ type: "result", ok: false, error })]
-      const missing = yield* executeTool(yield* Tool.Service, gee({ script: "x" }))
-      expect(missing.status).toBe("error")
-      const told = missing.status === "error" ? (missing.error?.message ?? "") : ""
-      for (const name of [TASK, ...latest]) expect(told).toContain(name)
     }),
   )
 
@@ -1041,8 +973,6 @@ describe("GeoCode: geerun", () => {
           title: "标".repeat(100),
           description: "说\n".repeat(500),
         })),
-        others: [{ name: "b-20260902", assets: 1, updated: "2026-10-01T00:00:00Z" }],
-        tasks: 1,
       })
       const outputs = [[...lines, "ZeroDivisionError"].join("\n"), `${huge}ZeroDivisionError`]
       for (const [output, read] of outputs.flatMap((output) =>
@@ -1079,35 +1009,6 @@ describe("GeoCode: geerun", () => {
     }),
   )
 
-  // Guards against a new task that has saved nothing being unknown to its conversation until the run ends: a restart
-  // before then would leave it impossible to continue.
-  it.live("in the background, keeps a new task in its conversation as soon as the script begins", () =>
-    Effect.gen(function* () {
-      reset()
-      const encoder = new TextEncoder()
-      let end = () => {}
-      answer = (body) =>
-        body.method !== "gee.run"
-          ? ran()
-          : new ReadableStream({
-              start: (controller) => {
-                controller.enqueue(encoder.encode(`${progress({ begun: true, python: PYTHON, space: space() })}\n`))
-                end = () => {
-                  controller.enqueue(encoder.encode(`${ran({ space: space() }).join("\n")}\n`))
-                  controller.close()
-                }
-              },
-            })
-      const name = "hualien-flood-20261008"
-      const started = gee({ description: "新任务", new_task: name, script: "x", background: true }, true)
-      expect((yield* executeTool(yield* Tool.Service, started)).status).toBe("completed")
-      expect(stored.get(`geerun/tasks/${sessionID}`)).toEqual([name])
-      noticed = yield* Deferred.make<void>()
-      end()
-      yield* Deferred.await(noticed)
-    }),
-  )
-
   it.live("in the background, returns once the script begins and tells the conversation the answer when it ends", () =>
     Effect.gen(function* () {
       reset()
@@ -1125,7 +1026,7 @@ describe("GeoCode: geerun", () => {
                 )
                 end = () => {
                   controller.enqueue(encoder.encode(`${progress({ output: "images: 73\n" })}\n`))
-                  // As GeoEngine ends a run: with the task's header too.
+                  // As GeoEngine ends a run: with what the header is made of too.
                   controller.enqueue(encoder.encode(`${ran({ space: space({ assets: [COMPOSITE] }) }).join("\n")}\n`))
                   controller.close()
                 }
@@ -1168,7 +1069,7 @@ describe("GeoCode: geerun", () => {
           // The interface takes the answer out of this envelope, by an opening tag it rebuilds from the same fields.
           text: expect.stringMatching(
             new RegExp(
-              `^<background-result kind="geerun" task="${TASK}" state="completed" description="统计影像">\\n(?![\\s\\S]*composite)[\\s\\S]*images: 73[\\s\\S]*\\n</background-result>$`,
+              `^<background-result kind="geerun" state="completed" description="统计影像">\\n(?![\\s\\S]*composite)[\\s\\S]*images: 73[\\s\\S]*\\n</background-result>$`,
             ),
           ),
           metadata: {
@@ -1193,9 +1094,9 @@ describe("GeoCode: geerun", () => {
       answer = (body) =>
         body.method !== "gee.run"
           ? ran()
-          : [JSON.stringify({ type: "result", ok: false, error: { code: "task-busy", message: "busy" } })]
-      const busy = yield* executeTool(registry, gee({ script: "x", background: true }))
-      expect(busy).toMatchObject({ status: "error" })
+          : [JSON.stringify({ type: "result", ok: false, error: { code: "space-failed", message: "failed" } })]
+      const failing = yield* executeTool(registry, gee({ script: "x", background: true }))
+      expect(failing).toMatchObject({ status: "error" })
       expect(notices).toHaveLength(1)
 
       // GeoEngine ends its runs as the app quits, often before the kernel: no "not available" now, the restart tells.
@@ -1319,7 +1220,7 @@ describe("GeoCode: geerun", () => {
       expect(Date.now() - started).toBeLessThan(5000)
       expect(stopped).toMatchObject({
         status: "completed",
-        metadata: { task: TASK, outcome: "stopped", log: `${printed}\n` },
+        metadata: { outcome: "stopped", log: `${printed}\n` },
       })
       const text = stopped.content?.[0]?.type === "text" ? stopped.content[0].text : ""
       // The header as a finished run's answer has it, then what the script printed and the stop.
@@ -1366,7 +1267,7 @@ describe("GeoCode: geerun", () => {
         {
           sessionID,
           description: "统计影像",
-          text: `<background-result kind="geerun" task="${TASK}" state="cancelled" description="统计影像">\n${printed}\n\n${GeeRunTool.STOPPED}\n</background-result>`,
+          text: `<background-result kind="geerun" state="cancelled" description="统计影像">\n${printed}\n\n${GeeRunTool.STOPPED}\n</background-result>`,
           metadata: {
             source: "geerun",
             state: "cancelled",
@@ -1406,7 +1307,7 @@ describe("GeoCode: geerun", () => {
           kind: "geerun",
           title: "统计影像",
           status: "running",
-          recovery: { kind: "geerun", sessionID, task: TASK, description: "统计影像", callID: "call-geerun" },
+          recovery: { kind: "geerun", sessionID, description: "统计影像", callID: "call-geerun" },
         })
         .run()
       // Started as the app starts the kernel again, over the same database, and runs no restart recovery of its own; a
@@ -1435,7 +1336,6 @@ describe("GeoCode: geerun", () => {
           // Guards against the row the run left running staying so after the restart.
           metadata: {
             source: "geerun",
-            task: TASK,
             state: "cancelled",
             callID: "call-geerun",
           },

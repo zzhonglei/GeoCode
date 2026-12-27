@@ -10,10 +10,15 @@ const NODE = process.execPath
 
 const standIn: Preview.Launch = () => ({ command: NODE, args: ["-e", STAND_IN] })
 
-const engine = (name: string) =>
-  start(name, () => [pythonReady("/the/base/python", "1.0.0"), Preview.capability("/the/pyramids", standIn)])
+const engine = (name: string, platform?: NodeJS.Platform) =>
+  start(name, () => [pythonReady("/the/base/python", "1.0.0"), Preview.capability("/the/pyramids", standIn, platform)])
 
-type Described = { opened: { path: string; layer?: string; pyramids: string }; pid: number; cancels: number[] }
+type Described = {
+  opened: { path: string; layer?: string; pyramids: string }
+  pid: number
+  cancels: number[]
+  threads?: string
+}
 
 const answered = async (running: Awaited<ReturnType<typeof engine>>, method: string, params: object) => {
   const response = await running.response(running.send(`preview.${method}`, params))
@@ -59,6 +64,19 @@ test("each request is answered with its own tile, by one reader for each layer o
     await running.stop()
   }
   for (const pid of started(running)) assert.equal(alive(pid), false)
+})
+
+test("only Windows readers start with OpenBLAS limited to one thread", async () => {
+  for (const platform of ["win32", "darwin"] as const) {
+    const running = await engine("preview-threads", platform)
+    try {
+      const file = path.join(running.directory, "a.tif")
+      const reader = (await answered(running, "describe", { path: file })).result as Described
+      assert.equal(reader.threads, platform === "win32" ? "1" : undefined)
+    } finally {
+      await running.stop()
+    }
+  }
 })
 
 test("a cancelled request is answered at once, and its reader is told to stop reading for it", async () => {

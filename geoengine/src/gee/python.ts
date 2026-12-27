@@ -200,7 +200,7 @@ finish()
 `
 
 /**
- * Initializes Earth Engine with the configured project and reads the run's task in GeoCode's folder, then runs
+ * Initializes Earth Engine with the configured project and reads the project's folder in GeoCode's, then runs
  * GeoAgent's script, inline or from a file, with `ee` at hand and geocodekit.gee set up for it. While a request waits
  * for Earth Engine it reports so, so a long computation is not taken for a silent script:
  * earthengine-api sends every request through requests' sessions, where the wait is watched.
@@ -341,8 +341,8 @@ except Exception as error:
     sys.exit(1)
 
 # GeoCode's package, installed in the base environment: told that geerun runs the script and where its statuses go,
-# before geocodekit.gee, which refuses to load otherwise, is set to the run's task. What that reads of GeoCode's folder
-# starts the answer.
+# before geocodekit.gee, which refuses to load otherwise, is set to the folder of the run's project. What that folder
+# holds starts the answer.
 try:
     import geocodekit._tool
 
@@ -350,16 +350,9 @@ try:
     geocodekit._tool.report = emit
     import geocodekit.gee._run
 
-    task = request["task"]
-    space = geocodekit.gee._run.start(request["project"], request["folder"], task["name"], task["new"], task["started"])
+    space = geocodekit.gee._run.start(request["project"], request["folder"], request["space"])
 except Exception as error:
     emit({"type": "space-failed", "error": "%s: %s" % (type(error).__name__, error)})
-    sys.exit(1)
-if "taken" in space:
-    emit({"type": "task-taken", "assets": space["taken"], "more": space["more"]})
-    sys.exit(1)
-if "missing" in space:
-    emit({"type": "task-missing", "latest": space["missing"]})
     sys.exit(1)
 emit({"type": "space", "space": space})
 
@@ -396,6 +389,14 @@ except SystemExit as stop:
     raise
 except BaseException as error:
     sys.stderr.write(shown(error))
+    if isinstance(error, ModuleNotFoundError) and error.name and "." not in error.name:
+        # The base environment, which nothing is installed into: the agent's pip installs into the one its shell runs,
+        # so installing the package and running again would fail the same way. Only of a package: a dotted name is a
+        # part missing from a package that is there, a name written wrong more often than anything to install.
+        sys.stderr.write(
+            "%s is not in the Python that geerun runs scripts in. A package installed with pip does not reach it:"
+            " do that part in the shell's Python.\n" % error.name
+        )
     sys.stderr.flush()
     # The whole of it, from the script's own frame, for GeoCode's log: a fault of GeoCode's package shows only there.
     whole = "".join(traceback.format_exception(type(error), error, error.__traceback__.tb_next))

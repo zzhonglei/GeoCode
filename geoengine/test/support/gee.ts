@@ -264,8 +264,15 @@ def getOperation(name):
     found = json.loads(json.dumps(operation))
     if operation["finishes"]:
         operation.update(done=True, finishes=False)
-        operation["metadata"]["state"] = "SUCCEEDED"
-        _saved(store, operation)
+        if operation.get("fails"):
+            # An export a test marks to fail as it runs, in Earth Engine's words.
+            operation["metadata"]["state"] = "FAILED"
+            operation["error"] = {"message": "User memory limit exceeded."}
+        else:
+            operation["metadata"]["state"] = "SUCCEEDED"
+            # As Earth Engine tells of a finished export: the compute it took.
+            operation["metadata"]["batchEecuUsageSeconds"] = 1527.6
+            _saved(store, operation)
         _write(store)
     return found
 
@@ -282,14 +289,7 @@ def cancelOperation(name):
 
 
 def toJSON(element):
-    """A computation as Earth Engine serializes one: an asset's path stands for reading that asset. A path also set as
-    one of its properties is a value of its own that the load refers to, as Earth Engine keeps a string used twice."""
-    if element.graph.startswith("projects/"):
-        path = {"constantValue": element.graph}
-        shared = element.graph in element.properties.values()
-        load = {"functionName": "Image.load", "arguments": {"id": {"valueReference": "1"} if shared else path}}
-        values = {"0": {"functionInvocationValue": load}, **({"1": path} if shared else {})}
-        return json.dumps({"result": "0", "values": values})
+    """A computation as Earth Engine serializes one, the text standing for its graph."""
     return json.dumps({"result": "0", "values": {"0": {"constantValue": element.graph}}})
 `,
   "ee/batch.py": `from ee import data
@@ -426,6 +426,9 @@ export const raise = (directory: string, flag: Flag) => fs.writeFile(path.join(d
 export const lower = (directory: string, flag: Flag) =>
   fs.rm(path.join(directory, "stubs", "flags", flag), { force: true })
 
+/** The kernel's ID of the project the runs of a test work in. */
+export const PROJECT_ID = "test-project"
+
 interface Base {
   readonly python: string
   readonly version: string
@@ -445,12 +448,9 @@ export const start = async (gee?: unknown, flags: readonly Flag[] = [], later?: 
     },
     gee === undefined ? undefined : { gee },
   )
-  /** A run in a task with nothing saved yet, unless the test names one. */
+  /** A run in the project PROJECT_ID, unless the test names another. */
   const send = (params: Record<string, unknown>, method = "gee.run") =>
-    engine.send(
-      method,
-      method === "gee.run" ? { task: { name: "test-20261008", new: false, started: true }, ...params } : params,
-    )
+    engine.send(method, method === "gee.run" ? { projectID: PROJECT_ID, ...params } : params)
   return {
     ...engine,
     python,

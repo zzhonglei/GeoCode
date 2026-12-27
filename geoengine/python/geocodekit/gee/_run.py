@@ -4,24 +4,23 @@ from concurrent.futures import ThreadPoolExecutor
 
 import ee
 
-# Task and asset names; GeoEngine (geoengine/src/gee/library.ts) and the kernel
-# (kernel/packages/core/src/geocode/geerun.ts) hold task names to the same rule.
-NAME = re.compile(r"^[A-Za-z0-9_-]{1,30}$")
-# An export's description, the only place a running export names its destination: "task:asset:fingerprint".
-LABEL = re.compile(r"^([A-Za-z0-9_-]{1,30}):([A-Za-z0-9_-]{1,30}):([0-9a-f]{8})$")
+# Asset names: long enough to tell one result from another by, as the place, the index, the season and the method.
+NAME = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
+# An export's description, the only place a running export names its destination: "folder:asset:fingerprint", within
+# the 100 characters Earth Engine gives a description. GeoEngine makes the name of a project's folder to fit its part
+# (space in geoengine/src/gee/library.ts).
+LABEL = re.compile(r"^([A-Za-z0-9_-]{1,30}):([A-Za-z0-9_-]{1,50}):([0-9a-f]{8})$")
 ACTIVE = ("PENDING", "RUNNING", "CANCELLING")
 
 ASSETS_SHOWN = 100
-TAKEN_SHOWN = 20
 BANDS_SHOWN = 50
 TEXT_SHOWN = {"title": 100, "description": 500}
-OTHERS_SHOWN = 3
 # GeoEngine reads the header as one line of at most 64 KiB; assets past this are counted, not listed.
 HEADER_BYTES = 48 * 1024
 
-# Set by start: GeoCode's folder and the task's name.
+# Set by start: GeoCode's folder, and the name in it of the folder of the project the run works in.
 root = None
-task = None
+space = None
 
 
 def geedim():
@@ -34,47 +33,34 @@ def plural(count, noun):
     return "%d %s%s" % (count, noun, "" if count == 1 else "s")
 
 
-def start(project, folder, name, new, started):
-    """A new task whose name is taken, or a task to continue that has no folder and was not started in this
-    conversation, ends the run before the script starts."""
-    global root, task
+def start(project, folder, name):
+    """What the project's folder holds, for the answer to start with; nothing, while the project has saved nothing and
+    so has no folder."""
+    global root, space
     root = "projects/%s/assets/%s" % (project, folder)
-    task = name
-    # By listing the project's assets: Earth Engine answers a missing asset and one the user may not read alike.
-    found = named(children("projects/%s/assets" % project)).get(folder)
-    if found is not None and found.get("type") != "FOLDER":
-        raise RuntimeError("%s is not a folder, so GeoCode cannot keep its tasks there" % root)
-    tasks = {} if found is None else {
-        key: asset for key, asset in named(children(root)).items() if asset.get("type") == "FOLDER"
-    }
+    space = name
+    # By listing each level: Earth Engine answers a missing asset and one the user may not read alike.
+    held = []
+    for parent, child in (("projects/%s/assets" % project, folder), (root, name)):
+        found = named(children(parent)).get(child)
+        if found is None:
+            break
+        if found.get("type") != "FOLDER":
+            raise RuntimeError("%s/%s is not a folder, so GeoCode cannot keep its assets there" % (parent, child))
+    else:
+        held = sorted(children(home()), key=lambda asset: asset.get("updateTime", ""), reverse=True)
     with ThreadPoolExecutor(8) as pool:
-        contents = dict(zip(tasks, pool.map(lambda key: children(root + "/" + key), tasks)))
-        if new and name in tasks:
-            held = sorted(named(contents[name]))
-            return {"taken": held[:TAKEN_SHOWN], "more": len(held) - len(held[:TAKEN_SHOWN])}
-        held = sorted(contents.get(name, []), key=lambda asset: asset.get("updateTime", ""), reverse=True)
         assets = list(pool.map(details, held[:ASSETS_SHOWN]))
-    others = sorted(
-        (
-            {"name": key, "assets": len(contents[key]), "updated": latest(tasks[key], contents[key])}
-            for key in tasks
-            if key != name
-        ),
-        key=lambda other: other["updated"],
-        reverse=True,
-    )
-    if not new and not started and name not in tasks:
-        return {"missing": [other["name"] for other in others[:OTHERS_SHOWN]]}
-    space = {
-        "assets": assets,
-        "more": len(held) - len(assets),
-        "others": others[:OTHERS_SHOWN],
-        "tasks": len(others),
-    }
-    while space["assets"] and len(json.dumps(space, ensure_ascii=False).encode("utf-8")) > HEADER_BYTES:
-        space["assets"].pop()
-        space["more"] += 1
-    return space
+    holds = {"assets": assets, "more": len(held) - len(assets)}
+    while holds["assets"] and len(json.dumps(holds, ensure_ascii=False).encode("utf-8")) > HEADER_BYTES:
+        holds["assets"].pop()
+        holds["more"] += 1
+    return holds
+
+
+def home():
+    """The folder of the project the run works in."""
+    return "%s/%s" % (root, space)
 
 
 def kind(path):
@@ -90,10 +76,6 @@ def children(parent):
 
 def named(assets):
     return {asset["name"].rsplit("/", 1)[-1]: asset for asset in assets}
-
-
-def latest(folder, assets):
-    return max([folder.get("updateTime", "")] + [asset.get("updateTime", "") for asset in assets])
 
 
 def details(listed):
@@ -128,7 +110,7 @@ def exports():
             continue
         found.append({
             "name": operation["name"],
-            "task": match.group(1),
+            "space": match.group(1),
             "asset": match.group(2),
             "fingerprint": match.group(3),
             "state": metadata.get("state", ""),
