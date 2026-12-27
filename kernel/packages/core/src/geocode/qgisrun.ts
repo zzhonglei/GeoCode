@@ -121,8 +121,10 @@ interface Message {
  * What GeoAgent reads when GeoEngine cannot answer; a QGIS that is not ready, or an output taken meanwhile, comes with
  * what to do about it.
  */
-const failureMessage = (failure: GeoEngine.Failure) => {
+const failureMessage = (failure: GeoEngine.Failure, begun: boolean) => {
   if (failure.code === "not-ready" || failure.code === "taken") return failure.message
+  // On shutdown the engine can name incomplete outputs. Before the algorithm starts the message may be internal.
+  if (begun && failure.code === "cancelled") return failure.message
   if (failure.code === "catalog-failed") return "QGIS could not list its algorithms."
   // Only the survey of the data before asking ends so; a run that does says so in its answer.
   if (failure.code === "timeout" || failure.code === "crashed")
@@ -130,9 +132,9 @@ const failureMessage = (failure: GeoEngine.Failure) => {
   return GeoEngine.UNAVAILABLE
 }
 
-const failed = (failure: GeoEngine.Failure) =>
+const failed = (failure: GeoEngine.Failure, begun = false) =>
   Effect.logWarning("qgisrun failed", { code: failure.code, message: failure.message, details: failure.details }).pipe(
-    Effect.andThen(Effect.fail(new ToolFailure({ message: failureMessage(failure) }))),
+    Effect.andThen(Effect.fail(new ToolFailure({ message: failureMessage(failure, begun) }))),
   )
 
 const ask = <A>(method: string, params: unknown, decode: (input: unknown) => Exit.Exit<A, unknown>) =>
@@ -320,7 +322,7 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
       if ((failure.value.code === "algorithm-failed" || failure.value.code === "crashed") && Exit.isSuccess(ending)) {
         return answer(failure.value.code === "crashed" ? "crashed" : "failed", ending.value.ending)
       }
-      return yield* failed(failure.value)
+      return yield* failed(failure.value, begun)
     }).pipe(Effect.scoped)
 
   return {
