@@ -853,7 +853,7 @@ test(
   },
 )
 
-// A read of a GeoPackage left with uncheckpointed edits must not checkpoint those edits or remove its journal.
+// The new field exists only in the WAL. Ignoring the journal would preserve both files but show a stale layer.
 test("a preview preserves the GeoPackage and its WAL", { skip: missing }, async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "geocode-wal-"))
   const source = path.join(directory, "source.gpkg")
@@ -867,7 +867,7 @@ source, target = sys.argv[1:]
 db = sqlite3.connect(source)
 db.execute("PRAGMA journal_mode=WAL")
 db.execute("PRAGMA wal_autocheckpoint=0")
-db.execute("CREATE TABLE added (value INTEGER)")
+db.execute("ALTER TABLE towns ADD COLUMN population INTEGER")
 db.commit()
 shutil.copyfile(source, target)
 shutil.copyfile(source + "-wal", target + "-wal")
@@ -878,6 +878,7 @@ db.close()
     const journal = fs.readFileSync(wal)
     const layer = await ask("describe", { path: target, layer: "towns" })
     assert.equal(layer.kind, "vector")
+    assert.ok(layer.fields?.some((field) => field.name === "population"))
     assert.ok(fs.existsSync(wal), "the WAL was removed")
     assert.ok(fs.readFileSync(wal).equals(journal), "the WAL changed")
     assert.ok(fs.readFileSync(target).equals(original), "the database changed")

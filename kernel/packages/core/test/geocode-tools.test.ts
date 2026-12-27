@@ -791,9 +791,17 @@ describe("GeoCode: qgisrun", () => {
     () =>
       Effect.gen(function* () {
         reset()
+        const folder = path.join(PROJECT, "tiles_1")
         const half = path.join(PROJECT, "half.gpkg")
         engine({
-          prepare: { plan: plan({ outputs: [{ name: "OUTPUT", value: half, files: [half], folder: false }] }) },
+          prepare: {
+            plan: plan({
+              outputs: [
+                { name: "OUTPUT", value: half, files: [half], folder: false },
+                { name: "DIR", value: "tiles", files: [folder], folder: true },
+              ],
+            }),
+          },
           run: () =>
             new ReadableStream({
               start: (controller) =>
@@ -814,7 +822,7 @@ describe("GeoCode: qgisrun", () => {
         expect(stopped).toMatchObject({
           status: "completed",
           content: [{ text: expect.stringContaining("\nstarted\n") }],
-          metadata: { outcome: "timeout" },
+          metadata: { outcome: "timeout", ending: expect.stringContaining(folder) },
         })
         // Guards against leaving the task running in GeoEngine after giving up on it.
         for (let turn = 0; turn < 100 && !aborted.includes("qgis.run"); turn++) yield* Effect.sleep("10 millis")
@@ -827,9 +835,17 @@ describe("GeoCode: qgisrun", () => {
   it.live("answers a user's stop with what the run may have left, and stops the task", () =>
     Effect.gen(function* () {
       reset()
+      const folder = path.join(PROJECT, "tiles_1")
       const table = "ogr:dbname='roads.gpkg' table=\"buffered\""
       engine({
-        prepare: { plan: plan({ outputs: [{ name: "OUTPUT", value: table, files: [], folder: false }] }) },
+        prepare: {
+          plan: plan({
+            outputs: [
+              { name: "OUTPUT", value: table, files: [], folder: false },
+              { name: "DIR", value: "tiles", files: [folder], folder: true },
+            ],
+          }),
+        },
         run: () =>
           new ReadableStream({
             start: (controller) => controller.enqueue(new TextEncoder().encode(`${progress({ begun: true })}\n`)),
@@ -844,10 +860,29 @@ describe("GeoCode: qgisrun", () => {
       expect(stopped).toMatchObject({
         status: "completed",
         content: [{ text: expect.stringContaining(table) }],
-        metadata: { outcome: "stopped" },
+        metadata: { outcome: "stopped", ending: expect.stringContaining(folder) },
       })
       for (let turn = 0; turn < 100 && !aborted.includes("qgis.run"); turn++) yield* Effect.sleep("10 millis")
       expect(aborted).toContain("qgis.run")
+    }),
+  )
+
+  it.live("does not mark an output folder as incomplete before the algorithm starts", () =>
+    Effect.gen(function* () {
+      reset()
+      const folder = path.join(PROJECT, "tiles_1")
+      engine({
+        prepare: { plan: plan({ outputs: [{ name: "DIR", value: "tiles", files: [folder], folder: true }] }) },
+        run: () => new ReadableStream(),
+      })
+      const stopped = yield* executeTool(yield* Tool.Service, {
+        ...runs({ algorithm: "native:tilesxyzdirectory", parameters: {} }),
+        cancel: Effect.sleep("300 millis"),
+      })
+      expect(stopped).toMatchObject({
+        status: "completed",
+        metadata: { outcome: "stopped", ending: expect.not.stringContaining(folder) },
+      })
     }),
   )
 

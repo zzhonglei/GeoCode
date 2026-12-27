@@ -926,7 +926,7 @@ function execute(
   return Effect.acquireUseRelease(
     Effect.promise(() => Plan.folders(slots)),
     () => run,
-    (undo) => (begun() || outcome?.ok ? Effect.void : Effect.promise(undo)),
+    (undo) => (outcome?.ok ? Effect.void : Effect.promise(undo)),
   )
 }
 

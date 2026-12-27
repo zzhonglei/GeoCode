@@ -323,7 +323,7 @@ export const plan = (
 /**
  * Makes the output folders that are not there, and the folders output files go into: some algorithms, as gdal:retile,
  * fail on a missing output folder, as a numbered one is, and QGIS makes none for a file it writes.
- * Returns the cleanup for a launch that ends before the algorithm starts.
+ * Returns the cleanup for a run that does not finish successfully.
  */
 export const folders = async (found: readonly Slot[]) => {
   const created = new Map<string, BigIntStats>()
@@ -340,8 +340,8 @@ export const folders = async (found: readonly Slot[]) => {
     }
   }
 
-  // If QGIS never began, even a single new entry belongs to someone else. rmdir also checks emptiness
-  // at removal time, and the identity check leaves a replacement at the same path alone.
+  // Only remove an empty folder we created. The identity check spares a replacement at the same path,
+  // and rmdir checks emptiness at removal time, even if another writer has just added a file.
   return async () => {
     for (const [folder, original] of created) {
       const current = await fsp.lstat(folder, { bigint: true }).catch(() => undefined)
@@ -361,44 +361,26 @@ export const folders = async (found: readonly Slot[]) => {
 /** The file and each sidecar an algorithm must find free before it starts writing. */
 export const outputParts = (found: readonly Slot[]) => outputFiles(found).flatMap(made)
 
-/** Which of the files and output folders a run's outputs write, and what those folders hold, are there already. */
+/** Output files and sidecars present before launch, which cleanup must leave alone. */
 export const present = async (found: readonly Slot[]) => {
-  const paths = [...outputParts(found), ...outputFolders(found)]
-  const there = await Promise.all(paths.map(exists))
-  const held = await Promise.all(outputFolders(found).map(entries))
-  return new Set([...paths.filter((_, index) => there[index]), ...held.flat()])
+  const files = outputParts(found)
+  const there = await Promise.all(files.map(exists))
+  return new Set(files.filter((_, index) => there[index]))
 }
 
 /**
- * Removes what a run that did not finish made, which may be half written: its output files, output folders and what it
- * put in an output folder that was there, each that was not there before it. Returns the outputs still there, which
- * may be incomplete, among them every GeoPackage it added a table to: a table cannot be taken out of one, and one the
- * run made may hold the table another run added meanwhile.
+ * A new entry in an output folder may be another run's completed work. As with tables in a GeoPackage,
+ * report the folder for inspection instead of deleting its contents.
  */
 export const discard = async (found: readonly Slot[], before: ReadonlySet<string>) => {
-  const files = outputFiles(found)
+  const files = outputParts(found).filter((file) => !before.has(file))
   const folders = outputFolders(found)
   const tables = databases(found)
-  // One that cannot be removed is reported as still there.
-  await Promise.all([
-    ...files
-      .flatMap(made)
-      .filter((file) => !before.has(file))
-      .map(removeOutput),
-    ...folders.map(async (folder) =>
-      before.has(folder)
-        ? Promise.all((await entries(folder)).filter((entry) => !before.has(entry)).map(remove))
-        : remove(folder),
-    ),
-  ])
+  await Promise.all(files.map(removeOutput))
   const left = await Promise.all([
     // Each part, as one of a Shapefile may stay while the others go, held open by another program.
-    ...files
-      .flatMap(made)
-      .filter((part) => !before.has(part))
-      .map(async (part) => ((await exists(part)) ? [part] : [])),
-    // A folder there before is reported for what the run left in it; one it made, for anything in it.
-    ...folders.map(async (folder) => ((await entries(folder)).some((entry) => !before.has(entry)) ? [folder] : [])),
+    ...files.map(async (file) => ((await exists(file)) ? [file] : [])),
+    ...folders.map(async (folder) => ((await filled(folder)) ? [folder] : [])),
     ...tables.map(async (slot) => ((await exists(slot.file)) ? [`${slot.file} (table ${tableOf(slot).name})`] : [])),
   ])
   return [...new Set(left.flat())]
@@ -410,7 +392,7 @@ export const discard = async (found: readonly Slot[], before: ReadonlySet<string
  */
 export const taken = async (found: readonly Slot[]) => {
   for (const file of outputFiles(found)) if (await occupied(file, new Set())) return file
-  for (const folder of outputFolders(found)) if (await filled(folder, new Set())) return folder
+  for (const folder of outputFolders(found)) if (await filled(folder)) return folder
   return undefined
 }
 
@@ -634,11 +616,7 @@ function databases(found: readonly Slot[]) {
 async function removeOutput(file: string) {
   const inspect = () => fsp.lstat(file, { bigint: true }).catch(() => undefined)
   const first = await inspect()
-  if (!first) return
-  if (!first.isFile()) {
-    if (/\.gpkg\.tmp_rtree_[a-z0-9_.]{1,32}\.db$/i.test(file)) return
-    return remove(file)
-  }
+  if (!first?.isFile()) return
   for (let attempt = 0; ; attempt++) {
     try {
       return await fsp.unlink(file)
@@ -649,17 +627,6 @@ async function removeOutput(file: string) {
     const now = await inspect()
     if (!now?.isFile() || now.dev !== first.dev || now.ino !== first.ino || now.mtimeNs !== first.mtimeNs) return
   }
-}
-
-function remove(target: string) {
-  return fsp.rm(target, { recursive: true, force: true }).catch(() => {})
-}
-
-function entries(folder: string) {
-  return fsp.readdir(folder).then(
-    (names) => names.map((name) => path.join(folder, name)),
-    () => [] as string[],
-  )
 }
 
 /** What writing a file makes: a Shapefile's parts, or the file with the journals SQLite keeps beside it. */
@@ -753,8 +720,8 @@ async function occupied(file: string, taken: ReadonlySet<string>) {
   return made(file).some((part) => names.has(path.basename(part).toLowerCase()))
 }
 
-async function filled(folder: string, taken: ReadonlySet<string>) {
-  if (taken.has(folder.toLowerCase())) return true
+async function filled(folder: string, taken?: ReadonlySet<string>) {
+  if (taken?.has(folder.toLowerCase())) return true
   return fsp.readdir(folder).then(
     (names) => names.length > 0,
     () => false,
