@@ -33,7 +33,7 @@ const LEVELS = {
 
 const looksLikePath = (value: string) => value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value);
 
-const endingLines = (outcome: string, ending: string): Line[] => {
+const endingLines = (outcome: string | undefined, ending: string, start?: number, end?: number): Line[] => {
   if (outcome === 'finished') {
     const listed = ending.split('\n').filter((line) => line.startsWith('- '));
     if (!listed.length) return linesOf(ending.split('\n')[0] ?? ending, 'success', true);
@@ -64,12 +64,14 @@ const endingLines = (outcome: string, ending: string): Line[] => {
   const why = at < 0 ? ending : ending.slice(0, at);
   const left = at < 0 ? [] : ending.slice(at + 1).split('\n');
   return [
-    ...linesOf(why, 'error', true),
+    ...(outcome === undefined ? failureLines(why, start, end) : linesOf(why, 'error', true)),
     ...left.map(
       (line, index): Line => ({
         text: line.replace(/^- /, ''),
         tone: 'warning',
         icon: index === 0,
+        // The layer name distinguishing two outputs can be at the end of a long path.
+        wrap: line.startsWith('- '),
       }),
     ),
   ];
@@ -84,14 +86,15 @@ export const qgisRunView = (part: ToolPart, locale: Locale) => {
   const end = 'time' in state && 'end' in state.time ? state.time.end : undefined;
   const error = state.status === 'error' ? state.error : undefined;
   const outcome = metadata?.outcome;
+  // On shutdown the list of incomplete outputs can come in the error alone.
+  const ending = outcome ? metadata?.ending : error;
   const lines: Line[] = [
     ...(metadata?.notes ?? []).flatMap((note) => linesOf(note, 'plain', false)),
     ...(metadata?.messages ?? []).flatMap((message) => {
       const tone = LEVELS[message.level];
       return linesOf(message.text, tone, tone === 'warning' || tone === 'error');
     }),
-    ...(outcome && metadata?.ending ? endingLines(outcome, metadata.ending) : []),
-    ...(error !== undefined && outcome === undefined ? failureLines(error, start, end) : []),
+    ...(ending ? endingLines(outcome, ending, start, end) : []),
   ];
   return {
     title: descriptionOf(state.input) ?? qgisRunTitle(locale),
