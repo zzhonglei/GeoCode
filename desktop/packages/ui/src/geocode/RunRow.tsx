@@ -70,9 +70,8 @@ const Elapsed: React.FC<{ start: number; end: number | undefined }> = ({ start, 
 };
 
 /**
- * A run's lines, one each, following the end as they arrive unless the user has scrolled up; the run ends with the
- * lines that say how it ended, so those are followed to as well. Spaces are kept, as a table or a traceback aligns by
- * them.
+ * Follow the run's lines through its ending unless the user has scrolled up. Keep spaces for tables and tracebacks.
+ * Only wrap lines marked for it, so long messages do not push the rest of the log out of view.
  */
 const Log: React.FC<{ lines: readonly Line[] }> = ({ lines }) => {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -93,7 +92,14 @@ const Log: React.FC<{ lines: readonly Line[] }> = ({ lines }) => {
       {lines.map((line, index) => {
         const icon = line.icon ? ICONS[line.tone] : undefined;
         return (
-          <div key={index} className={cn('min-w-0 overflow-hidden text-ellipsis whitespace-pre', TONES[line.tone])}>
+          <div
+            key={index}
+            className={cn(
+              'min-w-0 overflow-hidden',
+              line.wrap ? 'whitespace-pre-wrap [overflow-wrap:anywhere]' : 'text-ellipsis whitespace-pre',
+              TONES[line.tone],
+            )}
+          >
             {icon ? <Icon name={icon} className="me-1.5 inline-block size-3.5 align-[-0.125rem]" /> : null}
             {line.text}
           </div>
