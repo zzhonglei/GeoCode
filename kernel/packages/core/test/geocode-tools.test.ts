@@ -500,6 +500,41 @@ const progress = (data: unknown) => JSON.stringify({ type: "progress", data })
 const isJsonRecord = Schema.is(Schema.Record(Schema.String, Schema.Json))
 
 describe("GeoCode: qgisrun", () => {
+  // The engine knows which numbered outputs survived cleanup. The original request does not.
+  it.effect("keeps the engine's remaining outputs on cancellation after QGIS starts", () =>
+    Effect.gen(function* () {
+      reset()
+      const target = path.join(PROJECT, "结果", "result_1.gpkg")
+      const message = `- ${target} (table zones_1)\n- ${target}-wal`
+      const error = { code: "cancelled", message, details: { stderr: "private diagnostic" } }
+      engine({
+        run: () => [progress({ begun: true }), JSON.stringify({ type: "result", ok: false, error })],
+      })
+      const done = yield* executeTool(yield* Tool.Service, runs({ algorithm: "native:buffer", parameters: {} }))
+      expect(done.status).toBe("error")
+      if (done.status === "error") expect(done.error?.message).toBe(message)
+    }),
+  )
+
+  it.effect("keeps startup cancellations and lost connections private", () =>
+    Effect.gen(function* () {
+      reset()
+      const registry = yield* Tool.Service
+      for (const code of ["cancelled", "unavailable"]) {
+        const error = { code, message: "internal diagnostic" }
+        engine({
+          run: () => [
+            progress(code === "cancelled" ? { queued: true } : { begun: true }),
+            JSON.stringify({ type: "result", ok: false, error }),
+          ],
+        })
+        const done = yield* executeTool(registry, runs({ algorithm: "native:buffer", parameters: {} }))
+        expect(done.status).toBe("error")
+        if (done.status === "error") expect(done.error?.message).not.toContain(error.message)
+      }
+    }),
+  )
+
   it.effect("checks the run, asks once about it, runs it, and answers with every line in order", () =>
     Effect.gen(function* () {
       reset()
