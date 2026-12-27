@@ -293,17 +293,18 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
           metadata: state({ outcome, text: ending }),
         }
       }
-      // GeoEngine removes what the stopped run made, once QGIS has exited, but for the GeoPackages it added a table to.
+      // On a stop the kernel answers before cleanup finishes. Only name folders the algorithm could have written to.
       if (ran === "quiet" || ran === "stopped") {
-        const tables = plan.outputs.flatMap((output) =>
-          typeof output.value === "string" && output.value.startsWith("ogr:") ? [`- ${output.value}`] : [],
-        )
+        const retained = plan.outputs.flatMap((output) => {
+          if (output.folder) return begun ? output.files.map((file) => `- ${file}`) : []
+          return typeof output.value === "string" && output.value.startsWith("ogr:") ? [`- ${output.value}`] : []
+        })
         const why = ran === "quiet" ? `, with no message from QGIS for the last ${limit()} s` : " by the user"
         return answer(
           ran === "quiet" ? "timeout" : "stopped",
           [
-            `Stopped after ${GeoAnswer.seconds(now() - started)}${why}; the output files and folders this run created are removed once QGIS has exited, except any that cannot be removed.`,
-            ...(tables.length ? ["These outputs may be incomplete:", ...tables] : []),
+            `Stopped after ${GeoAnswer.seconds(now() - started)}${why}. Once QGIS exits, GeoCode tries to remove individual output files and empty folders created by this run. Non-empty output folders are kept.`,
+            ...(retained.length ? ["These outputs may be incomplete:", ...retained] : []),
           ].join("\n"),
         )
       }

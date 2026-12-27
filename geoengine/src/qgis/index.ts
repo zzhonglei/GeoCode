@@ -834,8 +834,8 @@ function execute(
           }
           if (result.reason === "abort") {
             // A stop can land after QGIS reported success, while it closes down; what it wrote is then whole.
-            if (begun() && !outcome?.ok) yield* Effect.promise(() => Plan.discard(slots, before))
-            return yield* new Engine.Failure({ code: "cancelled", message: "the run was cancelled", details })
+            const left = outcome?.ok || !begun() ? [] : yield* Effect.promise(() => Plan.discard(slots, before))
+            return yield* new Engine.Failure({ code: "cancelled", message: Plan.cancelled(left), details })
           }
           if (outcome?.ok) {
             const outputs = (outcome.outputs ?? {}) as Record<string, unknown>
@@ -866,7 +866,7 @@ function execute(
   return Effect.acquireUseRelease(
     Effect.promise(() => Plan.folders(slots)),
     () => run,
-    (undo) => (begun() || outcome?.ok ? Effect.void : Effect.promise(undo)),
+    (undo) => (outcome?.ok ? Effect.void : Effect.promise(undo)),
   )
 }
 

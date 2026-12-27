@@ -406,7 +406,37 @@ for (const app of apps) {
     }
   })
 
-  test(`QGIS at ${app} removes only its own empty folder when cancelled during startup`, async () => {
+  test(`QGIS at ${app} preserves a file saved inside an output folder during a split`, async () => {
+    const engine = await start(app)
+    try {
+      assert.equal((await engine.settled(150000)).status, "ready")
+      const input = path.join(engine.directory, "points.geojson")
+      const folder = path.join(engine.directory, "districts")
+      // Keep the split running long enough to stop after the first group has been written.
+      const features = Array.from({ length: 300 }, (_, id) => ({
+        type: "Feature",
+        properties: { group_id: id },
+        geometry: { type: "Point", coordinates: [1, 1] },
+      }))
+      await fs.writeFile(input, JSON.stringify({ type: "FeatureCollection", features }))
+      const id = engine.send({
+        algorithm: "native:splitvectorlayer",
+        parameters: { INPUT: input, FIELD: "group_id", OUTPUT: folder },
+      })
+      await until(async () => existsSync(folder) && (await fs.readdir(folder)).length > 0, 60000, "split output")
+      const other = path.join(folder, "notes.txt")
+      await fs.writeFile(other, "another writer", { flag: "wx" })
+      engine.deliver({ type: "cancel", id })
+      const response = await engine.response(id, 120000)
+      assert.ok(!response.ok && response.cancelled && response.error.code === "cancelled", JSON.stringify(response))
+      assert.equal(await fs.readFile(other, "utf8"), "another writer")
+      assert.ok(response.error.message.includes(folder))
+    } finally {
+      await engine.stop()
+    }
+  })
+
+  test(`QGIS at ${app} removes only its own empty folder on startup cancellation or a failed split`, async () => {
     const engine = await start(app)
     try {
       assert.equal((await engine.settled(150000)).status, "ready")
@@ -429,6 +459,16 @@ for (const app of apps) {
         assert.equal(existsSync(folder), name !== "empty")
         if (name === "occupied") assert.equal(await fs.readFile(file, "utf8"), "keep")
       }
+
+      // The input disappears after approval. Cleanup must still run if the split starts but writes nothing.
+      const folder = path.join(engine.directory, "failed")
+      const id = await launching(engine, "native:splitvectorlayer", { INPUT: input, FIELD: "id", OUTPUT: folder })
+      assert.ok(existsSync(folder))
+      await fs.rename(input, input + ".moved")
+      const response = await engine.response(id, 120000)
+      assert.ok(!response.ok && response.error.code === "algorithm-failed", JSON.stringify(response))
+      assert.deepEqual(engine.progress(id)[0], { begun: true })
+      assert.ok(!existsSync(folder))
     } finally {
       await engine.stop()
     }
