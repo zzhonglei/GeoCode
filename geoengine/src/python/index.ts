@@ -194,22 +194,61 @@ def _sessions_read_variables(client):
 
 # The Windows runtime can hand GDAL paths in the local code page, while GDAL expects UTF-8. Pass them through
 # its Python binding before the first client registers drivers. Leave unrelated Python programs free of GDAL.
-_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if (
-    _WINDOWS and not sys.base_prefix.isascii()
-) else set()
+_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if _WINDOWS else set()
 
 
-# By module, once it has run: neither is imported here, which would slow every start.
+def _gdal_certificates():
+    # GDAL prefers a config option to the environment. Keep only the overrides we supplied, so that changing
+    # or removing a certificate path later still works. Do not replace options set explicitly by the script.
+    keys = ("SSL_CERT_FILE", "CURL_CA_BUNDLE", "GDAL_CURL_CA_BUNDLE")
+    supplied = {}
+
+    def update(key, value):
+        if key not in keys or (value.isascii() and key not in supplied):
+            return
+        from osgeo import _gdal
+
+        if _gdal.GetGlobalConfigOption(key) != supplied.pop(key, None):
+            return
+        if value.isascii():
+            _gdal.SetConfigOption(key, None)
+        else:
+            _gdal.SetConfigOption(key, value)
+            supplied[key] = value
+
+    for key in keys:
+        update(key, os.environ.get(key, ""))
+
+    if not supplied:
+        return
+
+    # os.environ also uses putenv and unsetenv. Follow successful writes only.
+    put, unset = os.putenv, os.unsetenv
+
+    def putenv(key, value, /):
+        put(key, value)
+        update(os.fsdecode(key).upper(), os.fsdecode(value))
+
+    def unsetenv(key, /):
+        unset(key)
+        update(os.fsdecode(key).upper(), "")
+
+    os.putenv, os.unsetenv = putenv, unsetenv
+
+
+# Adjust a module once it has run, without importing it on every start.
 _ADJUSTED = {"urllib.request": _proxies_from_variables, "aiohttp.client": _sessions_read_variables}
 
 
 class _Adjusting:
     def find_spec(self, name, path=None, target=None):
         if name in _GDAL_CLIENTS:
-            from osgeo import _gdal
+            if not sys.base_prefix.isascii():
+                from osgeo import _gdal
 
-            for key, value in _variables().items():
-                _gdal.SetConfigOption(key, value)
+                for key, value in _variables().items():
+                    _gdal.SetConfigOption(key, value)
+            _gdal_certificates()
             _GDAL_CLIENTS.clear()
         adjust = _ADJUSTED.get(name)
         if adjust is None:
