@@ -13,7 +13,10 @@ require("readline").createInterface({ input: process.stdin }).on("line", (line) 
   const asked = JSON.parse(line)
   if (!opened) return void (opened = asked)
   if ("cancel" in asked) return void cancels.push(asked.cancel)
-  if (asked.do === "describe") return write({ id: asked.id, result: { opened, pid: process.pid, cancels } })
+  if (asked.do === "describe") {
+    const threads = process.env.OPENBLAS_NUM_THREADS
+    return write({ id: asked.id, result: { opened, pid: process.pid, cancels, threads } })
+  }
   if (asked.do === "identify") return write({ id: asked.id, error: { code: "changed", message: "changed" } })
   if (asked.z === 1) return write({ id: asked.id, result: { empty: true } })
   // Never answered.
