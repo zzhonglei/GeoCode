@@ -291,6 +291,44 @@ test("inspecting an image tells how much of the region has values, and what they
   }
 })
 
+// Guards against a feature's row holding the numbers of another, or of the features taken together, which look as
+// right as its own: the image holds each pixel's longitude, west of 121.55° only, so a feature's mean and the share
+// of it with values tell where it lies.
+test("inspecting an image by the region's features gives each feature its own row", { skip: LIVE }, async () => {
+  const engine = await start(PROJECT, [], undefined, await realBase())
+  try {
+    assert.equal((await engine.settled(CHECKED)).status, "ready")
+    const script = [
+      "import json",
+      "import geocodekit.gee as gee",
+      "sides = ee.FeatureCollection([",
+      // Only one of them has the second property, as a file's feature with an empty attribute has none.
+      '    ee.Feature(ee.Geometry.Rectangle([121.5, 25.0, 121.6, 25.1]), {"side": "east", "note(1)": "sea"}),',
+      '    ee.Feature(ee.Geometry.Rectangle([121.0, 25.0, 121.1, 25.1]), {"side": "west"}),',
+      "])",
+      'longitude = ee.Image.pixelLonLat().select("longitude")',
+      'rows = gee.inspect(longitude.updateMask(longitude.lt(121.55)), sides, by=["side", "note(1)"])',
+      'print("ROWS", json.dumps([[row["side"], row["valid"], row["mean"], row["note(1)"]] for row in rows]))',
+    ].join("\n")
+    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
+    assert.equal(done.outcome, "finished", done.output)
+    const rows: [string, number, number, string | null][] = JSON.parse(done.output.match(/^ROWS (.*)$/m)?.[1] ?? "[]")
+    assert.deepEqual(
+      rows.map(([side, , , note]) => [side, note]),
+      [
+        ["east", "sea"],
+        ["west", null],
+      ],
+      done.output,
+    )
+    const [[, eastValid, eastMean], [, westValid, westMean]] = rows
+    assert.ok(eastValid > 45 && eastValid < 55 && Math.abs(eastMean - 121.525) < 0.01, done.output)
+    assert.ok(westValid === 100 && Math.abs(westMean - 121.05) < 0.01, done.output)
+  } finally {
+    await engine.stop()
+  }
+})
+
 // Guards against measuring a large region's acquisitions past what Earth Engine allows one request, in memory or in
 // concurrent aggregations: a month of Sentinel-2 over Taiwan has up to 25 images an acquisition.
 test("the acquisitions over a region the size of Taiwan are measured", { skip: LIVE }, async () => {

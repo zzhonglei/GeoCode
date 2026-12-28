@@ -16,6 +16,11 @@ CLOUD_SCORE = "GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED"
 # Pixels an image is looked at on at most, on a coarser grid past them: enough for the share of the region with values
 # and for the middle of the values, which a coarse grid keeps; it smooths their ends.
 IMAGE_PIXELS = 1e5
+# Pixels of the grid the smallest feature holds at least when each feature is looked at, on a finer grid than the
+# region's below them: about what a feature's mean needs to be roughly right.
+FEATURE_PIXELS = 100
+# Rows of the features printed at most; all of them are returned.
+ROWS_PRINTED = 40
 # Bands of an image listed at most.
 BANDS_LISTED = 30
 # What Earth Engine says of a computation too heavy to answer at once.
@@ -24,7 +29,7 @@ TOO_HEAVY = ("memory limit", "timed out", "Too many concurrent aggregations", "T
 STATISTICS = ("mean", "p2", "p50", "p98")
 
 
-def inspect(data, region, dates=None, scale=None):
+def inspect(data, region, dates=None, scale=None, by=None):
     """Prints a table of what images, or an image, hold over the region, and returns the table's rows.
 
     Args:
@@ -34,7 +39,9 @@ def inspect(data, region, dates=None, scale=None):
         dates: of images, looks only at those of these days ("2024-06-07") or acquisitions ("2024-06-07 Sentinel-2B
             R108"), one or a list.
         scale: of an image, the pixel size in metres of the grid it is measured on; a grid of at most about 100,000
-            pixels over the region when not given.
+            pixels over the region when not given, finer with "by".
+        by: of an image, a property of the region's features, such as "name", or a list of them: gives a row for
+            each feature of the region, an ee.FeatureCollection.
 
     Returns:
         The rows, each a dict by the table's column names, with shares in percent.
@@ -42,7 +49,7 @@ def inspect(data, region, dates=None, scale=None):
     if isinstance(data, ee.Image):
         if dates is not None:
             raise ValueError('"dates" picks among the images gee.images found; an image has none.')
-        return image(data, region, scale)
+        return image(data, region, scale, by)
     if not isinstance(data, ee.ImageCollection):
         raise TypeError(
             "gee.inspect takes the image collection gee.images returns, or an ee.Image, not %s." % type(data).__name__
@@ -50,6 +57,11 @@ def inspect(data, region, dates=None, scale=None):
     if scale is not None:
         raise ValueError(
             '"scale" sets the grid an image is looked at on; it does not apply to the images gee.images found.'
+        )
+    if by is not None:
+        raise ValueError(
+            '"by" gives a row for each feature when an image is looked at; it does not apply to the images gee.images'
+            " found."
         )
     images = data
     with _tool.stage("Inspecting the images"):
@@ -82,36 +94,76 @@ def inspect(data, region, dates=None, scale=None):
         return rows
 
 
-def image(data, region, scale):
-    """The table of an image's bands over the region: the share of it each has a value over, and the values."""
+def image(data, region, scale, by=None):
+    """The table of an image's bands over the region, or with "by" over each of its features: the share of it each
+    band has a value over, and the values."""
     if scale is not None and (isinstance(scale, bool) or not isinstance(scale, (int, float)) or scale <= 0):
         raise ValueError('"scale" is the size of the grid\'s pixels in metres, a positive number.')
+    labels = None
+    if by is not None:
+        labels = [by] if isinstance(by, str) else list(by)
+        if not labels or not all(isinstance(label, str) and label for label in labels):
+            raise ValueError('"by" is a property of the region\'s features, such as "name", or a list of them.')
+        if not isinstance(region, ee.FeatureCollection):
+            raise TypeError(
+                '"by" gives a row for each feature of an ee.FeatureCollection; the region is %s.'
+                % type(region).__name__
+            )
     with _tool.stage("Inspecting the image"):
         _run.geedim()
-        region = _images.area(region)
         grid = data.gd.projection()
-        own = ee.Dictionary(
-            {"grid": grid, "scale": grid.nominalScale(), "area": region.area(1), "bands": data.bandNames()}
-        ).getInfo()
+        asked = {"grid": grid, "scale": grid.nominalScale(), "bands": data.bandNames()}
+        if labels is None:
+            region = _images.area(region)
+            asked["area"] = region.area(1)
+        else:
+            sized = region.map(lambda feature: feature.set("GEOCODE_AREA", feature.area(1)))
+            asked.update(
+                features=region.size(),
+                area=sized.aggregate_sum("GEOCODE_AREA"),
+                smallest=ee.Algorithms.If(region.size(), sized.aggregate_min("GEOCODE_AREA"), 0),
+                # How many features have each property, and what a feature has: for a property none has.
+                having=[region.filter(ee.Filter.notNull([label])).size() for label in labels],
+                properties=ee.Algorithms.If(region.size(), ee.Feature(region.first()).propertyNames(), []),
+            )
+        own = ee.Dictionary(asked).getInfo()
         if not own["bands"]:
             raise ValueError("The image has no bands.")
+        if labels is not None:
+            if not own["features"]:
+                raise ValueError("The region has no features.")
+            missing = ['"%s"' % label for label, having in zip(labels, own["having"]) if not having]
+            if missing:
+                held = sorted(name for name in own["properties"] if not name.startswith("system:"))
+                raise ValueError(
+                    "None of the region's features has the property %s. Their properties: %s."
+                    % (", ".join(missing), ", ".join(held) or "none")
+                )
         # On the image's own grid, coarser when the region holds more pixels of it than are looked at; an image with
         # no grid of its own, as after median(), is looked at in lon/lat.
         gridded = not (own["grid"].get("crs") == "EPSG:4326" and own["grid"]["transform"] == _gate.NO_GRID)
         if scale is None:
-            if not gridded and not own["area"]:
+            if not gridded and not (own["area"] if labels is None else own["smallest"]):
                 # A point or a line: no area to set a grid by.
                 raise ValueError(
-                    'The image has no grid of its own and the region no area: give "scale", the size of the grid\'s'
-                    " pixels in metres."
+                    'The image has no grid of its own and %s no area: give "scale", the size of the grid\'s pixels in'
+                    " metres." % ("the region" if labels is None else "a feature of the region")
                 )
             coarse = (own["area"] / IMAGE_PIXELS) ** 0.5
+            if labels is not None:
+                # Finer, for the smallest feature to hold enough pixels; never coarser than the region is looked at
+                # as a whole, where geedim's default composite of features far apart runs out of memory.
+                coarse = min(coarse, (own["smallest"] / FEATURE_PIXELS) ** 0.5)
             scale = max(own["scale"], coarse) if gridded else coarse
             if not gridded or scale > own["scale"]:
                 scale = float("%.2g" % scale)
             remedy = "Look at part of the region, as one feature of it or a rectangle inside it."
+            if labels is not None:
+                remedy = "Look at fewer of the features at a time."
         else:
             remedy = "Look at it on a coarser grid, or at part of the region."
+            if labels is not None:
+                remedy = "Look at it on a coarser grid, or at fewer of the features at a time."
         crs = (own["grid"].get("crs") or own["grid"]["wkt"]) if gridded else "EPSG:4326"
         bands = own["bands"][:BANDS_LISTED]
         # By position: a band may be named as the reducers name their outputs.
@@ -123,39 +175,72 @@ def image(data, region, scale):
         )
         looked = ee.Image.cat(data.select(bands).rename(named), ee.Image(1).rename("all"))
         try:
-            found = looked.reduceRegion(reducer, region, crs=crs, scale=scale, maxPixels=1e9, tileScale=4).getInfo()
+            if labels is None:
+                found = looked.reduceRegion(reducer, region, crs=crs, scale=scale, maxPixels=1e9, tileScale=4).getInfo()
+                if not found["all_count"]:
+                    raise ValueError("The region holds no pixel of the grid the image was looked at on, %g m." % scale)
+                measured = [({}, found)]
+            else:
+                measured = features(looked, region, labels, named, reducer, crs, scale)
         except ee.EEException as error:
             if not any(text in str(error) for text in TOO_HEAVY):
                 raise
+            over = "the whole region" if labels is None else "each of the region's features"
             raise RuntimeError(
-                "Earth Engine could not look at the image over the whole region at once: %s %s" % (error, remedy)
+                "Earth Engine could not look at the image over %s at once: %s %s" % (over, error, remedy)
             ) from None
-    everywhere = found["all_count"]
-    if not everywhere:
-        raise ValueError("The region holds no pixel of the grid the image was looked at on, %g m." % scale)
+    rows = []
+    for label, found in measured:
+        everywhere = found.get("all_count") or 0
+        for band, name in zip(bands, named):
+            row = {**label, "band": band}
+            if labels is not None:
+                row["pixels"] = found.get("all_sum") or 0
+            row["valid"] = 100 * (found.get(name + "_count") or 0) / everywhere if everywhere else None
+            row.update({key: found.get("%s_%s" % (name, key)) for key in STATISTICS})
+            rows.append(row)
     where = crs if isinstance(crs, str) and len(crs) < 20 else "its own projection"
-    print("The image over the region, on a %g m grid in %s:" % (scale, where))
-    rows = [
-        {
-            "band": band,
-            "valid": 100 * found[name + "_count"] / everywhere,
-            **{key: found.get("%s_%s" % (name, key)) for key in STATISTICS},
-        }
-        for band, name in zip(bands, named)
-    ]
+    over = "the region" if labels is None else "each of the region's %s" % _run.plural(len(measured), "feature")
+    print("The image over %s, on a %g m grid in %s:" % (over, scale, where))
 
     def number(value):
         return "-" if value is None else "%.4g" % value
 
-    table = [["band", "valid"] + list(STATISTICS)]
-    for row in rows:
-        table.append([row["band"], "%.2f%%" % row["valid"]] + [number(row[key]) for key in STATISTICS])
+    table = [list(rows[0])]
+    for row in rows if labels is None else rows[:ROWS_PRINTED]:
+        cells = ["-" if row[label] is None else str(row[label]) for label in labels or []] + [row["band"]]
+        if labels is not None:
+            # A small feature's, to its part of a pixel.
+            cells.append("%d" % round(row["pixels"]) if row["pixels"] >= 100 else "%.3g" % row["pixels"])
+        cells.append("-" if row["valid"] is None else "%.2f%%" % row["valid"])
+        table.append(cells + [number(row[key]) for key in STATISTICS])
     widths = [max(len(cells[column]) for cells in table) for column in range(len(table[0]) - 1)]
     for cells in table:
         print("  ".join([cell.ljust(width) for cell, width in zip(cells, widths)] + cells[len(widths) :]))
+    if len(rows) > len(table) - 1:
+        print("and %s." % _run.plural(len(rows) - len(table) + 1, "more row"))
     if len(own["bands"]) > len(bands):
         print("and %s." % _run.plural(len(own["bands"]) - len(bands), "more band"))
     return rows
+
+
+def features(looked, region, labels, named, reducer, crs, scale):
+    """What the image holds over each feature of the region, with the feature's own values of the labels."""
+    # The sum of the ones is the pixels a feature holds, those at its edge by the part of them inside it.
+    reduced = looked.reduceRegions(
+        collection=region,
+        reducer=reducer.combine(ee.Reducer.sum(), sharedInputs=True),
+        crs=crs,
+        scale=scale,
+        tileScale=4,
+    )
+    measures = ["%s_%s" % (name, key) for name in named for key in ("count",) + STATISTICS]
+    kept = labels + ["all_count", "all_sum"] + measures
+    # Without the geometries, which are most of what would come back. toDictionary takes each property by its name as
+    # it is and leaves out one a feature lacks, where select reads a name as a pattern and fails on such a feature.
+    listed = reduced.map(lambda feature: ee.Feature(None, feature.toDictionary(kept)))
+    found = [feature["properties"] for feature in listed.getInfo()["features"]]
+    return [({label: held.get(label) for label in labels}, held) for held in found]
 
 
 def acquisitions(marked, region, keys, masking, first, last):

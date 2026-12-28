@@ -10,8 +10,8 @@ Functions: GeoCode's package geocodekit.gee (import geocodekit.gee as gee) has a
   gee.images(collection: str | ee.ImageCollection, region: ee.Geometry, start: str, end: str, **masking) -> ee.ImageCollection
     Finds a dataset's images over the region from start to end, the end excluded. Their clouds are not masked yet: gee.composite masks them.
 
-  gee.inspect(data: ee.ImageCollection | ee.Image, region: ee.Geometry, dates: str | list[str] | None = None, scale: float | None = None) -> list[dict]
-    Prints a table of the data over the region: the coverage and cloud of the images gee.images found, or the statistics of an image's bands. Returns its rows, each a dict by the column names, with shares in percent. "dates" looks only at the images of those days, such as "2024-07-28". "scale" sets the pixel size in metres of the grid an image is measured on, a coarse one by default.
+  gee.inspect(data: ee.ImageCollection | ee.Image, region: ee.Geometry | ee.FeatureCollection, dates: str | list[str] | None = None, scale: float | None = None, by: str | list[str] | None = None) -> list[dict]
+    Prints a table of the data over the region: the coverage and cloud of the images gee.images found, or the statistics of an image's bands. Returns its rows, each a dict by the column names, with shares in percent. "dates" looks only at the images of those days, such as "2024-07-28". "scale" sets the pixel size in metres of the grid an image is measured on, a coarse one by default. "by" gives a row for each feature of the region, named by a property such as "name".
 
   gee.composite(images: ee.ImageCollection, region: ee.Geometry, dates: str | list[str] | None = None, method: str | None = None, mask: bool = True) -> ee.Image
     Composites the images gee.images found, with their clouds masked. "dates" keeps only the images of those days. "method" is "q-mosaic" (the default), "mosaic", "median", "mean", "mode" or "medoid".
