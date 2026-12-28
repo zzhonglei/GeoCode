@@ -329,8 +329,8 @@ test(
 /** A script uploading a file, whose features the stub's graph "area" stands for: the stub reads no files. */
 const uploading = saving(
   "import geocodekit.gee._inputs",
-  'geocodekit.gee._inputs.features = lambda path, layer=None: ee.FeatureCollection("area")',
-  'table = gee.upload("area.gpkg", "area", title="范围", description="研究区")',
+  'geocodekit.gee._inputs.features = lambda path, many=False: ee.FeatureCollection("area")',
+  'table = gee.upload("area.geojson", "area", title="范围", description="研究区")',
   "print(type(table).__name__, table.graph)",
 )
 /** The same upload once the file holds other features, which the graph given stands for. */

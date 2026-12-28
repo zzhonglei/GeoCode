@@ -376,16 +376,18 @@ test("a local file's features are built with their attributes, for an upload", {
     await fs.writeFile(path.join(engine.directory, "bare.geojson"), JSON.stringify({ ...zones, features: bare }))
     const rated = zones.features.map((feature) => ({ ...feature, properties: { rate: 1.5e-11 } }))
     await fs.writeFile(path.join(engine.directory, "rated.geojson"), JSON.stringify({ ...zones, features: rated }))
+    const one = { ...zones, features: zones.features.slice(0, 1) }
+    await fs.writeFile(path.join(engine.directory, "one.geojson"), JSON.stringify(one))
     const script = [
       "import json",
       "import geocodekit.gee._inputs as inputs",
-      'features = inputs.features("zones.geojson")',
+      'features = inputs.features("zones.geojson", True)',
       'found = {"count": features.size(), "names": features.aggregate_array("名称"), "people": features.aggregate_array("人口")}',
       // Without an error margin, as of a table read from the project: a geometry planar in the file's system takes one,
       // and the line would fail in the call that uploads the file and work in those after it.
       'found["area"] = features.geometry().area()',
-      'found["bare"] = inputs.features("bare.geojson").size()',
-      'found["rates"] = inputs.features("rated.geojson").aggregate_array("rate")',
+      'found["bare"] = inputs.features("bare.geojson", True).size()',
+      'found["rates"] = inputs.features("rated.geojson", True).aggregate_array("rate")',
       // A Shapefile in Big5 that declares no encoding, as much data of Taiwan is: its names must not reach the asset
       // garbled, which no error tells.
       "import os, geopandas, shapely",
@@ -393,8 +395,27 @@ test("a local file's features are built with their attributes, for an upload", {
       "squares = [shapely.box(121.5 + 0.1 * at, 25.0, 121.51 + 0.1 * at, 25.01) for at in range(len(offices))]",
       'geopandas.GeoDataFrame({"名稱": offices}, geometry=squares, crs=4326).to_file("big5.shp", encoding="cp950")',
       'os.remove("big5.cpg")',
-      'found["big5"] = inputs.features("big5.shp").aggregate_array("名稱")',
+      'found["big5"] = inputs.features("big5.shp", True).aggregate_array("名稱")',
       'print("FOUND", json.dumps(ee.Dictionary(found).getInfo(), ensure_ascii=False))',
+      // What is not a region's one outline, or not in a format taken, stops here, before it reaches Earth Engine:
+      // several features unless the script says they are many, and a GeoPackage either way.
+      'geopandas.read_file("zones.geojson").to_file("zones.gpkg")',
+      // Nor a folder or an archive of several Shapefiles, of which one alone would be read, a feature at that.
+      "import zipfile",
+      'os.mkdir("pair")',
+      "for at, square in enumerate(squares[:2]):",
+      '    geopandas.GeoDataFrame({"n": [at]}, geometry=[square], crs=4326).to_file("pair/part%d.shp" % at)',
+      'with zipfile.ZipFile("pair.zip", "w") as archive:',
+      '    for entry in os.listdir("pair"):',
+      '        archive.write(os.path.join("pair", entry), entry)',
+      "def taken(path, many):",
+      "    try:",
+      "        inputs.features(path, many)",
+      "    except ValueError:",
+      "        return False",
+      "    return True",
+      'checked = [("zones.geojson", False), ("zones.gpkg", True), ("one.geojson", False), ("pair", False), ("pair.zip", False)]',
+      'print("TAKEN", json.dumps([taken(path, many) for path, many in checked]))',
     ].join("\n")
     const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), CHECKED))
     assert.equal(done.outcome, "finished", done.output)
@@ -409,6 +430,7 @@ test("a local file's features are built with their attributes, for an upload", {
       rates: [1.5e-11, 1.5e-11],
       big5: ["臺北市信義區公所", "新北市板橋區公所", "桃園市中壢區公所", "臺中市西屯區公所", "高雄市苓雅區公所"],
     })
+    assert.match(done.output, /^TAKEN \[false, false, true, false, false\]$/m)
   } finally {
     await engine.stop()
   }

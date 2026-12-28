@@ -14,14 +14,14 @@ NAMES_SHOWN = 30
 EDGE_MARGIN = 0.1
 
 
-def upload(path, name, *, title, description, layer=None, replace=False):
-    """Uploads a local vector file to the project as the table asset "name", and returns its features.
+def upload(path, name, *, title, description, many=False, replace=False):
+    """Uploads a local Shapefile or GeoJSON file to the project as the table asset "name", and returns its features.
 
     Args:
-        path: the file, in any format GDAL reads.
+        path: the file, of one feature: a region's outline.
         name: the asset's name in the project.
         title, description: what the asset is, in the user's language.
-        layer: the layer to upload, when the file holds several.
+        many: True takes a file of several features, as to measure an image over each with gee.inspect's "by".
         replace: True uploads over an asset already saved under the name.
 
     Returns:
@@ -29,22 +29,27 @@ def upload(path, name, *, title, description, layer=None, replace=False):
     """
     _assets.checked(name)
     with _tool.stage("Reading %s" % os.path.basename(path)):
-        data = features(path, layer)
+        data = features(path, many)
     return _assets.kept(data, name, title, description, replace)
 
 
-def features(path, layer=None):
+def features(path, many=False):
     """The features of a local vector file as an ee.FeatureCollection, each geometry sent with its edges straight in
     the file's coordinate system, as a GIS draws them, and turned at Earth Engine into a geodesic one in lon/lat that
     follows those edges, as a saved table's are: what works on a table read from the project works on these."""
     import shapely
     from shapely.geometry import mapping
 
-    frame, read = _vector.opened(path, layer)
-    name = os.path.basename(path)
+    frame, name = _vector.opened(path)
     count = _run.plural(len(frame), "feature")
     if not len(frame):
         raise ValueError("%s has no features." % name)
+    if len(frame) > 1 and not many:
+        # Before they reach Earth Engine, where a region of many outlines makes every step after it heavier.
+        raise ValueError(
+            "%s has %s, and a region is one outline: merge them first, as with QGIS's native:dissolve. To upload each"
+            ' of them, as for gee.inspect\'s "by", pass many=True.' % (name, count)
+        )
     missing = int((frame.geometry.isna() | frame.geometry.is_empty).sum())
     if missing:
         raise ValueError(
@@ -93,7 +98,7 @@ def features(path, layer=None):
     print(
         "Read %s: %s (%s), %s; %s."
         % (
-            read,
+            name,
             count,
             ", ".join(sorted(set(frame.geom_type))),
             placing.said,
