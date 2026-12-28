@@ -21,7 +21,7 @@ def upload(path, name, *, title, description, many=False, replace=False):
         path: the file, of one feature: a region's outline.
         name: the asset's name in the project.
         title, description: what the asset is, in the user's language.
-        many: True takes a file of several features, as to measure an image over each with gee.inspect's "by".
+        many: True takes a file of several features, only to measure an image over each with gee.inspect's "by".
         replace: True uploads over an asset already saved under the name.
 
     Returns:

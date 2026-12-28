@@ -5,7 +5,7 @@ The script runs in the session's directory, in GeoCode's Python environment. `ee
 Functions: GeoCode's package geocodekit.gee (import geocodekit.gee as gee) has a function for each of the steps below. Use them for these steps instead of writing your own.
 
   gee.upload(path: str, name: str, *, title: str, description: str, many: bool = False, replace: bool = False) -> ee.FeatureCollection
-    Uploads a local Shapefile or GeoJSON file of one feature to the project as the asset "name", and returns its features. "many" takes a file of several features.
+    Uploads a local Shapefile or GeoJSON file of one feature to the project as the asset "name", and returns its features. "many" takes a file of several features, only for gee.inspect's "by".
 
   gee.images(collection: str | ee.ImageCollection, region: ee.Geometry, start: str, end: str, **masking) -> ee.ImageCollection
     Finds a dataset's images over the region from start to end, the end excluded. Their clouds are not masked yet: gee.composite masks them.
