@@ -113,6 +113,8 @@ const Event = Schema.Union([
     text: Schema.NullOr(Schema.String),
     progress: Schema.optionalKey(Schema.Number),
   }),
+  /** What was saved to the project while the run went on, as its folder holds it then: for the end of the answer. */
+  Schema.Struct({ type: Schema.Literal("saved"), assets: Schema.Unknown }),
   Schema.Struct({ type: Schema.Literal("end"), ok: Schema.Boolean }),
   /** A failed script's whole traceback, for the log: GeoAgent is given only its frames of the script's own code. */
   Schema.Struct({ type: Schema.Literal("traceback"), text: Schema.String }),
@@ -620,6 +622,7 @@ function execute(
   let initializeError: string | undefined
   let space: unknown
   let spaceError: string | undefined
+  let saved: unknown
   let traceback: string | undefined
   const partials = new Set<string>()
   const pending = { stdout: "", stderr: "" }
@@ -671,6 +674,10 @@ function execute(
       return context.progress({
         status: event.progress === undefined ? status : { ...status, progress: event.progress },
       })
+    }
+    if (event.type === "saved") {
+      saved = event.assets
+      return
     }
     if (event.type === "end") {
       ended = { ok: event.ok }
@@ -762,6 +769,7 @@ function execute(
             durationMs: result.durationMs,
             python: { version: python.version },
             ...(space === undefined ? {} : { space }),
+            ...(saved === undefined ? {} : { saved }),
             ...(outcome === "crashed" ? { exit } : {}),
             ...(outcome === "idle" ? { idleSeconds: IDLE_SECONDS } : {}),
           }

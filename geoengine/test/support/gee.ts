@@ -468,5 +468,6 @@ export const result = (response: Response) => {
     durationMs: number
     exit?: string
     space?: unknown
+    saved?: unknown
   }
 }

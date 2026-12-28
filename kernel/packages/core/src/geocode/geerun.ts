@@ -55,6 +55,9 @@ const Space = Schema.Struct({
   more: Schema.Number,
 })
 
+/** What was saved to the project while the run went on, as GeoEngine read it once the script ended. */
+const Saved = Schema.Array(Schema.Struct({ name: Schema.String, type: Schema.String }))
+
 const Ran = Schema.Struct({
   outcome: Schema.Literals(["finished", "failed", "crashed", "idle"]),
   output: Schema.String,
@@ -66,11 +69,14 @@ const Ran = Schema.Struct({
    * header.
    */
   space: Schema.optionalKey(Schema.Unknown),
+  /** Missing when nothing was saved meanwhile; read on its own, so a bad one loses only the list. */
+  saved: Schema.optionalKey(Schema.Unknown),
   exit: Schema.optionalKey(Schema.String),
   idleSeconds: Schema.optionalKey(Schema.Number),
 })
 const decodeRan = Schema.decodeUnknownExit(Ran)
 const decodeSpace = Schema.decodeUnknownExit(Space)
+const decodeSaved = Schema.decodeUnknownExit(Saved)
 
 /** What GeoAgent reads when the script did not run; an environment that is not ready comes with what to do about it. */
 const failureMessage = (failure: GeoEngine.Failure) => {
@@ -98,10 +104,13 @@ const minute = (time: string) => {
 
 const flat = (text: string) => text.replace(/\s+/g, " ").trim()
 
+/** An asset's type as the answer names it: "image collection" for IMAGE_COLLECTION. */
+const kind = (type: string) => type.toLowerCase().replace("_", " ")
+
 /** One asset of the project, with what GeoCode wrote of it when it was saved. */
 const assetLine = (asset: typeof Asset.Type) => {
   const facts = [
-    asset.type.toLowerCase().replace("_", " "),
+    kind(asset.type),
     asset.bands?.length ? `bands ${asset.bands.map(flat).join(", ")}` : "",
     asset.saved ? `saved ${minute(asset.saved)}` : "",
   ].filter(Boolean)
@@ -129,6 +138,22 @@ const headerOf = (python: (typeof Ran.Type)["python"], raw: unknown) =>
     if (Exit.isSuccess(space)) return header(pythonLine(python), space.value)
     yield* Effect.logWarning("geerun header unreadable", { cause: space.cause })
     return pythonLine(python)
+  })
+
+/**
+ * What was saved while the run went on, for the end of the answer; nothing when nothing was. "During", not "by": a
+ * save another run of the project put in the background may end meanwhile, and the folder does not tell whose it is.
+ */
+const savedOf = (raw: unknown) =>
+  Effect.gen(function* () {
+    if (raw === undefined) return []
+    const saved = decodeSaved(raw)
+    if (Exit.isFailure(saved)) {
+      yield* Effect.logWarning("geerun saved assets unreadable", { cause: saved.cause })
+      return []
+    }
+    if (!saved.value.length) return []
+    return ["Assets saved during this run:", ...saved.value.map((asset) => `- ${asset.name} (${kind(asset.type)})`)]
   })
 
 /** The most of the kernel's bounds on an answer the header takes, leaving the rest to what the script printed. */
@@ -313,7 +338,10 @@ export const make = (
     }
     const ran = decoded.value
     const head = yield* headerOf(ran.python, ran.space)
-    const used = { lines: head.split("\n").length, bytes: Buffer.byteLength(head, "utf-8") }
+    // How the run ended, then what was saved meanwhile, in one paragraph: the last one, which the tool row shows.
+    const end = [ending(ran), ...(yield* savedOf(ran.saved))].join("\n")
+    const around = `${head}\n${end}`
+    const used = { lines: around.split("\n").length, bytes: Buffer.byteLength(around, "utf-8") }
     const printed = ran.output.trimEnd()
     const whole = GeoAnswer.lastPart(printed, used)
     // Only output that does not fit loses its repeated lines, and loses them before it loses its start.
@@ -322,7 +350,7 @@ export const make = (
     const body = [
       ...(truncated ? [GeoAnswer.CUT] : []),
       ...(output.text ? [output.text] : truncated ? [] : ["(The script printed nothing.)"]),
-      ending(ran),
+      end,
     ].join("\n\n")
     return {
       content: `${head}\n\n${body}`,

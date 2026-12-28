@@ -978,12 +978,15 @@ describe("GeoCode: geerun", () => {
       for (const [output, read] of outputs.flatMap((output) =>
         [full, undefined].map((read) => [output, read] as const),
       )) {
-        answer = () => ran({ outcome: "failed", output, ...(read ? { space: read } : {}) })
+        const saved = Array.from({ length: 30 }, (_, index) => ({ name: `saved_${index}`, type: "IMAGE" }))
+        answer = () => ran({ outcome: "failed", output, saved, ...(read ? { space: read } : {}) })
         const done = yield* executeTool(registry, gee({ script: "x" }))
         const first = done.content?.[0]
         const text = first?.type === "text" ? first.text : ""
         // The error at the end is kept, however much came before it and however long the header.
         expect(text).toContain("ZeroDivisionError")
+        // And after it what was saved meanwhile, to the last: a failed run's assets are in the project all the same.
+        expect(text.indexOf("saved_29")).toBeGreaterThan(text.lastIndexOf("ZeroDivisionError"))
         expect(text.split("\n").length).toBeLessThanOrEqual(ToolOutput.MAX_LINES)
         expect(Buffer.byteLength(text, "utf-8")).toBeLessThanOrEqual(ToolOutput.MAX_BYTES)
         expect(done.metadata).toMatchObject({ truncated: true })

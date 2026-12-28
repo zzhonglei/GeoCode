@@ -18,9 +18,11 @@ TEXT_SHOWN = {"title": 100, "description": 500}
 # GeoEngine reads the header as one line of at most 64 KiB; assets past this are counted, not listed.
 HEADER_BYTES = 48 * 1024
 
-# Set by start: GeoCode's folder, and the name in it of the folder of the project the run works in.
+# Set by start: GeoCode's folder, the name in it of the folder of the project the run works in, and when each asset
+# of that folder was saved last.
 root = None
 space = None
+before = {}
 
 
 def geedim():
@@ -36,7 +38,7 @@ def plural(count, noun):
 def start(project, folder, name):
     """What the project's folder holds, for the answer to start with; nothing, while the project has saved nothing and
     so has no folder."""
-    global root, space
+    global root, space, before
     root = "projects/%s/assets/%s" % (project, folder)
     space = name
     # By listing each level: Earth Engine answers a missing asset and one the user may not read alike.
@@ -49,6 +51,7 @@ def start(project, folder, name):
             raise RuntimeError("%s/%s is not a folder, so GeoCode cannot keep its assets there" % (parent, child))
     else:
         held = sorted(children(home()), key=lambda asset: asset.get("updateTime", ""), reverse=True)
+    before = {asset["name"]: asset.get("updateTime", "") for asset in held}
     with ThreadPoolExecutor(8) as pool:
         assets = list(pool.map(details, held[:ASSETS_SHOWN]))
     holds = {"assets": assets, "more": len(held) - len(assets)}
@@ -61,6 +64,20 @@ def start(project, folder, name):
 def home():
     """The folder of the project the run works in."""
     return "%s/%s" % (root, space)
+
+
+def saved():
+    """The assets the project's folder holds that it did not as the run began, or that were saved again since, the
+    earliest first: what was saved while the run went on, by what Earth Engine holds, not by what the functions were
+    asked to do. That of another run of the project too, which the folder does not tell apart."""
+    try:
+        held = children(home())
+    except ee.EEException:
+        # No folder: the project has saved nothing yet.
+        return []
+    changed = [asset for asset in held if before.get(asset["name"]) != asset.get("updateTime", "")]
+    changed.sort(key=lambda asset: asset.get("updateTime", ""))
+    return [{"name": asset["name"].rsplit("/", 1)[-1], "type": asset.get("type", "")} for asset in changed]
 
 
 def kind(path):

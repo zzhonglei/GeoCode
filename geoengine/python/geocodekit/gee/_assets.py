@@ -21,6 +21,8 @@ KINDS = {"IMAGE": "an image", "TABLE": "a table", "IMAGE_COLLECTION": "an image 
 
 # Whether this run has started an export: an export an earlier run left under way may have read what this one replaced.
 started = False
+# The uploads this run waits for as it ends: each one's export, its name, and the folders made for it.
+uploads = []
 
 
 def checked(name):
@@ -46,10 +48,10 @@ def load(name):
     with _tool.stage("Loading %s" % name):
         path = located(name)
         asset = path.rpartition("/")[2]
-        # The latest save of it. Under way: the asset is not there yet, as right after gee.upload, which does not wait
-        # for its export, or there as it was before the save replacing it. Failed, before this run or while it waited:
-        # what is there, if anything, is not what that save was to leave, and no run may have been told, as of an
-        # upload or of a run stopped meanwhile.
+        # The latest save of it. Under way, by a run going on beside this one or one that was stopped: the asset is
+        # not there yet, or there as it was before the save replacing it. Failed, before this run or while it waited:
+        # what is there, if anything, is not what that save was to leave, and no run may have been told, as of a run
+        # stopped meanwhile.
         latest, waited = newest(path), None
         while latest and latest["state"] in UNDER_WAY and latest["name"] != waited:
             print("%s is being saved; waiting for it." % asset)
@@ -208,16 +210,18 @@ def save(data, name, *, title, description, replace=False, **grid):
 
 def kept(data, name, title, description, replace):
     """What gee.upload does with a file's features: starts saving them as the table "name" and hands them back
-    without waiting, since they are sent with each request and can be used at once; the saved table once it is there.
-    Here the content is the file's, so whether the name holds it is a fact: an unchanged file is not saved again, and
-    anything else under the name is refused unless the script says to replace it."""
+    without waiting, since they are sent with each request and can be used at once: the script goes on through the
+    minute the save takes, and the run waits for what is left of it as it ends (settle). The saved table is handed
+    back once it is there. Here the content is the file's, so whether the name holds it is a fact: an unchanged file
+    is not saved again, and anything else under the name is refused unless the script says to replace it."""
     described(data, name, title, description, "gee.upload")
     with _tool.stage("Saving %s to the project\'s assets" % name):
         fingerprint = stamp(data)
         path = "%s/%s" % (_run.home(), name)
         going = under_way(name)
+        # This file's, left under way by a run that was stopped before its end: waited for, not started again.
+        mine = [(operation, []) for operation, content in going.items() if content == fingerprint[:SHORT]]
         others = [operation for operation, content in going.items() if content != fingerprint[:SHORT]]
-        mine = len(others) < len(going)
         existing = looked_up(path)
         same_kind(existing, False, name)
         same = existing is not None and (existing.get("properties") or {}).get("fingerprint") == fingerprint
@@ -232,14 +236,10 @@ def kept(data, name, title, description, replace):
                 " keep both, use another name." % (name, held)
             )
         if not same and not mine:
-            # An export nobody waits for fails unseen: said now, before it is tried again.
-            latest = newest(path)
-            if latest and (latest["state"], latest["fingerprint"]) == ("FAILED", fingerprint[:SHORT]):
-                said = reason(latest).rstrip(".")
-                print("Warning: the last upload of %s failed: %s. Uploading it again." % (name, said))
-            elif taken:
+            if taken:
                 print("Replacing %s (%s)." % (name, what(existing)))
-            exported(data, name, title, description, fingerprint, make_folders(), {})
+            made = make_folders()
+            mine = [(exported(data, name, title, description, fingerprint, made, {}), made)]
         # Only now that this file's is under way or saved: refused as it was submitted, it would leave the name with
         # neither.
         for other in others:
@@ -248,7 +248,23 @@ def kept(data, name, title, description, replace):
             print("%s is unchanged since it was saved; reading the saved asset." % name)
             return read(path)
         print("Uploading %s to the project." % name)
+        uploads.extend((operation, name, made) for operation, made in mine)
         return data
+
+
+def settle():
+    """Waits for the uploads the run began, as it ends: a call returns with each table saved or with why it was not,
+    so the next finds the project as this one left it, and no upload fails with no run to tell of it."""
+    failed = []
+    while uploads:
+        operation, name, made = uploads.pop(0)
+        with _tool.stage("Waiting for %s to be saved" % name, 0):
+            error, _ = _outputs.waited(operation)
+        if error is not None:
+            remove_empty(made)
+            failed.append("Uploading %s failed: %s" % (name, error))
+    if failed:
+        raise RuntimeError("\n".join(failed))
 
 
 def same_kind(existing, image, name):

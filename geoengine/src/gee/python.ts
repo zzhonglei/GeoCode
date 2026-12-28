@@ -201,9 +201,10 @@ finish()
 
 /**
  * Initializes Earth Engine with the configured project and reads the project's folder in GeoCode's, then runs
- * GeoAgent's script, inline or from a file, with `ee` at hand and geocodekit.gee set up for it. While a request waits
- * for Earth Engine it reports so, so a long computation is not taken for a silent script:
- * earthengine-api sends every request through requests' sessions, where the wait is watched.
+ * GeoAgent's script, inline or from a file, with `ee` at hand and geocodekit.gee set up for it; before it ends it waits
+ * for the uploads the script began and reports what was saved meanwhile. While a request waits for Earth Engine it reports
+ * so, so a long computation is not taken for a silent script: earthengine-api sends every request through requests'
+ * sessions, where the wait is watched.
  */
 export const RUN = String.raw`
 import itertools
@@ -348,6 +349,7 @@ try:
 
     geocodekit._tool.name = "geerun"
     geocodekit._tool.report = emit
+    import geocodekit.gee._assets
     import geocodekit.gee._run
 
     space = geocodekit.gee._run.start(request["project"], request["folder"], request["space"])
@@ -355,6 +357,28 @@ except Exception as error:
     emit({"type": "space-failed", "error": "%s: %s" % (type(error).__name__, error)})
     sys.exit(1)
 emit({"type": "space", "space": space})
+
+
+def ended(ok):
+    """Ends the run, however the script ended: waits for the uploads it began, so the answer tells what became of
+    each, where one still under way would leave the next call to find out; then tells what was saved to the project
+    meanwhile, as Earth Engine holds it. Whether the run is to be told as having gone well."""
+    try:
+        geocodekit.gee._assets.settle()
+    except Exception as error:
+        sys.stderr.write("".join(traceback.format_exception_only(type(error), error)))
+        sys.stderr.flush()
+        ok = False
+    try:
+        saved = geocodekit.gee._run.saved()
+    except Exception:
+        # Left untold when Earth Engine cannot be asked: what the script printed stands either way.
+        saved = []
+    if saved:
+        emit({"type": "saved", "assets": saved})
+    emit({"type": "end", "ok": ok})
+    return ok
+
 
 # On both streams: each is read on its own, and what either carries from here on is the script's.
 emit({"type": "begin"}, stdout)
@@ -385,7 +409,7 @@ try:
         code = compile(request["script"], name, "exec")
     exec(code, main.__dict__)
 except SystemExit as stop:
-    emit({"type": "end", "ok": stop.code is None or stop.code == 0})
+    ended(stop.code is None or stop.code == 0)
     raise
 except BaseException as error:
     sys.stderr.write(shown(error))
@@ -401,10 +425,11 @@ except BaseException as error:
     # The whole of it, from the script's own frame, for GeoCode's log: a fault of GeoCode's package shows only there.
     whole = "".join(traceback.format_exception(type(error), error, error.__traceback__.tb_next))
     emit({"type": "traceback", "text": whole[-${TRACEBACK_CHARS}:]}, stderr)
-    emit({"type": "end", "ok": False})
+    ended(False)
     sys.exit(1)
 
-emit({"type": "end", "ok": True})
+if not ended(True):
+    sys.exit(1)
 `
 
 /**
