@@ -7,13 +7,16 @@ import { start as engineStart, pythonReady, type Response } from "./engine.ts"
 
 /**
  * A file in the stubs' "flags" folder that makes them behave as the named environment does: "adc" has no credentials of
- * Earth Engine's own but Google Cloud's default ones; the "export-" flags say how an export goes (see the stub's
- * `export`).
+ * Earth Engine's own but Google Cloud's default ones; "signed-in-again" has credentials of another sign-in;
+ * "disabled-since" refuses a computation, as of a project whose API was disabled after Earth Engine was last
+ * initialized with it; the "export-" flags say how an export goes (see the stub's `export`).
  */
 export type Flag =
   | "signed-out"
   | "adc"
+  | "signed-in-again"
   | "revoked"
+  | "disabled-since"
   | "offline-refresh"
   | "export-refused"
   | "export-fails"
@@ -78,21 +81,42 @@ class RefreshError(Exception):
     pass
 `,
   "google/oauth2/__init__.py": "",
-  "google/oauth2/credentials.py": `import flags
+  "google/oauth2/credentials.py": `import datetime
+import os
+
+import flags
 from google.auth import exceptions
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
 
 class Credentials:
     def __init__(self, token, **arguments):
+        self.token = token
+        self.expiry = None
         self.refresh_token = arguments.get("refresh_token")
 
+    @property
+    def valid(self):
+        return self.token is not None and now() < self.expiry
+
     def refresh(self, request):
+        """Gives an access token for an hour, as Google does, and records in "refreshes" that it was asked."""
         if flags.raised("revoked"):
             raise exceptions.RefreshError("invalid_grant: Token has been expired or revoked.", {"error": "invalid_grant"})
         if flags.raised("offline-refresh"):
             raise exceptions.TransportError("HTTPSConnectionPool(host='oauth2.googleapis.com', port=443): Max retries exceeded")
+        with open(os.path.join(flags.FOLDER, "refreshes"), "a") as record:
+            record.write("%s\\n" % self.refresh_token)
+        self.token = "access token of %s" % self.refresh_token
+        self.expiry = now() + datetime.timedelta(hours=1)
 `,
   "googleapiclient/__init__.py": "",
+  "googleapiclient/discovery.py": `def _retrieve_discovery_doc(url, http, *rest, **options):
+    return "{}"
+`,
   "googleapiclient/errors.py": `class HttpError(Exception):
     def __init__(self, status, reasons, message):
         Exception.__init__(self, message)
@@ -101,6 +125,9 @@ class Credentials:
 `,
   "ee/ee_exception.py": `class EEException(Exception):
     pass
+`,
+  "ee/deprecation.py": `def _FetchDataCatalogStac():
+    return {}
 `,
   "ee/oauth.py": `import http.server
 import os
@@ -112,7 +139,7 @@ import flags
 def get_credentials_arguments():
     if flags.raised("signed-out") or flags.raised("adc"):
         raise IOError("no credentials file")
-    return {"refresh_token": "token"}
+    return {"refresh_token": "another token" if flags.raised("signed-in-again") else "token"}
 
 
 def _obtain_and_write_token(code, verifier, scopes, redirect_uri):
@@ -189,7 +216,17 @@ def _store():
         return json.load(source)
 
 
+def getAlgorithms():
+    return {}
+
+
 def listAssets(params):
+    # The file stands for a project refused after the check passed, as with credentials revoked since: the check
+    # does not run in the session's folder.
+    if os.path.exists("refuse"):
+        import ee
+
+        ee.refuse(403, ["USER_PROJECT_DENIED"], "Caller does not have required permission to use project")
     return {"assets": [asset for asset in _store()["assets"] if asset["name"].rsplit("/", 1)[0] == params["parent"]]}
 
 
@@ -316,8 +353,7 @@ class Export:
             assert overwrite
             return Task(collection, description, assetId, "TABLE")
 `,
-  "ee/__init__.py": `import os
-
+  "ee/__init__.py": `import flags
 import requests
 from googleapiclient import errors
 
@@ -375,8 +411,7 @@ def Initialize(credentials=None, project=None):
         import google.auth
 
         credentials = google.auth.default()[0]
-    # The file stands for a project refused after the check passed; the check does not run in the session's folder.
-    if project == "refused" or os.path.exists("refuse"):
+    if project == "refused":
         refuse(403, ["USER_PROJECT_DENIED"], "Caller does not have required permission to use project %s" % project)
     if project == "absent":
         refuse(400, ["USER_PROJECT_DENIED"], "Project 'projects/absent' not found or deleted.")
@@ -400,6 +435,8 @@ class Number:
 
     def getInfo(self):
         wait(0)
+        if flags.raised("disabled-since"):
+            refuse(403, ["SERVICE_DISABLED"], "Google Earth Engine API has not been used in project majestic before")
         return self.value
 `,
 }
@@ -442,7 +479,7 @@ export const start = async (gee?: unknown, flags: readonly Flag[] = [], later?: 
     "gee",
     async (directory) => {
       python = base?.python ?? (await stubbedPython(directory, flags))
-      return [pythonReady(python, base?.version ?? "3.13.17", later), Gee.capability]
+      return [pythonReady(python, base?.version ?? "3.13.17", later), Gee.capability(path.join(directory, "cache"))]
     },
     gee === undefined ? undefined : { gee },
   )

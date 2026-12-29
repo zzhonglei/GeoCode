@@ -4,7 +4,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { Python } from "../../../src/gee/python.ts"
 import { until, python3 } from "../../support/common.ts"
-import { start, result } from "../../support/gee.ts"
+import { raise, start, result } from "../../support/gee.ts"
 
 test(
   "a run hands GeoAgent what the script printed, and nothing printed before it began",
@@ -161,6 +161,26 @@ test("a run stopped during a download leaves no unfinished file", { skip: !pytho
     assert.equal(!response.ok && response.error.code, "cancelled")
     await assert.rejects(fs.access(unfinished))
     await fs.access(kept)
+  } finally {
+    await engine.stop()
+  }
+})
+
+// Guards against a run acting, for the hour a token lasts, as the account signed in before.
+test("a run takes the access token the check left, but not one of another sign-in", { skip: !python3 }, async () => {
+  const engine = await start("majestic")
+  try {
+    assert.equal((await engine.settled()).status, "ready")
+    /** The sign-ins Google was asked for a token of, after one more run; the first is the check's. */
+    const asked = async () => {
+      const done = result(await engine.response(engine.send({ script: "print(1)", cwd: engine.directory })))
+      assert.equal(done.outcome, "finished")
+      const record = await fs.readFile(path.join(engine.directory, "stubs", "flags", "refreshes"), "utf-8")
+      return record.trim().split("\n")
+    }
+    assert.deepEqual(await asked(), ["token"])
+    await raise(engine.directory, "signed-in-again")
+    assert.deepEqual(await asked(), ["token", "another token"])
   } finally {
     await engine.stop()
   }

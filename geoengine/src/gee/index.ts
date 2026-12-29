@@ -180,296 +180,302 @@ const RECHECKED: ReadonlySet<State["status"]> = new Set([
 
 const failed = (status: Failed, diagnostics: Diagnostics): State => ({ status, diagnostics })
 
-export const capability: Engine.Capability = Effect.gen(function* () {
-  const status = yield* Status.Service
-  const config = yield* Config.Service
-  const runtime = yield* Runtime.Service
-  const block = yield* config.block(DOMAIN, Block)
-  const writer = yield* status.register<State>(DOMAIN, { status: "checking" })
-  const environment = yield* Deferred.make<typeof EnvironmentReady.Type>()
+/** The module; `cache` is the folder where its Python keeps what it asks Google for as it starts (Python.CONNECT). */
+export const capability = (cache: string): Engine.Capability =>
+  Effect.gen(function* () {
+    const status = yield* Status.Service
+    const config = yield* Config.Service
+    const runtime = yield* Runtime.Service
+    const block = yield* config.block(DOMAIN, Block)
+    const writer = yield* status.register<State>(DOMAIN, { status: "checking" })
+    const environment = yield* Deferred.make<typeof EnvironmentReady.Type>()
 
-  /** Undefined when the check was stopped, as at shutdown, which says nothing about the environment. */
-  const inspect = (python: string, project: string | undefined) =>
-    runtime
-      .run({
-        ...Bundled.python(python, ["-"]),
-        input: Python.program(Python.CHECK, { project: project ?? null }),
-        delivery: { mode: "collect" },
-        clocks: { total: CHECK_TIMEOUT },
-      })
-      .pipe(
-        Effect.map((result) => judge(project, result)),
-        // An interpreter that cannot be started fails here, before it has a pid or, on Windows, just after.
-        Effect.catch((error) => Effect.succeed(failed("check-failed", { project, message: error.message }))),
-      )
-
-  const check = (python: string, state: Config.BlockState<typeof Block.Type>) =>
-    Effect.gen(function* () {
-      const token = yield* writer.claim()
-      if (!state.ok) {
-        yield* writer.commit(
-          token,
-          failed("config-error", { message: state.failure.message, file: state.failure.file }),
-        )
-        return
-      }
-      const project = state.value
-      const where = project === undefined ? {} : { project }
-      yield* writer.commit(token, { status: "checking", ...where })
-      // An unexpected error would otherwise end the watch for good, leaving the domain checking forever.
-      const next = yield* inspect(python, project).pipe(
-        Effect.catchCause((cause) =>
-          Cause.hasInterruptsOnly(cause)
-            ? Effect.failCause(cause)
-            : Effect.succeed(failed("check-failed", { ...where, message: Cause.pretty(cause) })),
-        ),
-      )
-      if (next) yield* writer.commit(token, next)
-    })
-
-  // Subscribed now, so a recheck asked for right after startup is not lost.
-  const rechecks = yield* PubSub.unbounded<void>()
-  const asked = yield* PubSub.subscribe(rechecks)
-  // The file is read again first: its watch may have died, and then the configuration in memory is stale.
-  const triggers = Stream.merge(
-    block.watch,
-    Stream.fromSubscription(asked).pipe(Stream.mapEffect(() => config.reload().pipe(Effect.andThen(block.current)))),
-  )
-  // Nothing is checked before the environment is ready: its base, which GEE runs in, is only then installed and warmed
-  // up. A new configuration or recheck interrupts the check still running, ending its Python.
-  yield* Effect.forkScoped(
-    Effect.gen(function* () {
-      const found = yield* status.watch(ENVIRONMENT_DOMAIN).pipe(
-        Stream.map((value) => decodeEnvironmentReady(value)),
-        Stream.filter(Exit.isSuccess),
-        Stream.runHead,
-      )
-      if (Option.isNone(found)) return
-      const ready = found.value.value
-      yield* Deferred.succeed(environment, ready)
-      yield* Stream.runDrain(Stream.switchMap(triggers, (state) => Stream.fromEffect(check(ready.base, state))))
-    }),
-  )
-
-  // The state a recheck was last asked from. Calls that find the same one ask once: a second ask would restart the
-  // check, killing a Python that may have begun while the file was read again.
-  let rechecked: State | undefined
-
-  /**
-   * The ready environment, once a check in progress settles; otherwise the state and what GeoAgent should do about it.
-   * A state found by looking at the environment is checked again first; calls arriving once it has begun find it
-   * checking and wait for it. Without a project, or a file to read it from, the file is read again instead, since
-   * GeoAgent is told it takes effect as soon as it is saved.
-   */
-  const ready = (signal: AbortSignal) =>
-    Effect.gen(function* () {
-      const found = (yield* status.current(DOMAIN)) as State
-      let stale = RECHECKED.has(found.status) ? found : undefined
-      if (stale && rechecked !== stale) {
-        rechecked = stale
-        yield* PubSub.publish(rechecks, undefined)
-      } else if (found.status === "config-error" || found.status === "project-missing") {
-        // By the block's state itself, which a read replaces only when the block changed: a missing project is found by
-        // the check, never by reading the file, so the states cannot be compared.
-        const before = yield* block.current
-        yield* config.reload()
-        if ((yield* block.current) !== before) stale = found
-      }
-      const current = yield* Effect.raceFirst(settledState(status, stale), cancelled(signal))
-      if (current?.status !== "ready") {
-        return yield* new Engine.Failure({
-          code: "not-ready",
-          message: current ? hint(current, config.file) : STILL_CHECKING,
-          details: current,
-        })
-      }
-      return current
-    })
-
-  const recheck: Engine.Method = () => PubSub.publish(rechecks, undefined).pipe(Effect.as({}))
-
-  /**
-   * Writes the project named in the settings; the watch then checks again. Over a block written wrong too: saving the
-   * project fixes it.
-   */
-  const configure: Engine.Method = (raw) =>
-    Effect.gen(function* () {
-      const decoded = decodeConfigureParams(raw)
-      if (Exit.isFailure(decoded)) {
-        return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
-      }
-      const project = decoded.value.project
-      // In ASCII, as a request header carries it; with a domain and a colon before it for some older projects. Anything
-      // else is left to Earth Engine to accept or refuse.
-      if (!/^[A-Za-z0-9][A-Za-z0-9.:_-]*$/.test(project)) {
-        return yield* new Engine.Failure({ code: "invalid-params", message: `"${project}" is not a project ID` })
-      }
-      yield* block
-        .write(project)
-        .pipe(Effect.mapError((error) => new Engine.Failure({ code: "write-failed", message: error.message })))
-      return {}
-    })
-
-  // One sign-in at a time: one started from another window ends the one before, whose browser page is then stale.
-  let signing: AbortController | undefined
-
-  /**
-   * Signs the user in with the base environment's Python, reporting the address the browser is to open; the check that
-   * follows finds the credentials. Ends when the user finishes or denies access in the browser, or after
-   * SIGN_IN_TIMEOUT. machine.json has no part in it.
-   */
-  const signIn: Engine.Method = (_raw, context) =>
-    Effect.gen(function* () {
-      // The main window opens once it is ready; a request before then is refused rather than left waiting.
-      if (!(yield* Deferred.isDone(environment))) {
-        return yield* new Engine.Failure({
-          code: "not-ready",
-          message: "GeoCode's Python environment is not ready yet",
-        })
-      }
-      const python = (yield* Deferred.await(environment)).base
-      signing?.abort()
-      const mine = new AbortController()
-      signing = mine
-      let outcome: Exclude<typeof SignInEvent.Type, { readonly type: "url" }> | undefined
-      let printed = ""
-      let pending = ""
-      const onChunk = (chunk: string, stream: "stdout" | "stderr") => {
-        if (stream === "stderr") {
-          printed = tail(printed + chunk)
-          return
-        }
-        const lines = (pending + chunk).split(/\r?\n/)
-        pending = lines.pop() ?? ""
-        for (const line of lines) {
-          const payload = Python.markedLine(line)
-          const decoded = payload === undefined ? undefined : decodeSignInEvent(payload)
-          if (!decoded || Exit.isFailure(decoded)) printed = tail(`${printed}${line}\n`)
-          else if (decoded.value.type === "url") context.progress({ url: decoded.value.url })
-          else outcome = decoded.value
-        }
-        if (pending.length <= LINE_LIMIT) return
-        printed = tail(printed + pending)
-        pending = ""
-      }
-      const result = yield* runtime
+    /** Undefined when the check was stopped, as at shutdown, which says nothing about the environment. */
+    const inspect = (python: string, project: string | undefined) =>
+      runtime
         .run({
           ...Bundled.python(python, ["-"]),
-          input: Python.program(Python.SIGN_IN, {}),
-          delivery: { mode: "incremental", source: "all", onChunk },
-          clocks: { total: SIGN_IN_TIMEOUT },
-          signal: AbortSignal.any([context.signal, mine.signal]),
+          input: Python.program(Python.CHECK, { project: project ?? null, cache }),
+          delivery: { mode: "collect" },
+          clocks: { total: CHECK_TIMEOUT },
         })
         .pipe(
-          Effect.mapError((error) => new Engine.Failure({ code: "start-failed", message: error.message })),
-          Effect.ensuring(
-            Effect.sync(() => {
-              if (signing === mine) signing = undefined
-            }),
+          Effect.map((result) => judge(project, result)),
+          // An interpreter that cannot be started fails here, before it has a pid or, on Windows, just after.
+          Effect.catch((error) => Effect.succeed(failed("check-failed", { project, message: error.message }))),
+        )
+
+    const check = (python: string, state: Config.BlockState<typeof Block.Type>) =>
+      Effect.gen(function* () {
+        const token = yield* writer.claim()
+        if (!state.ok) {
+          yield* writer.commit(
+            token,
+            failed("config-error", { message: state.failure.message, file: state.failure.file }),
+          )
+          return
+        }
+        const project = state.value
+        const where = project === undefined ? {} : { project }
+        yield* writer.commit(token, { status: "checking", ...where })
+        // An unexpected error would otherwise end the watch for good, leaving the domain checking forever.
+        const next = yield* inspect(python, project).pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.failCause(cause)
+              : Effect.succeed(failed("check-failed", { ...where, message: Cause.pretty(cause) })),
           ),
         )
-      if (outcome?.type === "signed-in") {
-        yield* PubSub.publish(rechecks, undefined)
-        return {}
-      }
-      if (result.reason === "abort") {
-        const replaced = mine.signal.aborted && !context.signal.aborted
-        return yield* new Engine.Failure(
-          replaced
-            ? { code: "replaced", message: "another sign-in was started" }
-            : { code: "cancelled", message: "the sign-in was cancelled" },
+        if (next) yield* writer.commit(token, next)
+      })
+
+    // Subscribed now, so a recheck asked for right after startup is not lost.
+    const rechecks = yield* PubSub.unbounded<void>()
+    const asked = yield* PubSub.subscribe(rechecks)
+    // The file is read again first: its watch may have died, and then the configuration in memory is stale.
+    const triggers = Stream.merge(
+      block.watch,
+      Stream.fromSubscription(asked).pipe(Stream.mapEffect(() => config.reload().pipe(Effect.andThen(block.current)))),
+    )
+    // Nothing is checked before the environment is ready: its base, which GEE runs in, is only then installed and warmed
+    // up. A new configuration or recheck interrupts the check still running, ending its Python.
+    yield* Effect.forkScoped(
+      Effect.gen(function* () {
+        const found = yield* status.watch(ENVIRONMENT_DOMAIN).pipe(
+          Stream.map((value) => decodeEnvironmentReady(value)),
+          Stream.filter(Exit.isSuccess),
+          Stream.runHead,
         )
-      }
-      if (result.reason === "timeout") {
-        return yield* new Engine.Failure({
-          code: "timeout",
-          message: `the sign-in was not finished in the browser within ${SIGN_IN_TIMEOUT}`,
-        })
-      }
-      if (outcome?.type === "denied") {
-        return yield* new Engine.Failure({ code: "denied", message: `Google did not grant access: ${outcome.error}` })
-      }
-      if (outcome?.type === "failed") {
+        if (Option.isNone(found)) return
+        const ready = found.value.value
+        yield* Deferred.succeed(environment, ready)
+        yield* Stream.runDrain(Stream.switchMap(triggers, (state) => Stream.fromEffect(check(ready.base, state))))
+      }),
+    )
+
+    // The state a recheck was last asked from. Calls that find the same one ask once: a second ask would restart the
+    // check, killing a Python that may have begun while the file was read again.
+    let rechecked: State | undefined
+
+    /**
+     * The ready environment, once a check in progress settles; otherwise the state and what GeoAgent should do about it.
+     * A state found by looking at the environment is checked again first; calls arriving once it has begun find it
+     * checking and wait for it. Without a project, or a file to read it from, the file is read again instead, since
+     * GeoAgent is told it takes effect as soon as it is saved.
+     */
+    const ready = (signal: AbortSignal) =>
+      Effect.gen(function* () {
+        const found = (yield* status.current(DOMAIN)) as State
+        let stale = RECHECKED.has(found.status) ? found : undefined
+        if (stale && rechecked !== stale) {
+          rechecked = stale
+          yield* PubSub.publish(rechecks, undefined)
+        } else if (found.status === "config-error" || found.status === "project-missing") {
+          // By the block's state itself, which a read replaces only when the block changed: a missing project is found by
+          // the check, never by reading the file, so the states cannot be compared.
+          const before = yield* block.current
+          yield* config.reload()
+          if ((yield* block.current) !== before) stale = found
+        }
+        const current = yield* Effect.raceFirst(settledState(status, stale), cancelled(signal))
+        if (current?.status !== "ready") {
+          return yield* new Engine.Failure({
+            code: "not-ready",
+            message: current ? hint(current, config.file) : STILL_CHECKING,
+            details: current,
+          })
+        }
+        return current
+      })
+
+    const recheck: Engine.Method = () => PubSub.publish(rechecks, undefined).pipe(Effect.as({}))
+
+    /**
+     * Writes the project named in the settings; the watch then checks again. Over a block written wrong too: saving the
+     * project fixes it.
+     */
+    const configure: Engine.Method = (raw) =>
+      Effect.gen(function* () {
+        const decoded = decodeConfigureParams(raw)
+        if (Exit.isFailure(decoded)) {
+          return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
+        }
+        const project = decoded.value.project
+        // In ASCII, as a request header carries it; with a domain and a colon before it for some older projects. Anything
+        // else is left to Earth Engine to accept or refuse.
+        if (!/^[A-Za-z0-9][A-Za-z0-9.:_-]*$/.test(project)) {
+          return yield* new Engine.Failure({ code: "invalid-params", message: `"${project}" is not a project ID` })
+        }
+        yield* block
+          .write(project)
+          .pipe(Effect.mapError((error) => new Engine.Failure({ code: "write-failed", message: error.message })))
+        return {}
+      })
+
+    // One sign-in at a time: one started from another window ends the one before, whose browser page is then stale.
+    let signing: AbortController | undefined
+
+    /**
+     * Signs the user in with the base environment's Python, reporting the address the browser is to open; the check that
+     * follows finds the credentials. Ends when the user finishes or denies access in the browser, or after
+     * SIGN_IN_TIMEOUT. machine.json has no part in it.
+     */
+    const signIn: Engine.Method = (_raw, context) =>
+      Effect.gen(function* () {
+        // The main window opens once it is ready; a request before then is refused rather than left waiting.
+        if (!(yield* Deferred.isDone(environment))) {
+          return yield* new Engine.Failure({
+            code: "not-ready",
+            message: "GeoCode's Python environment is not ready yet",
+          })
+        }
+        const python = (yield* Deferred.await(environment)).base
+        signing?.abort()
+        const mine = new AbortController()
+        signing = mine
+        let outcome: Exclude<typeof SignInEvent.Type, { readonly type: "url" }> | undefined
+        let printed = ""
+        let pending = ""
+        const onChunk = (chunk: string, stream: "stdout" | "stderr") => {
+          if (stream === "stderr") {
+            printed = tail(printed + chunk)
+            return
+          }
+          const lines = (pending + chunk).split(/\r?\n/)
+          pending = lines.pop() ?? ""
+          for (const line of lines) {
+            const payload = Python.markedLine(line)
+            const decoded = payload === undefined ? undefined : decodeSignInEvent(payload)
+            if (!decoded || Exit.isFailure(decoded)) printed = tail(`${printed}${line}\n`)
+            else if (decoded.value.type === "url") context.progress({ url: decoded.value.url })
+            else outcome = decoded.value
+          }
+          if (pending.length <= LINE_LIMIT) return
+          printed = tail(printed + pending)
+          pending = ""
+        }
+        const result = yield* runtime
+          .run({
+            ...Bundled.python(python, ["-"]),
+            input: Python.program(Python.SIGN_IN, {}),
+            delivery: { mode: "incremental", source: "all", onChunk },
+            clocks: { total: SIGN_IN_TIMEOUT },
+            signal: AbortSignal.any([context.signal, mine.signal]),
+          })
+          .pipe(
+            Effect.mapError((error) => new Engine.Failure({ code: "start-failed", message: error.message })),
+            Effect.ensuring(
+              Effect.sync(() => {
+                if (signing === mine) signing = undefined
+              }),
+            ),
+          )
+        if (outcome?.type === "signed-in") {
+          yield* PubSub.publish(rechecks, undefined)
+          return {}
+        }
+        if (result.reason === "abort") {
+          const replaced = mine.signal.aborted && !context.signal.aborted
+          return yield* new Engine.Failure(
+            replaced
+              ? { code: "replaced", message: "another sign-in was started" }
+              : { code: "cancelled", message: "the sign-in was cancelled" },
+          )
+        }
+        if (result.reason === "timeout") {
+          return yield* new Engine.Failure({
+            code: "timeout",
+            message: `the sign-in was not finished in the browser within ${SIGN_IN_TIMEOUT}`,
+          })
+        }
+        if (outcome?.type === "denied") {
+          return yield* new Engine.Failure({ code: "denied", message: `Google did not grant access: ${outcome.error}` })
+        }
+        if (outcome?.type === "failed") {
+          return yield* new Engine.Failure({
+            code: "sign-in-failed",
+            message: outcome.error,
+            details: { traceback: outcome.traceback },
+          })
+        }
+        const ending = result.signal ? `signal ${result.signal}` : `code ${result.code}`
         return yield* new Engine.Failure({
           code: "sign-in-failed",
-          message: outcome.error,
-          details: { traceback: outcome.traceback },
+          message: `the Python exited with ${ending} before the sign-in finished`,
+          details: { output: printed },
         })
-      }
-      const ending = result.signal ? `signal ${result.signal}` : `code ${result.code}`
-      return yield* new Engine.Failure({
-        code: "sign-in-failed",
-        message: `the Python exited with ${ending} before the sign-in finished`,
-        details: { output: printed },
       })
-    })
 
-  /** The ready environment, once the folders and file a run names are found to be there. */
-  const admit = (params: { readonly cwd: string; readonly file?: string }, signal: AbortSignal) =>
-    Effect.gen(function* () {
-      if (!path.isAbsolute(params.cwd) || !(yield* Effect.promise(() => isKind(params.cwd, "directory")))) {
-        return yield* new Engine.Failure({ code: "invalid-params", message: `${params.cwd} is not a directory` })
-      }
-      const file = params.file
-      if (file !== undefined && (!path.isAbsolute(file) || !(yield* Effect.promise(() => isKind(file, "file"))))) {
-        return yield* new Engine.Failure({ code: "invalid-params", message: `${file} is not a file` })
-      }
-      return yield* ready(signal)
-    })
+    /** The ready environment, once the folders and file a run names are found to be there. */
+    const admit = (params: { readonly cwd: string; readonly file?: string }, signal: AbortSignal) =>
+      Effect.gen(function* () {
+        if (!path.isAbsolute(params.cwd) || !(yield* Effect.promise(() => isKind(params.cwd, "directory")))) {
+          return yield* new Engine.Failure({ code: "invalid-params", message: `${params.cwd} is not a directory` })
+        }
+        const file = params.file
+        if (file !== undefined && (!path.isAbsolute(file) || !(yield* Effect.promise(() => isKind(file, "file"))))) {
+          return yield* new Engine.Failure({ code: "invalid-params", message: `${file} is not a file` })
+        }
+        return yield* ready(signal)
+      })
 
-  /** Whether a run could start now, asked before the user is asked about it; runs nothing. */
-  const precheck: Engine.Method = (raw, context) =>
-    Effect.gen(function* () {
-      const decoded = decodeCheckParams(raw)
-      if (Exit.isFailure(decoded)) {
-        return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
-      }
-      yield* admit(decoded.value, context.signal)
-      return {}
-    })
+    /** Whether a run could start now, asked before the user is asked about it; runs nothing. */
+    const precheck: Engine.Method = (raw, context) =>
+      Effect.gen(function* () {
+        const decoded = decodeCheckParams(raw)
+        if (Exit.isFailure(decoded)) {
+          return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
+        }
+        yield* admit(decoded.value, context.signal)
+        return {}
+      })
 
-  /** Runs GeoAgent's script in the base environment, ending it after IDLE_SECONDS with neither output nor a wait. */
-  const run: Engine.Method = (raw, context) =>
-    Effect.gen(function* () {
-      const decoded = decodeRunParams(raw)
-      if (Exit.isFailure(decoded)) {
-        return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
-      }
-      const params = decoded.value
-      const current = yield* admit(
-        { cwd: params.cwd, ...("file" in params ? { file: params.file } : {}) },
-        context.signal,
-      )
-      // Ready only once the environment was.
-      const python = yield* Deferred.await(environment)
-      return yield* execute(runtime, python, current, params, context).pipe(
-        // The environment changed since it was found ready, as when the credentials were revoked: it is checked again,
-        // so this call says what is wrong and the indicator stops showing it ready.
-        Effect.catchIf(
-          (failure) => failure.code === "initialize-failed" || failure.code === "start-failed",
-          (failure) =>
-            Effect.gen(function* () {
-              // Whatever is there now is passed over, so the answer is this recheck's, not a state settled before it.
-              const before = (yield* status.current(DOMAIN)) as State
-              yield* PubSub.publish(rechecks, undefined)
-              const next = yield* Effect.raceFirst(settledState(status, before), cancelled(context.signal))
-              if (next === undefined || next.status === "ready") return yield* failure
-              return yield* new Engine.Failure({ code: "not-ready", message: hint(next, config.file), details: next })
-            }),
-        ),
-      )
-    })
+    /** Runs GeoAgent's script in the base environment, ending it after IDLE_SECONDS with neither output nor a wait. */
+    const run: Engine.Method = (raw, context) =>
+      Effect.gen(function* () {
+        const decoded = decodeRunParams(raw)
+        if (Exit.isFailure(decoded)) {
+          return yield* new Engine.Failure({ code: "invalid-params", message: String(decoded.cause) })
+        }
+        const params = decoded.value
+        const current = yield* admit(
+          { cwd: params.cwd, ...("file" in params ? { file: params.file } : {}) },
+          context.signal,
+        )
+        // Ready only once the environment was.
+        const python = yield* Deferred.await(environment)
+        return yield* execute(runtime, python, current, params, cache, context).pipe(
+          // The environment changed since it was found ready, as when the credentials were revoked: it is checked again,
+          // so this call says what is wrong and the indicator stops showing it ready. Reading the project's folder is
+          // a run's first request to Earth Engine when it started from the cache, so the same shows there.
+          Effect.catchIf(
+            (failure) =>
+              failure.code === "initialize-failed" ||
+              failure.code === "space-failed" ||
+              failure.code === "start-failed",
+            (failure) =>
+              Effect.gen(function* () {
+                // Whatever is there now is passed over, so the answer is this recheck's, not a state settled before it.
+                const before = (yield* status.current(DOMAIN)) as State
+                yield* PubSub.publish(rechecks, undefined)
+                const next = yield* Effect.raceFirst(settledState(status, before), cancelled(context.signal))
+                if (next === undefined || next.status === "ready") return yield* failure
+                return yield* new Engine.Failure({ code: "not-ready", message: hint(next, config.file), details: next })
+              }),
+          ),
+        )
+      })
 
-  /** The configured project's monthly quota, for the user (Quota.query), once GEE is ready. */
-  const quota: Engine.Method = (_raw, context) =>
-    Effect.gen(function* () {
-      const current = yield* ready(context.signal)
-      const python = yield* Deferred.await(environment)
-      return yield* Quota.query(runtime, python.base, current.project, context.signal)
-    })
+    /** The configured project's monthly quota, for the user (Quota.query), once GEE is ready. */
+    const quota: Engine.Method = (_raw, context) =>
+      Effect.gen(function* () {
+        const current = yield* ready(context.signal)
+        const python = yield* Deferred.await(environment)
+        return yield* Quota.query(runtime, python.base, current.project, cache, context.signal)
+      })
 
-  return { domain: DOMAIN, methods: { check: precheck, run, recheck, configure, signIn, quota } }
-})
+    return { domain: DOMAIN, methods: { check: precheck, run, recheck, configure, signIn, quota } }
+  })
 
 /** Waits for a check in progress, or one replacing `stale`, to settle, within a limit; undefined when it has not. */
 function settledState(status: Status.Interface, stale?: State) {
@@ -609,6 +615,7 @@ function execute(
   python: typeof EnvironmentReady.Type,
   current: Ready,
   params: typeof RunParams.Type,
+  cache: string,
   context: Engine.MethodContext,
 ) {
   // What the script printed and its errors, both streams in the order they came, from its start: GeoAgent's answer.
@@ -712,6 +719,7 @@ function execute(
     project: current.project,
     folder: Library.FOLDER,
     space: Library.space(params.projectID),
+    cache,
     ...("file" in params ? { file: params.file } : { script: params.script }),
   }
 

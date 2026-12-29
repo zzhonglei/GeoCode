@@ -30,6 +30,9 @@ test(
       { project: "absent", status: "rejected", diagnostics: { refusal: "project-not-found" } },
       { project: "refused", status: "rejected", diagnostics: { refusal: "no-permission" } },
       { project: "disabled", status: "rejected", diagnostics: { refusal: "api-disabled" } },
+      // Guards against a project refused since its last use passing for ready: what earthengine-api downloads as it
+      // is initialized may come from the cache, and the computation is then all that asks Earth Engine of the project.
+      { flags: ["disabled-since"], project: "majestic", status: "rejected", diagnostics: { refusal: "api-disabled" } },
       // Without a status, GeoAgent is told there is no network.
       { project: "offline", status: "unreachable", diagnostics: { status: undefined } },
       // Guards against the network failing at the sign-in's refresh reading as refused credentials.
@@ -90,25 +93,26 @@ test("a run whose Python is gone checks again, and answers with what is now wron
   }
 })
 
-// Guards against a run failing on credentials revoked since the check, and the indicator still showing it ready.
-test(
-  "a run whose initialization fails checks again, and answers with what is now wrong",
-  { skip: !python3 },
-  async () => {
+// Guards against a run failing on credentials revoked since the check, and the indicator still showing it ready:
+// refused at its first request to Earth Engine, which it starts with the token the check left, or, signed in again
+// since, as it asks Google for a token of its own.
+test("a run refused as it starts checks again, and answers with what is now wrong", { skip: !python3 }, async () => {
+  for (const again of [false, true]) {
     const engine = await start("majestic")
     try {
       assert.equal((await engine.settled()).status, "ready")
       await raise(engine.directory, "revoked")
-      // The run's own initialization is refused, as Earth Engine refuses revoked credentials.
-      await fs.writeFile(path.join(engine.directory, "refuse"), "")
+      if (again) await raise(engine.directory, "signed-in-again")
+      // Earth Engine refuses the run's first request, reading its project's folder.
+      else await fs.writeFile(path.join(engine.directory, "refuse"), "")
       const response = await engine.response(engine.send({ script: "print(1)", cwd: engine.directory }))
-      assert.equal(!response.ok && response.error.code, "not-ready")
+      assert.equal(!response.ok && response.error.code, "not-ready", String(again))
       assert.equal(engine.states().at(-1)?.status, "rejected")
     } finally {
       await engine.stop()
     }
-  },
-)
+  }
+})
 
 test("a project written once signed in is seen by the next run", { skip: !python3 }, async () => {
   const engine = await start()

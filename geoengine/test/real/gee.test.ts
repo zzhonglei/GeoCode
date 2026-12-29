@@ -167,12 +167,21 @@ test(
       assert.equal(done.outcome, "finished", done.output)
       // Guards against a run in another Python than the base environment.
       assert.ok(done.output.endsWith(`2\n台北\n${await fs.realpath(base.prefix)}\n`), done.output)
+      // Guards against an earthengine-api that no longer downloads through the functions a run keeps its downloads
+      // by, as after an upgrade, and against a run downloading again what the one before it kept: either way every
+      // run would start as slowly as without them, with nothing to show it.
+      const kept = path.join(engine.directory, "cache")
+      const names = ["algorithms.json", "deprecated.json", "discovery.json", "token.json"]
+      const written = () => Promise.all(names.map(async (name) => (await fs.stat(path.join(kept, name))).mtimeMs))
+      assert.deepEqual((await fs.readdir(kept)).sort(), names)
+      const first = await written()
 
       const missing = await run('ee.Image("GEOCODE/NO_SUCH_IMAGE").getInfo()\n')
       assert.equal(missing.outcome, "failed", missing.output)
       // Guards against Earth Engine's refusal, raised deep within earthengine-api, losing the script's line.
       assert.match(missing.output, /File "<script>", line 1, in <module>/)
       assert.match(missing.output, /ee\.ee_exception\.EEException: /)
+      assert.deepEqual(await written(), first)
     } finally {
       await engine.stop()
     }

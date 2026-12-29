@@ -150,6 +150,7 @@
 ~/.cache/geocode/
 ├── basemap/      在线底图的瓦片、样式与图标,7 天后重新下载,下载不到时仍用旧的;启动时与之后每下载一批检查一次,超过 1 GB 就先删最早下载的(见 GEOENGINE.md 第 2.6 节)
 ├── bin/          本机没有 ripgrep 时下载的 rg,与内核第一次执行命令时从自身解出的 geocode-pty(每个版本一个文件夹,旧版本的不自动删);目录每次启动就建立
+├── gee/          GEE 的检查、运行与额度查询沿用的东西:Earth Engine 的库每次初始化都要下载的三样内容(接口的描述、算法的清单、已弃用数据集的目录),一天后重新下载;以及 Google 发的访问令牌 `token.json`,只有用户自己能读,在它有效的一小时里沿用。配置了 Earth Engine 的项目、检查过一次之后才有
 ├── gitlab-model-configs.json, gitlab-workflow-model-cache.json  使用 GitLab 服务商时,GitLab 的 SDK 存的模型信息
 ├── npm/          按需安装的服务商 SDK 与格式化工具,每个包留最近两次安装,更早的安装满 7 天后自动清掉
 ├── npm-cache/    下载 npm 包的缓存
@@ -251,6 +252,7 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 | 缓存目录的 `npm/`、`bin/` | `.staging-*`;`ripgrep-*`;`geocode-pty/` 下的 `geocode-pty.<进程号>.<随机串>.tmp` | 安装 npm 包、下载 ripgrep 与解出 geocode-pty 时的中间文件,其中 `.staging-*` 过时后自动清掉 |
 | 缓存目录的 `basemap/` | 名字以 `.part` 结尾的文件 | 下载到一半的底图文件,一小时没有写入的在下次检查时清掉 |
 | 缓存目录的 `preview/` | 名字以 `.making` 结尾的文件夹 | 建到一半的金字塔,一小时没有写入的在下次建金字塔时清掉 |
+| 缓存目录的 `gee/` | 原名后接 `.<进程号>` | 写那里的文件时的临时副本,写到一半运行被结束时留下。`token.json.<进程号>` 里是访问令牌,一小时后失效,发现了就删掉 |
 | 缓存目录 | `gitlab-workflow-model-cache.json.<进程号>.<时间>.tmp` | GitLab 的 SDK 写模型信息时的临时副本 |
 | 状态目录的 `locks/` | 每把锁一个文件夹,内有 `meta.json` 与 `heartbeat` | 进程崩溃时留下的锁,下次用到同一把锁时发现过时就删掉 |
 | 配置目录 | `machine.json.tmp` | GeoEngine 写 `machine.json` 的临时副本,下一次写入时覆盖 |
