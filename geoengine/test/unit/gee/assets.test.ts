@@ -2,9 +2,8 @@ import assert from "node:assert/strict"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
-import { Library } from "../../../src/gee/library.ts"
 import { until, python3 } from "../../support/common.ts"
-import { PROJECT_ID, raise, lower, start, result } from "../../support/gee.ts"
+import { SPACE, project, raise, lower, start, result } from "../../support/gee.ts"
 
 /** Writes the user's assets the stubbed earthengine-api lists, with no exports yet. */
 const holding = (directory: string, assets: readonly object[]) =>
@@ -12,8 +11,9 @@ const holding = (directory: string, assets: readonly object[]) =>
 
 const ROOT = "projects/majestic/assets/GeoCode"
 /** The folder of the project the tests' runs work in, and that of another project. */
-const HOME = `${ROOT}/${Library.space(PROJECT_ID)}`
-const OTHER = `${ROOT}/${Library.space("another-project")}`
+const HOME = `${ROOT}/${SPACE}`
+const ELSEWHERE = "p-fedcba9876543210"
+const OTHER = `${ROOT}/${ELSEWHERE}`
 const folder = (name: string, updateTime: string) => ({ type: "FOLDER", name, id: name, updateTime })
 
 // Guards against an answer that starts with another project's assets, which the run cannot load by name, and against
@@ -38,10 +38,10 @@ test("a run reads its project's folder in GeoCode's, for the answer to start wit
     }
     // The latest saved first.
     assert.deepEqual(await names(), ["composite", "area"])
-    assert.deepEqual(await names({ projectID: "another-project" }), ["flood"])
+    assert.deepEqual(await names({ project: await project(engine.directory, "another", ELSEWHERE) }), ["flood"])
     // A project that has saved nothing has no folder, and the run makes none.
     const before = await fs.readFile(path.join(engine.directory, "stubs", "flags", "assets.json"), "utf-8")
-    assert.deepEqual(await names({ projectID: "a-third-project" }), [])
+    assert.deepEqual(await names({ project: await project(engine.directory, "a-third") }), [])
     assert.equal(await fs.readFile(path.join(engine.directory, "stubs", "flags", "assets.json"), "utf-8"), before)
 
     await holding(engine.directory, [])
@@ -226,7 +226,7 @@ test("a failed save leaves no folder it made, and reports the failure", { skip: 
     const other = {
       name: "projects/majestic/operations/OP0",
       metadata: {
-        description: `${Library.space(PROJECT_ID)}:other:0123abcd`,
+        description: `${SPACE}:other:0123abcd`,
         state: "RUNNING",
         createTime: "",
         progress: 0.5,
@@ -583,16 +583,17 @@ test(
       await holding(engine.directory, [])
       const save = 'gee.save(ee.Image("ndvi"), "ndvi", title="t", description="d", scale=10)'
       result(await engine.response(engine.send({ script: saving(save), cwd: engine.directory })))
-      const load = async (name: string, projectID = PROJECT_ID) => {
+      const another = await project(engine.directory, "another", ELSEWHERE)
+      const load = async (name: string, where = engine.directory) => {
         const script = `import geocodekit.gee as gee\nprint(gee.load(${JSON.stringify(name)}).graph)`
-        return result(await engine.response(engine.send({ script, cwd: engine.directory, projectID })))
+        return result(await engine.response(engine.send({ script, cwd: engine.directory, project: where })))
       }
       assert.equal((await load("ndvi")).output, `${HOME}/ndvi\n`)
-      const elsewhere = await load("ndvi", "another-project")
+      const elsewhere = await load("ndvi", another)
       assert.equal(elsewhere.outcome, "failed")
       assert.match(elsewhere.output, /LookupError/)
-      assert.equal((await load(`${HOME}/ndvi`, "another-project")).output, `${HOME}/ndvi\n`)
-      const neither = await load(`${Library.space(PROJECT_ID)}/ndvi`, "another-project")
+      assert.equal((await load(`${HOME}/ndvi`, another)).output, `${HOME}/ndvi\n`)
+      const neither = await load(`${SPACE}/ndvi`, another)
       assert.equal(neither.outcome, "failed")
       assert.match(neither.output, /ValueError/)
     } finally {

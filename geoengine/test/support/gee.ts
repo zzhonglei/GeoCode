@@ -461,8 +461,16 @@ export const raise = (directory: string, flag: Flag) => fs.writeFile(path.join(d
 export const lower = (directory: string, flag: Flag) =>
   fs.rm(path.join(directory, "stubs", "flags", flag), { force: true })
 
-/** The kernel's ID of the project the runs of a test work in. */
-export const PROJECT_ID = "test-project"
+/** The name of the folder in GeoCode's of the project a test's runs work in, which is the engine's directory. */
+export const SPACE = "p-0123456789abcdef"
+
+/** A project's directory under `directory`, with the name of its folder in GeoCode's when it has run before. */
+export const project = async (directory: string, name: string, folder?: string) => {
+  const root = path.join(directory, name)
+  await fs.mkdir(path.join(root, ".geocode"), { recursive: true })
+  if (folder) await fs.writeFile(path.join(root, ".geocode", "gee.json"), JSON.stringify({ folder }))
+  return root
+}
 
 interface Base {
   readonly python: string
@@ -479,13 +487,14 @@ export const start = async (gee?: unknown, flags: readonly Flag[] = [], later?: 
     "gee",
     async (directory) => {
       python = base?.python ?? (await stubbedPython(directory, flags))
+      await project(directory, ".", SPACE)
       return [pythonReady(python, base?.version ?? "3.13.17", later), Gee.capability(path.join(directory, "cache"))]
     },
     gee === undefined ? undefined : { gee },
   )
-  /** A run in the project PROJECT_ID, unless the test names another. */
+  /** A run in the project that is the engine's directory, unless the test names another. */
   const send = (params: Record<string, unknown>, method = "gee.run") =>
-    engine.send(method, method === "gee.run" ? { projectID: PROJECT_ID, ...params } : params)
+    engine.send(method, method === "gee.run" ? { project: engine.directory, ...params } : params)
   return {
     ...engine,
     python,

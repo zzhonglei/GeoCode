@@ -404,9 +404,11 @@ export const make = (
         })
         const params = {
           cwd: location.directory,
-          // The project the conversation works in, as the kernel knows it: GeoEngine keeps what the run saves in a
-          // folder of its own for each.
-          projectID: location.project.id,
+          // The directory of the project the conversation works in, and its git directory when it is a repository:
+          // GeoEngine keeps what the run saves in a folder of its own for each project, and which folder that is, in
+          // the project's directory, where the repository is told to leave the file alone.
+          project: location.project.canonical,
+          ...(location.vcs?.type === "git" ? { repository: location.vcs.store } : {}),
           ...(file === undefined ? { script: input.script } : { file }),
         }
         // As the shell tool runs a command: a kernel job, waited for unless it is or is moved to the background.

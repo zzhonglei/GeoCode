@@ -185,19 +185,31 @@ const permission = permissionLayer({
       ),
     ),
 })
-const it = testEffect(
-  AppNodeBuilder.build(
-    LayerNode.group([Tool.node, geoToolsNode, Job.node, GeeRunJob.node, Session.node, Database.node]),
-    [
-      Permission.node.replace(permission),
-      PermissionSaved.node.replace(permissionSaved),
-      Session.node.replace(sessions),
-      Bus.node.replace(bus),
-      Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(location({ directory: PROJECT })))),
-      Global.node.replace(tempGlobalLayer),
-    ],
-  ),
-)
+/** The tests of a conversation that is where `where` says. */
+const located = (where: Location.Interface) =>
+  testEffect(
+    AppNodeBuilder.build(
+      LayerNode.group([Tool.node, geoToolsNode, Job.node, GeeRunJob.node, Session.node, Database.node]),
+      [
+        Permission.node.replace(permission),
+        PermissionSaved.node.replace(permissionSaved),
+        Session.node.replace(sessions),
+        Bus.node.replace(bus),
+        Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(where))),
+        Global.node.replace(tempGlobalLayer),
+      ],
+    ),
+  )
+const it = located(location({ directory: PROJECT }))
+
+/** A repository that PROJECT is a linked worktree of: the project's own directory and its git directory are elsewhere. */
+const MAIN = AbsolutePath.make(path.join(path.parse(process.cwd()).root, "geocode-test-main"))
+const STORE = AbsolutePath.make(path.join(MAIN, ".git"))
+const inWorktree = located({
+  ...location({ directory: PROJECT }),
+  project: { id: Project.ID.global, directory: PROJECT, canonical: MAIN },
+  vcs: { type: "git", store: STORE },
+})
 
 const reset = () => {
   assertions.length = 0
@@ -857,9 +869,6 @@ const gee = (input: Record<string, unknown>) => ({
   },
 })
 
-/** The project of the conversation, as the test's location has it. */
-const PROJECT_ID = Project.ID.global
-
 const PYTHON = { version: "3.13.17" }
 
 const ran = (fields: Record<string, unknown> = {}) =>
@@ -909,9 +918,23 @@ describe("GeoCode: geerun", () => {
         { authorization: `Bearer ${TOKEN}`, body: { method: "gee.check", params: { cwd: PROJECT } } },
         {
           authorization: `Bearer ${TOKEN}`,
-          body: { method: "gee.run", params: { cwd: PROJECT, projectID: PROJECT_ID, script: "print(1)" } },
+          body: { method: "gee.run", params: { cwd: PROJECT, project: PROJECT, script: "print(1)" } },
         },
       ])
+    }),
+  )
+
+  // Guards against a worktree or a subdirectory of a project keeping its Earth Engine assets apart from the project's:
+  // GeoEngine keeps them by a file in the project's own directory, which it has the repository's git directory ignore.
+  inWorktree.effect("tells GeoEngine the project's own directory and its git directory, not the conversation's", () =>
+    Effect.gen(function* () {
+      reset()
+      answer = () => ran()
+      yield* executeTool(yield* Tool.Service, gee({ script: "print(1)" }))
+      expect(calls.at(-1)?.body).toEqual({
+        method: "gee.run",
+        params: { cwd: PROJECT, project: MAIN, repository: STORE, script: "print(1)" },
+      })
     }),
   )
 
@@ -952,7 +975,7 @@ describe("GeoCode: geerun", () => {
       const file = path.join(PROJECT, "scripts/ndvi.py")
       expect(calls.map((call) => call.body)).toEqual([
         { method: "gee.check", params: { cwd: PROJECT, file } },
-        { method: "gee.run", params: { cwd: PROJECT, projectID: PROJECT_ID, file } },
+        { method: "gee.run", params: { cwd: PROJECT, project: PROJECT, file } },
       ])
 
       reset()
@@ -966,7 +989,7 @@ describe("GeoCode: geerun", () => {
       // Guards against GeoEngine looking at a file outside the project before the user allows its directory.
       expect(calls.map((call) => call.body)).toEqual([
         { method: "gee.check", params: { cwd: PROJECT } },
-        { method: "gee.run", params: { cwd: PROJECT, projectID: PROJECT_ID, file: outside } },
+        { method: "gee.run", params: { cwd: PROJECT, project: PROJECT, file: outside } },
       ])
     }),
   )

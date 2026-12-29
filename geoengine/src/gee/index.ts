@@ -86,12 +86,14 @@ const Report = Schema.Struct({
 })
 
 /**
- * Inline or from a file, never both; `cwd` is the session's directory, and `projectID` the kernel's ID of the project
- * the session works in, whose folder in GeoCode's holds what the run saves.
+ * Inline or from a file, never both; `cwd` is the session's directory. `project` is the directory of the project the
+ * session works in, which keeps the name of the folder in GeoCode's that holds what the run saves, and `repository`
+ * its git directory when it is a repository (Library.space).
  */
+const Project = { project: Schema.String, repository: Schema.optionalKey(Schema.String) }
 const RunParams = Schema.Union([
-  Schema.Struct({ script: Schema.String, cwd: Schema.String, projectID: Schema.String }),
-  Schema.Struct({ file: Schema.String, cwd: Schema.String, projectID: Schema.String }),
+  Schema.Struct({ script: Schema.String, cwd: Schema.String, ...Project }),
+  Schema.Struct({ file: Schema.String, cwd: Schema.String, ...Project }),
 ])
 
 const CheckParams = Schema.Struct({ cwd: Schema.String, file: Schema.optionalKey(Schema.String) })
@@ -444,7 +446,18 @@ export const capability = (cache: string): Engine.Capability =>
         )
         // Ready only once the environment was.
         const python = yield* Deferred.await(environment)
-        return yield* execute(runtime, python, current, params, cache, context).pipe(
+        const named = yield* Effect.tryPromise({
+          try: () => Library.space(params.project, params.repository),
+          // A file that cannot be read or written, or that holds no name, is left as it is: making another name would
+          // lose the folder the project has.
+          catch: (error) =>
+            new Engine.Failure({
+              code: "invalid-params",
+              message: `GeoCode cannot read the name of the project's folder of Earth Engine assets from ${Library.file(params.project)}, or write it there`,
+              details: { error: error instanceof Error ? error.message : String(error) },
+            }),
+        })
+        return yield* execute(runtime, python, current, params, named, cache, context).pipe(
           // The environment changed since it was found ready, as when the credentials were revoked: it is checked again,
           // so this call says what is wrong and the indicator stops showing it ready. Reading the project's folder is
           // a run's first request to Earth Engine when it started from the cache, so the same shows there.
@@ -615,6 +628,8 @@ function execute(
   python: typeof EnvironmentReady.Type,
   current: Ready,
   params: typeof RunParams.Type,
+  /** The name of the project's folder in GeoCode's. */
+  named: string,
   cache: string,
   context: Engine.MethodContext,
 ) {
@@ -718,7 +733,7 @@ function execute(
   const request = {
     project: current.project,
     folder: Library.FOLDER,
-    space: Library.space(params.projectID),
+    space: named,
     cache,
     ...("file" in params ? { file: params.file } : { script: params.script }),
   }
