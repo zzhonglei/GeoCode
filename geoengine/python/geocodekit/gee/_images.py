@@ -5,8 +5,16 @@ import ee
 from geocodekit import _tool
 from geocodekit.gee import _run
 
-# The collection's property holding the masking arguments its mask bands were made with, as JSON.
+# What gee.images records on each image it finds, for gee.inspect and gee.composite: the dataset the image is of, its
+# index there, and the masking arguments its mask bands were made with, as JSON. On the images, since Earth Engine
+# makes a new collection of a merge, or of images picked out of one, which keeps only what the images hold, and gives
+# them indexes of its own. The arguments are on the collection too, which keeps them when a script's own map leaves
+# them off the images.
+DATASET = "GEOCODE_DATASET"
+INDEX = "GEOCODE_INDEX"
 MASKING = "GEOCODE_MASKING"
+# geedim's mask band of an image whose clouds can be masked: where it is clear.
+CLEAR = "CLOUDLESS_MASK"
 # Of an image that geedim masks, what makes one acquisition with others: the satellite, its orbit, and how a table
 # names the orbit.
 PASSES = {
@@ -26,7 +34,7 @@ def images(collection, region, start, end, **masking):
 
     Returns:
         The images as an ee.ImageCollection, with their clouds marked but not masked: gee.composite masks them, and
-        .gd.maskClouds() masks them for other uses.
+        .gd.maskClouds() masks them for other uses, before any merge.
     """
     with _tool.stage("Finding images of %s" % (collection if isinstance(collection, str) else "the collection")):
         _run.geedim()
@@ -40,6 +48,7 @@ def images(collection, region, start, end, **masking):
             )
         clouds = found.gd.cloudSupport
         named = passes(dataset, clouds)
+        recorded = {DATASET: dataset or "", MASKING: json.dumps(masking, default=str)}
 
         # By acquisition, not by image: over a region across several tiles each image covers only part, and the
         # shares of images that overlap cannot be added up.
@@ -48,20 +57,45 @@ def images(collection, region, start, end, **masking):
             if named:
                 orbit = ee.Number(image.get(named[1])).format("%03d")
                 key = key.cat(" ").cat(image.get(named[0])).cat(" %s" % named[2]).cat(orbit)
-            return image.set("acquisition", key)
+            return image.set("acquisition", key).set(recorded).set(INDEX, image.get("system:index"))
 
         unmasked = "" if clouds else "; clouds not masked" + ("" if dataset else ": no dataset ID, as after a merge")
         print(
             "%s, %s to %s: %s over the region%s."
             % (dataset or "The collection", start, end, _run.plural(count, "image"), unmasked)
         )
-        # For gee.inspect and gee.composite, which mask the images as their mask bands were made here.
-        return found.gd.addMaskBands(**masking).map(keyed).set(MASKING, json.dumps(masking, default=str))
+        # For gee.inspect and gee.composite, which mask the images by the mask bands made here.
+        return found.gd.addMaskBands(**masking).map(keyed).set(MASKING, recorded[MASKING])
 
 
 def area(region):
     """The region as a geometry: a feature's or a collection's own, as gee.upload and gee.load give a region."""
     return region.geometry() if isinstance(region, (ee.Feature, ee.FeatureCollection)) else region
+
+
+def recorded(images):
+    """What to ask Earth Engine for to learn what gee.images recorded of the images: the datasets they are of, the
+    masking arguments, the collection's or else the images', and whether the first image has the mask band of an
+    image whose clouds can be masked."""
+    return {
+        "datasets": images.aggregate_histogram(DATASET),
+        "masking": [images.get(MASKING), images.aggregate_first(MASKING)],
+        "clouds": images.limit(1).toList(1).map(lambda image: ee.Image(image).bandNames().contains(CLEAR)),
+    }
+
+
+def told(found):
+    """What Earth Engine answered to `recorded`: the datasets, the masking arguments, none of images that are not
+    gee.images', and whether the images are marked with their clouds. Earth Engine counts the images without a
+    property under "null"."""
+    datasets = sorted(name for name in found["datasets"] if name not in ("", "null"))
+    arguments = next((text for text in found["masking"] if text is not None), None)
+    return datasets, None if arguments is None else json.loads(arguments), any(found["clouds"])
+
+
+def clear(image):
+    """The image where it is clear of cloud."""
+    return image.updateMask(image.select(CLEAR).gt(0))
 
 
 def passes(dataset, clouds):

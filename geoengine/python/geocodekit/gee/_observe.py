@@ -1,4 +1,3 @@
-import json
 import math
 from concurrent.futures import ThreadPoolExecutor
 
@@ -89,14 +88,16 @@ def inspect(data, region, dates=None, scale=None, by=None):
         chosen, dates = _images.chosen(images, dates)
         found = ee.Dictionary(
             {
-                "masking": chosen.get(_images.MASKING),
+                **_images.recorded(chosen),
+                "images": chosen.size(),
                 "held": chosen.aggregate_histogram("acquisition"),
                 "area": region.area(1),
                 "first": chosen.aggregate_min("system:time_start"),
                 "last": chosen.aggregate_max("system:time_start"),
             }
         ).getInfo()
-        if found["masking"] is None:
+        datasets, masking, clouds = _images.told(found)
+        if found["images"] and masking is None:
             raise ValueError(
                 "gee.inspect takes the image collection gee.images returns: find the images with it first."
             )
@@ -108,9 +109,8 @@ def inspect(data, region, dates=None, scale=None, by=None):
                 if dates
                 else "The collection has no images."
             )
-        masking = json.loads(found["masking"])
-        rows = acquisitions(chosen, region, found["held"], masking, found["first"], found["last"])
-        coverage(chosen, region, len(keys), found["area"])
+        rows = acquisitions(chosen, region, found["held"], datasets, clouds, masking, found["first"], found["last"])
+        coverage(chosen, region, len(keys), found["area"], clouds)
         return rows
 
 
@@ -425,14 +425,16 @@ def features(looked, region, labels, named, reducer, crs, scale):
     return [({label: held.get(label) for label in labels}, held) for held in found]
 
 
-def acquisitions(marked, region, held, masking, first, last):
+def acquisitions(marked, region, held, datasets, clouds, masking, first, last):
     """The table of the acquisitions: each one's cover of the region, and the cloud-free share of that cover."""
     keys = sorted(held)
-    dataset = marked.gd.id
-    clouds = marked.gd.cloudSupport
-    passes = _images.passes(dataset, clouds)
+    dataset = " and ".join(datasets)
+    # As gee.images named them: with the satellite and its orbit, of a dataset whose passes it tells apart.
+    passes = all(len(key.split(" ")) == 3 for key in keys)
     scored = (
-        clouds and dataset.startswith("COPERNICUS/S2") and masking.get("mask_method", "cloud-score") == "cloud-score"
+        clouds
+        and any(name.startswith("COPERNICUS/S2") for name in datasets)
+        and masking.get("mask_method", "cloud-score") == "cloud-score"
     )
     # From a day before: Cloud Score+ dates an image a millisecond before the image itself.
     known = (
@@ -448,14 +450,14 @@ def acquisitions(marked, region, held, masking, first, last):
             "%s: %s in %s, too many to measure one by one."
             % (dataset or "The collection", images, _run.plural(len(keys), "acquisition"))
         )
-        return [dict(zip(heads, key.split(" ")), images=held[key]) for key in keys]
+        return [dict(zip(heads, key.split(" ") if passes else [key]), images=held[key]) for key in keys]
     grid = marked.first().select(0).projection()
 
     def row(key):
         # Its own day first: picking each acquisition out of all the images of its batch runs out of memory.
         day = ee.Date(ee.String(key).slice(0, 10))
         group = marked.filterDate(day, day.advance(1, "day")).filter(ee.Filter.eq("acquisition", key))
-        bands = ["FILL_MASK", "CLOUDLESS_MASK"] if clouds else ["FILL_MASK"]
+        bands = ["FILL_MASK", _images.CLEAR] if clouds else ["FILL_MASK"]
         masks = group.select(bands).map(lambda image: image.unmask(0)).max()
         # As geedim's regionCoverage: over the whole region, not only the part of it the images cover.
         sums = ee.Image.cat(masks, ee.Image(1).rename("REGION")).reduceRegion(
@@ -463,10 +465,11 @@ def acquisitions(marked, region, held, masking, first, last):
         )
         values = {"key": key, "images": group.size(), "region": sums.get("REGION"), "fill": sums.get("FILL_MASK")}
         if clouds:
-            values["clear"] = sums.get("CLOUDLESS_MASK")
+            values["clear"] = sums.get(_images.CLEAR)
         if scored:
             # geedim masks an image without Cloud Score+ as all cloud.
-            values["scored"] = group.filter(ee.Filter.inList("system:index", known)).size()
+            # By the index gee.images recorded: a merge gives the images indexes of its own.
+            values["scored"] = group.filter(ee.Filter.inList(_images.INDEX, known)).size()
         return ee.Feature(None, values)
 
     def measured(start):
@@ -498,7 +501,8 @@ def acquisitions(marked, region, held, masking, first, last):
         print("The %d of %d with the most %scover:" % (MOST_ROWS, len(rows), "cloud-free " if clouds else ""))
     table = [heads + ["images", "covered"] + ["cloud-free"] * clouds]
     for item in shown:
-        cells = item["key"].split(" ") + [str(item["images"]), "%.1f%%" % (100 * item["covered"])]
+        named = item["key"].split(" ") if passes else [item["key"]]
+        cells = named + [str(item["images"]), "%.1f%%" % (100 * item["covered"])]
         if scored and item["scored"] == 0:
             # What becomes of it, then why: told only the reason, a reader takes it for used with its clouds left in.
             cells.append("not used: no Cloud Score+")
@@ -514,21 +518,23 @@ def acquisitions(marked, region, held, masking, first, last):
     # Every acquisition, by the table's column names: those not listed too.
     returned = []
     for item in rows:
-        entry = dict(zip(heads, item["key"].split(" ")), images=item["images"], covered=100 * item["covered"])
+        named = item["key"].split(" ") if passes else [item["key"]]
+        entry = dict(zip(heads, named), images=item["images"], covered=100 * item["covered"])
         if clouds:
             entry["cloud-free"] = None if scored and item["scored"] == 0 else 100 * item["cloud-free"]
         returned.append(entry)
     return returned
 
 
-def coverage(chosen, region, count, area):
+def coverage(chosen, region, count, area, clouds):
     """The share of the region the images cover together once masked, and where the rest lies."""
     grid = _images.source(chosen, region).gd.projection()
     # unmask() keeps an image's footprint, so only the maximum, which has none, is unmasked outside every image.
     reached = chosen.map(lambda image: image.select(0).mask()).max().unmask(0).gt(0)
     # Where any image has data once masked, which is where every method's composite has it: a composite's own mask
     # would have Earth Engine make the whole composite to measure it, out of memory over a large region.
-    covered = chosen.gd.maskClouds().map(lambda image: image.select(0).mask()).max().unmask(0).gt(0)
+    masked = chosen.map(_images.clear) if clouds else chosen
+    covered = masked.map(lambda image: image.select(0).mask()).max().unmask(0).gt(0)
     holes = {"none": reached.Not(), "cloud": reached.And(covered.Not())}
     # At Earth Engine's default tile size, a summer of Sentinel-2 composited by q-mosaic runs out of memory.
     measure = dict(geometry=region, crs=grid, scale=grid.nominalScale(), bestEffort=True, maxPixels=1e6, tileScale=4)
@@ -549,7 +555,7 @@ def coverage(chosen, region, count, area):
             ).getInfo()
     sums = found["sums"]
     share = {name: sums[name] / sums["all"] for name in ("covered", "none", "cloud")}
-    if chosen.gd.cloudSupport:
+    if clouds:
         told = "Its cloud-free part covers" if count == 1 else "Their cloud-free parts together cover"
     else:
         told = "It covers" if count == 1 else "Together they cover"

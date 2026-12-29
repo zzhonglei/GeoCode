@@ -300,6 +300,55 @@ test("inspecting an image tells how much of the region has values, and what they
   }
 })
 
+// Guards against the images gee.images found losing what it marked them with once Earth Engine makes a new collection
+// of them, as a merge does: gee.inspect would refuse them or tell none of their clouds, and gee.composite leave the
+// clouds in.
+test(
+  "images merged since gee.images found them are inspected and composited by their own cloud masks",
+  { skip: LIVE },
+  async () => {
+    const engine = await start(PROJECT, [], undefined, await realBase())
+    try {
+      assert.equal((await engine.settled(CHECKED)).status, "ready")
+      const script = [
+        "import geocodekit.gee as gee",
+        "region = ee.Geometry.Rectangle([121.45, 24.95, 121.65, 25.15])",
+        'datasets = ("LANDSAT/LC08/C02/T1_L2", "LANDSAT/LC09/C02/T1_L2")',
+        'found = [gee.images(dataset, region, "2024-06-01", "2024-09-01") for dataset in datasets]',
+        "both = found[0].merge(found[1])",
+        "rows = gee.inspect(both, region)",
+        'print("SATELLITES", sorted({row["satellite"] for row in rows}))',
+        // An acquisition under cloud in part: its composite holds only the part the table tells clear.
+        'day = "2024-06-25 LANDSAT_9 P117"',
+        'cloudy = [row for row in rows if "%s %s %s" % (row["date"], row["satellite"], row["orbit"]) == day][0]',
+        'held = gee.inspect(gee.composite(both, region, dates=day, method="median").select("SR_B5"), region)',
+        'print("CLEAR", cloudy["covered"] * cloudy["cloud-free"] / 100, held[0]["valid"])',
+        // Two summers of one dataset whose cloud scores are found by the images' indexes, which a merge changes.
+        'summers = [("2023-07-01", "2023-07-20"), ("2024-07-01", "2024-07-20")]',
+        'found = [gee.images("COPERNICUS/S2_SR_HARMONIZED", region, start, end) for start, end in summers]',
+        "rows = gee.inspect(found[0].merge(found[1]), region)",
+        'print("SCORED", sum(row["cloud-free"] is not None for row in rows), len(rows))',
+      ].join("\n")
+      const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
+      assert.equal(done.outcome, "finished", done.output)
+      assert.match(done.output, /^SATELLITES \['LANDSAT_8', 'LANDSAT_9'\]$/m)
+      const clear = done.output
+        .match(/^CLEAR (\S+) (\S+)$/m)
+        ?.slice(1)
+        .map(Number)
+      // Under cloud in part, or the two shares would agree with the clouds left in as well.
+      assert.ok(clear && clear[0] > 5 && clear[0] < 95 && Math.abs(clear[0] - clear[1]) < 3, done.output)
+      const scored = done.output
+        .match(/^SCORED (\d+) (\d+)$/m)
+        ?.slice(1)
+        .map(Number)
+      assert.ok(scored && scored[0] > scored[1] / 2, done.output)
+    } finally {
+      await engine.stop()
+    }
+  },
+)
+
 // Guards against a region the size of a country getting no look at all, or one whose numbers are not the region's:
 // no single request holds it, so the look is put together from pieces, and so is what the images cover. The region
 // here is one a request does hold, cut small on purpose, so that the pieces can be held against the one request.
