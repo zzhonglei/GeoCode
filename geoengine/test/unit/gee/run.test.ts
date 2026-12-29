@@ -185,3 +185,31 @@ test("a run takes the access token the check left, but not one of another sign-i
     await engine.stop()
   }
 })
+
+// Guards against the tool row hearing nothing of what a function is doing: the run answers the same without it, and
+// nothing else shows it missing.
+test("what a function says it is doing reaches the tool row, each step in its order", { skip: !python3 }, async () => {
+  const engine = await start("majestic")
+  try {
+    assert.equal((await engine.settled()).status, "ready")
+    const script = [
+      "from geocodekit import _tool",
+      'with _tool.stage("Finding images"):',
+      '    with _tool.stage("Measuring", 0):',
+      "        _tool.update(progress=0.5)",
+    ].join("\n")
+    const id = engine.send({ script, cwd: engine.directory })
+    assert.equal(result(await engine.response(id)).outcome, "finished")
+    const told = (engine.progress(id) as { status?: unknown }[]).flatMap((data) => (data.status ? [data.status] : []))
+    assert.deepEqual(told, [
+      { seq: 1, text: "Finding images" },
+      { seq: 2, text: "Measuring", progress: 0 },
+      { seq: 3, text: "Measuring", progress: 0.5 },
+      // A step ended: the one it was a part of, then none.
+      { seq: 4, text: "Finding images" },
+      { seq: 5, text: null },
+    ])
+  } finally {
+    await engine.stop()
+  }
+})

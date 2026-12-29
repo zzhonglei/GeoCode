@@ -915,6 +915,29 @@ describe("GeoCode: geerun", () => {
     }),
   )
 
+  // Guards against the tool row hearing nothing of what GeoCode's functions are doing: a status the kernel cannot read
+  // is passed over without a word, and the run answers the same without it.
+  it.effect("tells the tool row what the functions say they are doing", () =>
+    Effect.gen(function* () {
+      reset()
+      const statuses = [
+        { seq: 1, text: "Finding images" },
+        { seq: 2, text: "Measuring", progress: 0.5 },
+        { seq: 3, text: null },
+      ]
+      answer = (body) =>
+        body.method !== "gee.run"
+          ? ran()
+          : [progress({ begun: true, python: PYTHON }), ...statuses.map((status) => progress({ status })), ...ran()]
+      const shown: Tool.Metadata[] = []
+      yield* executeTool(yield* Tool.Service, {
+        ...gee({ script: "print(1)" }),
+        progress: (update: Tool.Metadata) => Effect.sync(() => void shown.push(update)),
+      })
+      expect(shown.at(-1)).toMatchObject({ statuses })
+    }),
+  )
+
   it.effect("runs a file at its absolute path, asking first about its directory when it is outside the project", () =>
     Effect.gen(function* () {
       reset()
