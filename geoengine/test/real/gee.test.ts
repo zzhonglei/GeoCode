@@ -291,6 +291,67 @@ test("inspecting an image tells how much of the region has values, and what they
   }
 })
 
+// Guards against a region the size of a country getting no look at all, or one whose numbers are not the region's:
+// no single request holds it, so the look is put together from pieces, and so is what the images cover. The region
+// here is one a request does hold, cut small on purpose, so that the pieces can be held against the one request.
+test(
+  "a region too large for one request is looked at in pieces, as one request would see it",
+  { skip: LIVE },
+  async () => {
+    const engine = await start(PROJECT, [], undefined, await realBase())
+    try {
+      assert.equal((await engine.settled(CHECKED)).status, "ready")
+      const script = [
+        "import json",
+        "import geocodekit.gee as gee",
+        "from geocodekit.gee import _observe",
+        "region = ee.Geometry.Rectangle([121.45, 24.95, 121.65, 25.15])",
+        'images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-07-01", "2024-09-01")',
+        'ndvi = gee.composite(images, region).normalizedDifference(["B8", "B4"]).rename("NDVI")',
+        // A week whose two acquisitions leave about half of the region under cloud, more of it in some pieces.
+        'cloudy = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-10-08")',
+        // Each pixel's longitude: its mean and its ends tell a piece left out or counted twice, as no index would.
+        'east = ee.Image.pixelLonLat().select("longitude")',
+        "found = {}",
+        'for name, area in (("one", 1e30), ("pieces", 2e7)):',
+        "    _observe.PIECE_AREA = area",
+        "    row = gee.inspect(ndvi, region)[0]",
+        '    found[name] = [row["valid"], row["mean"], row["p50"]]',
+        "    row = gee.inspect(east, region)[0]",
+        '    found[name] += [row["mean"], row["p2"], row["p98"]]',
+        // And a value that comes in steps, as a class or a mask does: its median is that value.
+        '    found[name].append(gee.inspect(ee.Image(7).rename("seven"), region)[0]["p50"])',
+        "    gee.inspect(cloudy, region)",
+        // With more images than are measured one by one, only what they cover together is measured.
+        "_observe.MOST_MEASURED = 1",
+        'found["unmeasured"] = sorted(gee.inspect(cloudy, region)[0])',
+        'print("FOUND", json.dumps(found))',
+      ].join("\n")
+      const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
+      assert.equal(done.outcome, "finished", done.output)
+      const found = JSON.parse(done.output.match(/^FOUND (.*)$/m)?.[1] ?? "{}")
+      const [valid, mean, median] = found.one as number[]
+      assert.ok(valid > 50 && mean > 0.2 && mean < 0.9, done.output)
+      // The share with values and the mean add up exactly from the pieces; the median is read from their histograms.
+      assert.ok(Math.abs(found.pieces[0] - valid) < 0.2, done.output)
+      assert.ok(Math.abs(found.pieces[1] - mean) < 0.005, done.output)
+      assert.ok(Math.abs(found.pieces[2] - median) < 0.02, done.output)
+      const [here, west, east] = (found.one as number[]).slice(3)
+      assert.ok(Math.abs(found.pieces[3] - here) < 0.0005, done.output)
+      assert.ok(Math.abs(found.pieces[4] - west) < 0.003 && Math.abs(found.pieces[5] - east) < 0.003, done.output)
+      assert.equal(found.pieces[6], 7, done.output)
+      // What the images cover together, three times: by one request, in pieces, and with the acquisitions unmeasured.
+      const covered = [...done.output.matchAll(/cover (\d+\.\d+)% of the region/g)].map((match) => Number(match[1]))
+      assert.equal(covered.length, 3, done.output)
+      assert.ok(covered[0] > 20 && covered[0] < 80, done.output)
+      assert.ok(Math.abs(covered[1] - covered[0]) < 0.5 && Math.abs(covered[2] - covered[1]) < 0.01, done.output)
+      assert.deepEqual(found.unmeasured, ["date", "images", "orbit", "satellite"])
+    } finally {
+      await engine.stop()
+    }
+  },
+)
+
 // Guards against a feature's row holding the numbers of another, or of the features taken together, which look as
 // right as its own: the image holds each pixel's longitude, west of 121.55° only, so a feature's mean and the share
 // of it with values tell where it lies.

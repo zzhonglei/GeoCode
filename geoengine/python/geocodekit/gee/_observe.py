@@ -1,4 +1,6 @@
 import json
+import math
+from concurrent.futures import ThreadPoolExecutor
 
 import ee
 
@@ -9,6 +11,10 @@ from geocodekit.gee import _gate, _images, _run
 MOST_ROWS = 40
 # Acquisitions measured in one request: a year of Sentinel-2 at once runs out of Earth Engine's memory.
 BATCH = 20
+# Images whose acquisitions are still measured one by one. Past them, over a region the size of a country, each
+# acquisition is a strip across a small part of it and there are hundreds: measuring each takes minutes and picks no
+# day, so only what the images cover together is measured.
+MOST_MEASURED = 5000
 # Pixels an acquisition is measured on at most, on a coarser grid past them: the shares need only be roughly right, and
 # a large region measured on the images' own grid runs past Earth Engine's limits.
 MOST_PIXELS = 1e5
@@ -19,6 +25,19 @@ IMAGE_PIXELS = 1e5
 # Pixels of the grid the smallest feature holds at least when each feature is looked at, on a finer grid than the
 # region's below them: about what a feature's mean needs to be roughly right.
 FEATURE_PIXELS = 100
+# The area one request looks at most: a region larger is looked at in pieces, each asked for on its own and several at
+# once, as a map is drawn in tiles. However coarse its grid, a request takes in every image under what it covers, and
+# past about a million square kilometres of a season of Sentinel-2 Earth Engine no longer answers one.
+PIECE_AREA = 1e11
+# Requests at once, of the forty Earth Engine lets a project make: what a look over a country takes is the sum of
+# its pieces' times over this.
+REQUESTS_AT_ONCE = 32
+# Buckets of the histogram each piece tells a band's values by: put together, they give the quantiles.
+BUCKETS = 512
+# The bytes of a pixel of each type, as an image is written with it.
+BYTES = {"uint8": 1, "uint16": 2, "int16": 2, "uint32": 4, "int32": 4, "int64": 8, "float32": 4, "float64": 8}
+# Pixels a look takes at most, on a grid the script gives: past them Earth Engine refuses the request.
+MOST_LOOKED = 1e9
 # Rows of the features printed at most; all of them are returned.
 ROWS_PRINTED = 40
 # Bands of an image listed at most.
@@ -71,7 +90,8 @@ def inspect(data, region, dates=None, scale=None, by=None):
         found = ee.Dictionary(
             {
                 "masking": chosen.get(_images.MASKING),
-                "keys": chosen.aggregate_array("acquisition").distinct().sort(),
+                "held": chosen.aggregate_histogram("acquisition"),
+                "area": region.area(1),
                 "first": chosen.aggregate_min("system:time_start"),
                 "last": chosen.aggregate_max("system:time_start"),
             }
@@ -80,7 +100,7 @@ def inspect(data, region, dates=None, scale=None, by=None):
             raise ValueError(
                 "gee.inspect takes the image collection gee.images returns: find the images with it first."
             )
-        keys = found["keys"]
+        keys = sorted(found["held"])
         if not keys:
             raise ValueError(
                 'None of the images are of %s: "dates" takes the days of acquisitions, as gee.inspect lists them.'
@@ -89,8 +109,8 @@ def inspect(data, region, dates=None, scale=None, by=None):
                 else "The collection has no images."
             )
         masking = json.loads(found["masking"])
-        rows = acquisitions(chosen, region, keys, masking, found["first"], found["last"])
-        coverage(chosen, region, len(keys))
+        rows = acquisitions(chosen, region, found["held"], masking, found["first"], found["last"])
+        coverage(chosen, region, len(keys), found["area"])
         return rows
 
 
@@ -112,10 +132,14 @@ def image(data, region, scale, by=None):
     with _tool.stage("Inspecting the image"):
         _run.geedim()
         grid = data.gd.projection()
-        asked = {"grid": grid, "scale": grid.nominalScale(), "bands": data.bandNames()}
+        asked = {"grid": grid, "scale": grid.nominalScale(), "bands": data.bandNames(), "types": data.bandTypes()}
         if labels is None:
             region = _images.area(region)
-            asked["area"] = region.area(1)
+            # The region's bounds: on the image's own grid, in its pixels, for what an output of the image over it
+            # holds; in lon/lat, for what the look is cut into when the region is large.
+            asked.update(
+                area=region.area(1), bounds=region.bounds(1, grid).coordinates(), lonlat=region.bounds(1).coordinates()
+            )
         else:
             sized = region.map(lambda feature: feature.set("GEOCODE_AREA", feature.area(1)))
             asked.update(
@@ -165,6 +189,9 @@ def image(data, region, scale, by=None):
             if labels is not None:
                 remedy = "Look at it on a coarser grid, or at fewer of the features at a time."
         crs = (own["grid"].get("crs") or own["grid"]["wkt"]) if gridded else "EPSG:4326"
+        if labels is None:
+            # Before the look: told also of an image too heavy to look at.
+            print(volume(own, gridded))
         bands = own["bands"][:BANDS_LISTED]
         # By position: a band may be named as the reducers name their outputs.
         named = ["b%d" % index for index in range(len(bands))]
@@ -176,7 +203,12 @@ def image(data, region, scale, by=None):
         looked = ee.Image.cat(data.select(bands).rename(named), ee.Image(1).rename("all"))
         try:
             if labels is None:
-                found = looked.reduceRegion(reducer, region, crs=crs, scale=scale, maxPixels=1e9, tileScale=4).getInfo()
+                if own["area"] > PIECE_AREA:
+                    found = pieced(looked, region, own, crs, scale, named)
+                else:
+                    found = looked.reduceRegion(
+                        reducer, region, crs=crs, scale=scale, maxPixels=MOST_LOOKED, tileScale=4
+                    ).getInfo()
                 if not found["all_count"]:
                     raise ValueError("The region holds no pixel of the grid the image was looked at on, %g m." % scale)
                 measured = [({}, found)]
@@ -224,6 +256,156 @@ def image(data, region, scale, by=None):
     return rows
 
 
+def volume(own, gridded):
+    """What the image is and how much of it the region holds, as gee.download tells of a file it wrote: its bands and
+    their type, its own grid, and the pixels and bytes of that grid over the region's bounds."""
+    kinds = {}
+    for band in own["bands"]:
+        kind = pixel(own["types"][band])
+        kinds[kind] = kinds.get(kind, 0) + 1
+    bands = ", ".join(
+        "%s of %s" % (_run.plural(held, "band") if index == 0 else held, kind)
+        for index, (kind, held) in enumerate(kinds.items())
+    )
+    if not gridded:
+        return "The image: %s, with no grid of its own." % bands
+    where = own["grid"].get("crs") or "a projection without an EPSG code"
+    if not own["bounds"]:
+        # A region with nothing in it: the look says so next.
+        return "The image: %s on %s at %g m." % (bands, where, own["scale"])
+    columns, rows = zip(*own["bounds"][0])
+    width = max(1, math.ceil(max(columns) - min(columns)))
+    height = max(1, math.ceil(max(rows) - min(rows)))
+    size = width * height * sum(BYTES[kind] * held for kind, held in kinds.items()) / 2**20
+    held = "%.1f GB" % (size / 1024) if size >= 1024 else "%.1f MB" % size
+    return "The image: %s on %s at %g m; over the region %d × %d pixels, %s." % (
+        bands, where, own["scale"], width, height, held
+    )
+
+
+def pixel(kind):
+    """A band's type as a file names it: the narrowest that holds the range Earth Engine gives the band."""
+    if kind.get("precision") != "int":
+        return "float64" if kind.get("precision") == "double" else "float32"
+    low, high = kind.get("min", 0), kind.get("max", 0)
+    ranges = (
+        ("uint8", 0, 2**8 - 1),
+        ("uint16", 0, 2**16 - 1),
+        ("int16", -(2**15), 2**15 - 1),
+        ("uint32", 0, 2**32 - 1),
+        ("int32", -(2**31), 2**31 - 1),
+    )
+    return next((name for name, least, most in ranges if least <= low and high <= most), "int64")
+
+
+def pieced(looked, region, own, crs, scale, named):
+    """What the image holds over a region too large for one request, as one request would give it: looked at in
+    rectangles side by side, each asked for on its own, and put together. The reducers are unweighted, so a pixel is
+    counted in the one rectangle its centre lies in; the values come as histograms, and the quantiles are read from
+    all their buckets together."""
+    reducer = (
+        ee.Reducer.count()
+        .combine(ee.Reducer.sum(), sharedInputs=True)
+        .combine(ee.Reducer.histogram(maxBuckets=BUCKETS), sharedInputs=True)
+        .unweighted()
+    )
+    parts = in_pieces(looked.clip(region), reducer, own, crs, scale)
+    found = {"all_count": sum(part["all_count"] for part in parts)}
+    for name in named:
+        held = sum(part[name + "_count"] for part in parts)
+        found[name + "_count"] = held
+        found[name + "_mean"] = sum(part[name + "_sum"] or 0 for part in parts) / held if held else None
+        told = [part[name + "_histogram"] for part in parts if part.get(name + "_histogram")]
+        found.update({"%s_p%d" % (name, share): quantile(told, share / 100) for share in (2, 50, 98)})
+    return found
+
+
+def in_pieces(clipped, reducer, own, crs, scale):
+    """What an unweighted reducer gives of an image clipped to a region in each of the rectangles the region's bounds
+    are cut into. The rectangles are of lon/lat, whatever system the look's grid is in: a pixel's centre lies in one
+    of them all the same, and one of a system such as MODIS's sinusoidal may reach where that system has no place."""
+    xs, ys = zip(*own["lonlat"][0])
+    west, south, east, north = min(xs), min(ys), max(xs), max(ys)
+    count = math.ceil(own["area"] / PIECE_AREA)
+    # As many across as down for pieces about square on the ground, where a degree of longitude is the shorter.
+    shape = (east - west) * math.cos(math.radians((south + north) / 2)) / (north - south)
+    across = max(1, round((count * shape) ** 0.5))
+    down = max(1, math.ceil(count / across))
+    wide, tall = (east - west) / across, (north - south) / down
+    boxes = [
+        [west + wide * column, south + tall * row, west + wide * (column + 1), south + tall * (row + 1)]
+        for column in range(across)
+        for row in range(down)
+    ]
+    # The pixels a look takes at most, among its pieces: a grid as fine as the image's over a country is refused,
+    # as one request refuses it, not computed piece by piece.
+    most = int(MOST_LOOKED / len(boxes))
+
+    def asked(box):
+        where = ee.Geometry.Rectangle(box, "EPSG:4326", False)
+        return clipped.reduceRegion(reducer, where, crs=crs, scale=scale, maxPixels=most, tileScale=4).getInfo()
+
+    return at_once(asked, boxes)
+
+
+def at_once(ask, items):
+    """What each of the requests gives, several of them made at once, as a map asks for its tiles: over a region the
+    size of a country they are too many images for one. The first to fail ends the rest that have not begun."""
+    pool = ThreadPoolExecutor(REQUESTS_AT_ONCE)
+    try:
+        found = []
+        for given in pool.map(ask, items):
+            found.append(given)
+            _tool.update(progress=len(found) / len(items))
+        return found
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def covered_in_pieces(covered, holes, region, grid, area):
+    """coverage's sums and the bounds of its holes over a region too large for one request, as one would give them:
+    on a grid of at most a million pixels over the region, in pieces."""
+    asked = {"grid": grid, "scale": grid.nominalScale(), "lonlat": region.bounds(1).coordinates()}
+    own = dict(ee.Dictionary(asked).getInfo(), area=area)
+    scale = max(own["scale"], float("%.2g" % (area / 1e6) ** 0.5))
+    where = ee.Image.pixelLonLat()
+    shares = ("covered", "none", "cloud", "all")
+    looked = ee.Image.cat(
+        ee.Image.cat(covered, holes["none"], holes["cloud"], ee.Image(1)).rename(list(shares)),
+        *[where.updateMask(hole).rename([name + "_longitude", name + "_latitude"]) for name, hole in holes.items()],
+    )
+    reducer = ee.Reducer.sum().combine(ee.Reducer.minMax(), sharedInputs=True).unweighted()
+    parts = in_pieces(looked.clip(region), reducer, own, own["grid"].get("crs") or own["grid"]["wkt"], scale)
+    found = {"sums": {name: sum(part[name + "_sum"] or 0 for part in parts) for name in shares}}
+    for name in holes:
+        found[name] = {}
+        for axis in ("longitude", "latitude"):
+            for end, most in (("min", min), ("max", max)):
+                values = [part["%s_%s_%s" % (name, axis, end)] for part in parts]
+                values = [value for value in values if value is not None]
+                found[name]["%s_%s" % (axis, end)] = most(values) if values else None
+    return found
+
+
+def quantile(histograms, share):
+    """A quantile of the values several histograms hold together, by their buckets' means: the value of the bucket
+    the quantile falls in, among all the buckets in order. Not a place within a bucket, which values that come in
+    steps, as classes or a mask, do not have; and not on buckets of one width, which a piece with values far out
+    would make too wide for the rest."""
+    held = sorted(
+        (mean, count)
+        for told in histograms
+        for mean, count in zip(told["bucketMeans"], told["histogram"])
+        if count
+    )
+    wanted, passed = share * sum(count for _, count in held), 0
+    for mean, count in held:
+        passed += count
+        if passed >= wanted:
+            return mean
+    return None
+
+
 def features(looked, region, labels, named, reducer, crs, scale):
     """What the image holds over each feature of the region, with the feature's own values of the labels."""
     # The sum of the ones is the pixels a feature holds, those at its edge by the part of them inside it.
@@ -243,8 +425,9 @@ def features(looked, region, labels, named, reducer, crs, scale):
     return [({label: held.get(label) for label in labels}, held) for held in found]
 
 
-def acquisitions(marked, region, keys, masking, first, last):
+def acquisitions(marked, region, held, masking, first, last):
     """The table of the acquisitions: each one's cover of the region, and the cloud-free share of that cover."""
+    keys = sorted(held)
     dataset = marked.gd.id
     clouds = marked.gd.cloudSupport
     passes = _images.passes(dataset, clouds)
@@ -258,6 +441,14 @@ def acquisitions(marked, region, keys, masking, first, last):
         .filterBounds(region)
         .aggregate_array("system:index")
     )
+    heads = ["date", "satellite", "orbit"] if passes else ["date"]
+    if sum(held.values()) > MOST_MEASURED:
+        images = _run.plural(sum(held.values()), "image")
+        print(
+            "%s: %s in %s, too many to measure one by one."
+            % (dataset or "The collection", images, _run.plural(len(keys), "acquisition"))
+        )
+        return [dict(zip(heads, key.split(" ")), images=held[key]) for key in keys]
     grid = marked.first().select(0).projection()
 
     def row(key):
@@ -278,13 +469,12 @@ def acquisitions(marked, region, keys, masking, first, last):
             values["scored"] = group.filter(ee.Filter.inList("system:index", known)).size()
         return ee.Feature(None, values)
 
-    rows = []
-    _tool.update("Measuring %s over the region" % _run.plural(len(keys), "acquisition"), 0)
-    for start in range(0, len(keys), BATCH):
-        batch = keys[start : start + BATCH]
-        measured = ee.FeatureCollection(ee.List(batch).map(row)).getInfo()
-        rows += [feature["properties"] for feature in measured["features"]]
-        _tool.update(progress=len(rows) / len(keys))
+    def measured(start):
+        found = ee.FeatureCollection(ee.List(keys[start : start + BATCH]).map(row)).getInfo()
+        return [feature["properties"] for feature in found["features"]]
+
+    with _tool.stage("Measuring %s over the region" % _run.plural(len(keys), "acquisition"), 0):
+        rows = [item for found in at_once(measured, range(0, len(keys), BATCH)) for item in found]
 
     for item in rows:
         item["covered"] = item["fill"] / item["region"]
@@ -306,7 +496,6 @@ def acquisitions(marked, region, keys, masking, first, last):
         best = sorted(rows, key=lambda item: item["rank"], reverse=True)[:MOST_ROWS]
         shown = sorted(best, key=lambda item: item["key"])
         print("The %d of %d with the most %scover:" % (MOST_ROWS, len(rows), "cloud-free " if clouds else ""))
-    heads = ["date", "satellite", "orbit"] if passes else ["date"]
     table = [heads + ["images", "covered"] + ["cloud-free"] * clouds]
     for item in shown:
         cells = item["key"].split(" ") + [str(item["images"]), "%.1f%%" % (100 * item["covered"])]
@@ -332,7 +521,7 @@ def acquisitions(marked, region, keys, masking, first, last):
     return returned
 
 
-def coverage(chosen, region, count):
+def coverage(chosen, region, count, area):
     """The share of the region the images cover together once masked, and where the rest lies."""
     grid = _images.source(chosen, region).gd.projection()
     # unmask() keeps an image's footprint, so only the maximum, which has none, is unmasked outside every image.
@@ -343,17 +532,21 @@ def coverage(chosen, region, count):
     holes = {"none": reached.Not(), "cloud": reached.And(covered.Not())}
     # At Earth Engine's default tile size, a summer of Sentinel-2 composited by q-mosaic runs out of memory.
     measure = dict(geometry=region, crs=grid, scale=grid.nominalScale(), bestEffort=True, maxPixels=1e6, tileScale=4)
-    found = ee.Dictionary(
-        {
-            "sums": ee.Image.cat(covered, holes["none"], holes["cloud"], ee.Image(1))
-            .rename(["covered", "none", "cloud", "all"])
-            .reduceRegion(ee.Reducer.sum(), **measure),
-            **{
-                name: ee.Image.pixelLonLat().updateMask(hole).reduceRegion(ee.Reducer.minMax(), **measure)
-                for name, hole in holes.items()
-            },
-        }
-    ).getInfo()
+    with _tool.stage("Measuring what the images cover together"):
+        if area > PIECE_AREA:
+            found = covered_in_pieces(covered, holes, region, grid, area)
+        else:
+            found = ee.Dictionary(
+                {
+                    "sums": ee.Image.cat(covered, holes["none"], holes["cloud"], ee.Image(1))
+                    .rename(["covered", "none", "cloud", "all"])
+                    .reduceRegion(ee.Reducer.sum(), **measure),
+                    **{
+                        name: ee.Image.pixelLonLat().updateMask(hole).reduceRegion(ee.Reducer.minMax(), **measure)
+                        for name, hole in holes.items()
+                    },
+                }
+            ).getInfo()
     sums = found["sums"]
     share = {name: sums[name] / sums["all"] for name in ("covered", "none", "cloud")}
     if chosen.gd.cloudSupport:
