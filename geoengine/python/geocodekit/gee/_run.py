@@ -35,6 +35,13 @@ def plural(count, noun):
     return "%d %s%s" % (count, noun, "" if count == 1 else "s")
 
 
+def size(megabytes):
+    """A size as it is told, in the unit that leaves a number to read: a small image is not 0.0 MB."""
+    if megabytes >= 1024:
+        return "%.1f GB" % (megabytes / 1024)
+    return "%.1f MB" % megabytes if megabytes >= 0.1 else "%.0f KB" % max(1, megabytes * 1024)
+
+
 def start(project, folder, name):
     """What the project's folder holds, for the answer to start with; nothing, while the project has saved nothing and
     so has no folder."""

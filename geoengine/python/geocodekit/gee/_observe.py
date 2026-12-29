@@ -276,10 +276,9 @@ def volume(own, gridded):
     columns, rows = zip(*own["bounds"][0])
     width = max(1, math.ceil(max(columns) - min(columns)))
     height = max(1, math.ceil(max(rows) - min(rows)))
-    size = width * height * sum(BYTES[kind] * held for kind, held in kinds.items()) / 2**20
-    held = "%.1f GB" % (size / 1024) if size >= 1024 else "%.1f MB" % size
+    held = width * height * sum(BYTES[kind] * count for kind, count in kinds.items()) / 2**20
     return "The image: %s on %s at %g m; over the region %d × %d pixels, %s." % (
-        bands, where, own["scale"], width, height, held
+        bands, where, own["scale"], width, height, _run.size(held)
     )
 
 
