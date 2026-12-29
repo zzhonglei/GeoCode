@@ -114,10 +114,15 @@ export const geeRunView = (part: ToolPart, notice: SyntheticMessage | undefined,
   // A run in the background that failed outright, or that a restart stopped, has no outcome: its notice says why.
   const ending = answer === undefined ? undefined : result === undefined ? answer : endingOf(answer);
   const good = result === 'finished';
+  // A run's ending says how it ended, then lists what it saved meanwhile, which was saved however it ended: of a run
+  // that ended badly, only the first line is the failure's.
+  const ended = (ending ? linesOf(ending, good ? 'success' : 'error', true) : []).map(
+    (line, index): Line => (good || result === undefined || index === 0 ? line : { ...line, tone: 'plain' }),
+  );
 
   const lines: Line[] = [
     ...logLines(endNotice?.log ?? metadata?.log ?? ''),
-    ...(ending ? linesOf(ending, good ? 'success' : 'error', true) : []),
+    ...ended,
     ...(error === undefined ? [] : failureLines(error, start, end)),
   ];
   return {

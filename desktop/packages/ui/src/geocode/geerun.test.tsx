@@ -78,6 +78,24 @@ describe("GeoCode: geerun's row", () => {
     expect(view.bad).toBe(true);
   });
 
+  // Guards against what a failed run saved showing as part of its failure.
+  test('a failed run marks how it ended, not the assets it saved meanwhile', () => {
+    const output = 'Python 3.13.17\n\nimages: 0\n\nThe script failed after 12 s.\nAssets saved during this run:\n- taipei (table)';
+    const failed = call({
+      status: 'completed',
+      input: INPUT,
+      output,
+      metadata: { started: 1000, statuses: [], log: 'images: 0\n', outcome: 'failed' },
+      time: { start: 900, end: 13000 },
+    });
+    const view = geeRunView(failed, undefined, false, 'en');
+    expect(view.lines.slice(-3).map((line) => [line.text, line.tone])).toEqual([
+      ['The script failed after 12 s.', 'error'],
+      ['Assets saved during this run:', 'plain'],
+      ['- taipei (table)', 'plain'],
+    ]);
+  });
+
   // Guards against the notification showing a second time beside the row, as upstream shows a plugin's notice.
   test("a background run's notification is no notice of its own in the conversation", () => {
     const notice = noticeOf(INPUT.description);
