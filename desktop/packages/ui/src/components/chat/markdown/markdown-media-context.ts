@@ -8,7 +8,7 @@ import { refreshRuntimeUrlAuthToken } from '@/lib/runtime-auth';
 import { getRuntimeUrlResolver, type RuntimeUrlQuery } from '@/lib/runtime-url';
 import { isFilePathWithinDirectory } from '@/lib/path-utils';
 import { isMarkdownDocumentReference, resolveMarkdownDocumentReference } from '@/components/views/files/previews/useMarkdownLocalAssets';
-import { getPreparedMarkdownImageUrl, isLocalMarkdownImageSource, loadMessageImageBlob, loadPreparedImageAsDataUrl, prepareLocalMarkdownImages, resolveMarkdownImageSource, resolveWorkspaceMarkdownImageSource, type PreparedMarkdownImage } from './markdownImageAssets';
+import { MAX_MARKDOWN_IMAGE_BYTES, getPreparedMarkdownImageUrl, isLocalMarkdownImageSource, loadMessageImageBlob, loadPreparedImageAsDataUrl, prepareLocalMarkdownImages, resolveMarkdownImageSource, resolveWorkspaceMarkdownImageSource, type PreparedMarkdownImage } from './markdownImageAssets';
 
 export type MarkdownDocumentAssets = {
   filePath: string;
@@ -134,7 +134,7 @@ export class MarkdownMediaOwner {
       const response = await runtimeFetch(path, { query, signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) });
       if (!response.ok) throw new Error(`Image read failed (${response.status})`);
       const blob = await response.blob();
-      if (blob.size > 25 * 1024 * 1024) throw new Error('Image too large for preview');
+      if (blob.size > MAX_MARKDOWN_IMAGE_BYTES) throw new Error('Image too large for preview'); // GeoCode: the limit of the chat's images, for the same maps in a report
       this.check(signal);
       return URL.createObjectURL(blob);
     })();

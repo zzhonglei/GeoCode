@@ -3,7 +3,7 @@ import { readAssetBlob } from '@/lib/runtime-asset';
 import { getRuntimeUrlResolver, type RuntimeUrlResolver } from '@/lib/runtime-url';
 import { isFilePathWithinDirectory, toAbsoluteFilePath } from '@/lib/path-utils';
 
-const MAX_MARKDOWN_IMAGE_BYTES = 50 * 1024 * 1024; // GeoCode: as inspect-image.ts on the server, for maps drawn at print resolution
+export const MAX_MARKDOWN_IMAGE_BYTES = 50 * 1024 * 1024; // GeoCode: as inspect-image.ts on the server, for maps drawn at print resolution
 const MAX_PREPARE_CACHE_ENTRIES = 1024;
 const NON_READY_CACHE_MS = 30_000;
 const SUPPORTED_IMAGE_MIME_TYPES = new Set([
