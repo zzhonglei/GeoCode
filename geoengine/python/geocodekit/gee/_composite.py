@@ -32,7 +32,7 @@ def composite(images, region, dates=None, method=None, mask=True):
     """Composites the images gee.images found into one ee.Image, with their clouds masked.
 
     Args:
-        images: the ee.ImageCollection gee.images returned.
+        images: an ee.ImageCollection of images gee.images found.
         region: an ee.Geometry, or an ee.Feature or ee.FeatureCollection for its geometry.
         dates: keeps only the images of these days ("2024-06-07") or acquisitions ("2024-06-07 Sentinel-2B R108"),
             one or a list.

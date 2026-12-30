@@ -51,8 +51,8 @@ def inspect(data, region, dates=None, scale=None, by=None):
     """Prints a table of what images, or an image, hold over the region, and returns the table's rows.
 
     Args:
-        data: the ee.ImageCollection gee.images returned, or an ee.Image, such as a composite or what is computed
-            from one.
+        data: an ee.ImageCollection of images gee.images found, or an ee.Image, such as a composite or what is
+            computed from one.
         region: an ee.Geometry, or an ee.Feature or ee.FeatureCollection for its geometry.
         dates: of images, looks only at those of these days ("2024-06-07") or acquisitions ("2024-06-07 Sentinel-2B
             R108"), one or a list.

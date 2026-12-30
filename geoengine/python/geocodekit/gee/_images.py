@@ -33,8 +33,8 @@ def images(collection, region, start, end, **masking):
         **masking: geedim's cloud masking arguments, such as score=0.5.
 
     Returns:
-        The images as an ee.ImageCollection, with their clouds marked but not masked: gee.composite masks them, and
-        .gd.maskClouds() masks them for other uses, before any merge.
+        The images as an ee.ImageCollection, their clouds marked in the band CLOUDLESS_MASK and not masked:
+        gee.composite masks them.
     """
     with _tool.stage("Finding images of %s" % (collection if isinstance(collection, str) else "the collection")):
         _run.geedim()
