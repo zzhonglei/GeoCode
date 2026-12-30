@@ -1,5 +1,4 @@
-// Commands for other hosts, SSH, dev-server tunnels, isolated spaces, LAN addresses, OpenChamber updates and extension
-// installs.
+// Commands for other hosts, SSH, dev-server tunnels, isolated spaces, LAN addresses and OpenChamber updates.
 export const CLOSED_COMMANDS = new Set([
   'desktop_hosts_set',
   'desktop_host_probe',
@@ -31,7 +30,8 @@ export const CLOSED_COMMANDS = new Set([
   'desktop_ssh_logs',
   'desktop_ssh_logs_clear',
   'desktop_open_in_app_over_ssh',
-  'desktop_take_pending_extension_installs',
+  // desktop_take_pending_extension_installs stays: the interface reads it at start, and with extension links refused in
+  // handleDeepLinks it only reports none.
 ]);
 
 export const assertDesktopCommandOpen = (command) => {
