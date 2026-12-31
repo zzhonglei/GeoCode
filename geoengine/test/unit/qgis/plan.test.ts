@@ -133,7 +133,7 @@ test("an output that would overwrite takes the first free name, a folder holding
       gpkg.slots.map((slot) => slot.file),
       [at("in.shp"), at("out_2.gpkg")],
     )
-    assert.deepEqual(gpkg.claimed, [at("out_2.gpkg").toLowerCase()])
+    assert.ok(gpkg.claimed.includes(at("out_2.gpkg").toLowerCase()))
 
     // A Shapefile is taken by any one of its files.
     const shp = await number({ algorithm: "native:buffer", parameters: { OUTPUT: "roads.shp" } }, [at("roads.shp")])
@@ -173,6 +173,17 @@ test("an output that would overwrite takes the first free name, a folder holding
       new Set([`${at("new.gpkg").toLowerCase()}|t`]),
     )
     assert.equal(adding.slots[0]!.file, at("new_1.gpkg"))
+    // Guards against two runs sharing a .prj, whichever comes first: one that fails takes the other's away, and one that
+    // ends later puts its own coordinate system there.
+    for (const [first, second, free] of [
+      ["plot.shp", "plot.asc", "plot_1.asc"],
+      ["plot.asc", "plot.shp", "plot_1.shp"],
+    ] as const) {
+      const buffered = (OUTPUT: string) => ({ algorithm: "native:buffer", parameters: { OUTPUT } })
+      const { claimed } = await number(buffered(first), [at(first)])
+      const beside = await number(buffered(second), [at(second)], new Set(claimed))
+      assert.equal(beside.slots[0]!.file, at(free))
+    }
 
     // Guards against a rerun writing into the folder of the last, over its files and among them.
     const tiles = { algorithm: "native:tilesxyzdirectory", parameters: { OUTPUT_DIRECTORY: "tiles" } }

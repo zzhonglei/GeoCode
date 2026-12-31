@@ -206,18 +206,21 @@ export const number = async (
     }
     let chosen = slot.file
     for (let count = 1; await occupied(chosen, taken); count++) chosen = sibling(slot.file, count)
-    taken.add(chosen.toLowerCase())
+    for (const key of fileKeys(chosen)) taken.add(key)
     slots.push({ ...slot, file: chosen })
   }
   return { slots, claimed: claims(slots) }
 }
 
-/** The names a run's outputs hold while it runs: their files and folders, or the tables they add to a GeoPackage. */
+/**
+ * The names a run's outputs hold while it runs: their files with those beside them, their folders, or the tables they
+ * add to a GeoPackage.
+ */
 export const claims = (found: readonly Slot[]) =>
   found.flatMap((slot) => {
     if (slot.parameter.type === "folderDestination") return [slot.file.toLowerCase()]
     if (!renamable(slot)) return []
-    if (!slot.before.startsWith("ogr:")) return [slot.file.toLowerCase()]
+    if (!slot.before.startsWith("ogr:")) return fileKeys(slot.file)
     return [tableKey(slot.file, tableOf(slot).name)]
   })
 
@@ -631,6 +634,11 @@ function renamable(slot: Slot) {
   return slot.parameter.destination && slot.parameter.type !== "folderDestination"
 }
 
+/** All that writing a file makes, so that no two runs share a part, as a grid and a Shapefile of one name do a .prj. */
+function fileKeys(file: string) {
+  return made(file).map((part) => part.toLowerCase())
+}
+
 function tableKey(file: string, table: string) {
   return `${file.toLowerCase()}|${table.toLowerCase()}`
 }
@@ -682,14 +690,15 @@ function escaped(text: string, quote: "'" | '"') {
 }
 
 /**
- * Taken by a file there, one of a Shapefile's or SQLite's beside it too, or by a checked run writing it or adding a
- * table to it.
+ * Taken by a file there, one of a Shapefile's or SQLite's beside it too, or by a checked run writing any of these or
+ * adding a table to it.
  */
 async function occupied(file: string, taken: ReadonlySet<string>) {
-  const key = file.toLowerCase()
-  if (taken.has(key) || [...taken].some((name) => name.startsWith(`${key}|`))) return true
+  const keys = fileKeys(file)
+  const tables = `${file.toLowerCase()}|`
+  if (keys.some((key) => taken.has(key)) || [...taken].some((name) => name.startsWith(tables))) return true
   const names = new Set((await listed(path.dirname(file))).map((name) => name.toLowerCase()))
-  return made(file).some((part) => names.has(path.basename(part).toLowerCase()))
+  return keys.some((key) => names.has(path.basename(key)))
 }
 
 async function filled(folder: string, taken: ReadonlySet<string>) {
