@@ -250,9 +250,6 @@ GET /api/experimental/automation/{automationID}
 POST /api/experimental/automation/{automationID}/pause
 POST /api/experimental/automation/{automationID}/resume
 GET /api/experimental/blob/{id}
-GET /api/experimental/browser/tunnel
-GET /api/experimental/client-mcp
-POST /api/experimental/client-mcp/token
 PATCH /api/experimental/config
 GET /api/experimental/flag
 DELETE /api/experimental/fs/watch
@@ -291,11 +288,6 @@ GET /api/experimental/session/{sessionID}/terminal
 GET /api/experimental/session/{sessionID}/terminal/read
 POST /api/experimental/session/{sessionID}/wait
 GET /api/experimental/skill/{skillID}/file/*
-POST /api/experimental/space/reset
-POST /api/experimental/space/subscribe
-POST /api/experimental/space/sync
-POST /api/experimental/space/unsubscribe
-POST /api/experimental/space/write
 GET /api/experimental/usage/limits
 GET /api/experimental/voice/models
 POST /api/experimental/voice/session
