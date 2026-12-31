@@ -729,7 +729,7 @@ describe("GeoCode: qgisrun", () => {
       const table = "ogr:dbname='roads.gpkg' table=\"buffered\""
       const folder = path.join(PROJECT, "tiles_1")
       const outputs = [
-        { name: "OUTPUT", value: table, files: [], folder: false },
+        { name: "OUTPUT", value: table, files: [path.join(PROJECT, "roads.gpkg")], folder: false },
         { name: "OUTPUT_DIRECTORY", value: "tiles", files: [folder], folder: true },
       ]
       engine({
@@ -759,16 +759,29 @@ describe("GeoCode: qgisrun", () => {
   it.effect("names the outputs of a run GeoEngine ended under, and none of one that never began", () =>
     Effect.gen(function* () {
       reset()
-      const lost = JSON.stringify({ type: "result", ok: false, error: { code: "cancelled", message: "shutting down" } })
+      const ended = (error: object) => JSON.stringify({ type: "result", ok: false, error })
+      const lost = ended({ code: "unavailable", message: "GeoEngine has stopped." })
       const registry = yield* Tool.Service
-      engine({ run: () => [progress({ begun: true }), lost] })
-      const begun = yield* executeTool(registry, runs({ algorithm: "native:buffer", parameters: {} }))
       const output = path.join(PROJECT, "out_1.gpkg")
+      const table = "ogr:dbname='roads.gpkg' table=\"buffered_1\""
+      const outputs = [
+        { name: "OUTPUT", value: output, files: [output], folder: false },
+        { name: "ADDED", value: table, files: [path.join(PROJECT, "roads.gpkg")], folder: false },
+      ]
+      engine({ prepare: { plan: plan({ outputs }) }, run: () => [progress({ begun: true }), lost] })
+      const begun = yield* executeTool(registry, runs({ algorithm: "native:buffer", parameters: {} }))
       expect(begun).toMatchObject({
         status: "completed",
-        content: [{ text: expect.stringContaining(`These outputs may be incomplete:\n- ${output}`) }],
+        content: [{ text: expect.stringContaining(`These outputs may be incomplete:\n- ${output}\n- ${table}`) }],
         metadata: { outcome: "crashed" },
       })
+      // As the app quits, GeoEngine still tells what it could not remove.
+      const ending = "Stopped after 9 s because GeoCode quit.\nThese outputs may be incomplete:\n- roads.gpkg (table t)"
+      const quit = ended({ code: "cancelled", message: "the run was cancelled", details: { ending } })
+      engine({ run: () => [progress({ begun: true }), quit] })
+      const stopped = yield* executeTool(registry, runs({ algorithm: "native:buffer", parameters: {} }))
+      expect(stopped.content?.[0]).toMatchObject({ text: expect.stringContaining(ending) })
+      expect(stopped.metadata).toMatchObject({ outcome: "stopped", ending })
       engine({ run: () => [lost] })
       const never = yield* executeTool(registry, runs({ algorithm: "native:buffer", parameters: {} }))
       expect(never.status).toBe("error")
