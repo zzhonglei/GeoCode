@@ -186,6 +186,7 @@ describe("GeoCode: the OSM tools' rows", () => {
         },
         { filter: 'healthcare=centre', why: 'deprecated', total: 0, nodes: 0, ways: 0, relations: 0, preset: 'Clinic' },
       ],
+      uncounted: [],
     });
     expect(term.groups).toEqual([
       {
@@ -204,6 +205,7 @@ describe("GeoCode: the OSM tools' rows", () => {
         { filter: 'amenity', total: 612, nodes: 0, ways: 0, relations: 0 },
         { filter: 'shop', total: 498, nodes: 0, ways: 0, relations: 0 },
       ],
+      uncounted: [],
       together: { total: 1000, nodes: 0, ways: 0, relations: 0 },
       remark: null,
     });

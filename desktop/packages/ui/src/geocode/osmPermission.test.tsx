@@ -5,6 +5,7 @@ import { describeSavePatterns } from '@/components/chat/permissionSummary';
 import type { Metadata, Part } from '@/lib/opencode/model';
 import type { PermissionRequest } from '@/types/permission';
 
+import { osmAsking } from './geoAsking';
 import { geoCardText } from './geoTools';
 import { OsmPermissionBody } from './OsmPermission';
 import { osmArea, osmNames } from './osmView';
@@ -20,7 +21,15 @@ const asking = (action: string, metadata: Metadata): PermissionRequest => ({
 });
 
 const card = (permission: PermissionRequest, names: Readonly<Record<string, string>> = {}) =>
-  renderToStaticMarkup(<OsmPermissionBody permission={permission} names={names} locale="en" home={HOME} />);
+  renderToStaticMarkup(
+    <OsmPermissionBody
+      action={permission.action}
+      call={osmAsking(permission.action).parse(permission.metadata)}
+      names={names}
+      locale="en"
+      home={HOME}
+    />,
+  );
 
 const searched = (status: 'running' | 'completed', candidates: Metadata[]): Part => ({
   id: `call_${status}`,
@@ -31,8 +40,8 @@ const searched = (status: 'running' | 'completed', candidates: Metadata[]): Part
   tool: 'osmsearch',
   state:
     status === 'running'
-      ? { status, input: {}, metadata: { found: { candidates } }, time: { start: 1 } }
-      : { status, input: {}, output: '', metadata: { found: { candidates } }, time: { start: 1, end: 2 } },
+      ? { status, input: {}, metadata: { found: { candidates, incomplete: false } }, time: { start: 1 } }
+      : { status, input: {}, output: '', metadata: { found: { candidates, incomplete: false } }, time: { start: 1, end: 2 } },
 });
 
 describe("GeoCode: the OSM tools' permission cards", () => {
