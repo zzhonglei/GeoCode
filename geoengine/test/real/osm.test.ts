@@ -43,7 +43,7 @@ const read = (file: string) => {
     "    rows = json.loads(frame.drop(columns='geometry').to_json(orient='records', force_ascii=False))",
     "    out[name] = {'crs': frame.crs.to_string(), 'rows': rows, 'wkt': [shape.wkt for shape in frame.geometry]}",
     "out['descriptions'] = [row[0] for row in sqlite3.connect(path).execute('select description from gpkg_contents')]",
-    "print(json.dumps(out, ensure_ascii=False))",
+    "print(json.dumps(out))",
   ].join("\n")
   return JSON.parse(execFileSync(base, ["-I", "-B", "-c", script, file], { encoding: "utf-8" })) as {
     points: Layer
