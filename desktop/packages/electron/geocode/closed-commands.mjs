@@ -1,4 +1,92 @@
-// Commands for other hosts, SSH, dev-server tunnels, isolated spaces, LAN addresses and OpenChamber updates.
+// The commands the interface may ask of the main process. One upstream adds is refused, and the tests name it, until it
+// is listed here as open or closed.
+export const OPEN_COMMANDS = new Set([
+  'desktop_restart',
+  'desktop_collect_local_diagnostics',
+  'desktop_set_close_tab_target',
+  'desktop_pick_theme_file',
+  'desktop_start_window_drag',
+  'desktop_focus_window',
+  'desktop_is_window_fullscreen',
+  'desktop_set_window_title',
+  'desktop_managed_opencode_compatible',
+  'desktop_get_app_version',
+  'desktop_get_launch_at_login',
+  'desktop_set_launch_at_login',
+  'desktop_get_minimize_to_tray',
+  'desktop_set_minimize_to_tray',
+  'desktop_get_keep_awake',
+  'desktop_set_keep_awake',
+  'desktop_get_mini_chat_global_shortcut',
+  'desktop_set_mini_chat_global_shortcut',
+  'desktop_get_quake_mode',
+  'desktop_set_quake_mode_enabled',
+  'desktop_set_quake_mode_shortcut',
+  'desktop_set_quake_mode_height',
+  'desktop_browser_set_color_scheme',
+  'desktop_browser_keep_page_focused',
+  'desktop_browser_agent_action',
+  'desktop_browser_drive',
+  'desktop_browser_stage_upload',
+  'desktop_browser_fetch_favicon',
+  'desktop_browser_clear_data',
+  'desktop_browser_capture_page',
+  'desktop_capture_page_rect',
+  'desktop_save_markdown_file',
+  'desktop_read_file',
+  'desktop_notify',
+  'desktop_set_window_runtime_key',
+  'desktop_clear_session_notifications',
+  'desktop_clipboard_read_selection',
+  'desktop_clipboard_write_selection',
+  'desktop_tray_actions_ready',
+  'desktop_tray_update',
+  'desktop_clear_cache',
+  'desktop_open_path',
+  'desktop_open_external_url',
+  'desktop_reveal_path',
+  'desktop_open_in_app',
+  'desktop_open_file_in_app',
+  'desktop_filter_installed_apps',
+  'desktop_fetch_app_icons',
+  'desktop_get_installed_apps',
+  'desktop_hosts_get',
+  'desktop_local_client_token_get',
+  'desktop_install_id_get',
+  'desktop_set_window_theme',
+  // Every window reads it at start, and with the updater never started it only reports idle.
+  'desktop_get_idle_update',
+  'desktop_new_window',
+  'desktop_open_session_mini_chat_window',
+  'desktop_open_draft_mini_chat_window',
+  'desktop_set_window_pinned',
+  'desktop_get_window_pinned',
+  'desktop_take_pending_host_actions',
+  // The interface reads it at start, and with extension links refused in handleDeepLinks it only reports none.
+  'desktop_take_pending_extension_installs',
+  'desktop_take_pending_tracker_item',
+  'desktop_take_pending_session_links',
+  'desktop_open_host_session',
+  'desktop_open_host_tracker_item',
+  'desktop_focus_main_window',
+  'desktop_close_current_window',
+  'desktop_minimize_current_window',
+  'desktop_toggle_current_window_maximized',
+  'desktop_get_current_window_state',
+  'desktop_set_tray_locale',
+  'desktop_set_locale',
+  'desktop_set_menu_shortcuts',
+  'desktop_show_app_menu',
+  'desktop_browser_auth_respond',
+  'desktop_open_context_window',
+  'desktop_reveal_context_window',
+  'desktop_take_context_window_restore',
+  // GeoCode's own.
+  'geocode_geoengine_failure',
+  'geocode_open_in_qgis',
+]);
+
+// For other hosts, SSH, dev-server tunnels, isolated spaces, LAN addresses and OpenChamber updates.
 export const CLOSED_COMMANDS = new Set([
   'desktop_hosts_set',
   'desktop_host_probe',
@@ -20,7 +108,6 @@ export const CLOSED_COMMANDS = new Set([
   'desktop_set_auto_update',
   'desktop_queue_idle_update',
   'desktop_cancel_idle_update',
-  // desktop_get_idle_update stays: every window reads it at start, and with the updater never started it only reports idle.
   'desktop_ssh_instances_get',
   'desktop_ssh_instances_set',
   'desktop_ssh_import_hosts',
@@ -30,12 +117,10 @@ export const CLOSED_COMMANDS = new Set([
   'desktop_ssh_logs',
   'desktop_ssh_logs_clear',
   'desktop_open_in_app_over_ssh',
-  // desktop_take_pending_extension_installs stays: the interface reads it at start, and with extension links refused in
-  // handleDeepLinks it only reports none.
 ]);
 
 export const assertDesktopCommandOpen = (command) => {
-  if (CLOSED_COMMANDS.has(command)) {
+  if (!OPEN_COMMANDS.has(command)) {
     throw new Error(`${command} is not available in this app`);
   }
 };
