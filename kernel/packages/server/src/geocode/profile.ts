@@ -8,7 +8,6 @@ import { Config } from "@opencode/core/config"
 import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
 import { Watcher } from "@opencode/core/filesystem/watcher"
 import { Flag } from "@opencode/core/flag"
-import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { Location } from "@opencode/core/location"
 import { PushSender } from "@opencode/core/push/sender"
 import { WellKnown } from "@opencode/core/wellknown"
@@ -131,28 +130,12 @@ const noPhoneNotifications = Layer.succeed(
   PushSender.Service.of({ send: () => Effect.void, clear: () => Effect.void, clearSession: () => Effect.void }),
 )
 
-// routes.ts's standard Config options plus `system: false`: no machine-wide directory or MDM preferences.
-const noMachineConfig = (options: ServerOptions) =>
-  Config.configured({
-    project: options.config?.project,
-    claude: options.config?.claude,
-    file: options.config?.file,
-    content: options.config?.content,
-    system: false,
-  })
-
-// routes.ts's InstructionDiscovery options with CLAUDE.md off: neither a directory's CLAUDE.md nor ~/.claude's is read,
-// whatever the environment says.
-const noClaudeInstructions = (options: ServerOptions) =>
-  InstructionDiscovery.configured({
-    project: options.config?.project,
-    claude: false,
-  })
+// The options routes.ts gives Config plus `system: false`: no machine-wide directory or MDM preferences.
+const noMachineConfig = (options: ServerOptions) => Config.configured({ ...options.config, system: false })
 
 export function replacements(options: ServerOptions): LayerNode.Replacements {
   return [
     Config.node.replace(noMachineConfig(options)),
-    InstructionDiscovery.node.replace(noClaudeInstructions(options)),
     ConfigPluginSource.node.replace(managedPlugins(options.config?.file)),
     Flag.node.replace(globalFlags(options.config?.file)),
     WellKnown.node.replace(noRemoteConfig),
