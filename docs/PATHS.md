@@ -249,7 +249,6 @@ GeoCode 写文件多是先写旁边的临时文件、再改名替换,有的另�
 | `desktop/speech-models/` | `.downloads/`、`.staging-*` | 下载语音模型的中间文件 |
 | 数据目录的 `log/` | `geocode.log.trim/` | 截短日志时的锁,每次启动与每小时建立又删掉 |
 | 数据目录的 `snapshot/` | `*.init-*`、`index.geocode-*`、`geocode-pack.lock`、`geocode.gitconfig.*` | 建立与更新检查点仓库时的中间文件;`index.geocode-*` 与过时的 `geocode-pack.lock` 下次自动清掉,其余的不会 |
-| 数据目录的 `skill-store/` | `.installed-<编号>.json` | 安装、更新或卸载技能时暂存的版本记录,替换正式记录之前中断可能留下 |
 | 数据目录的 `skill-store/` | `.download-<技能>/`、`.old-<技能>/` | 安装或更新技能时下载到一半的文件,与换下来、因文件被占用而没删掉的旧版本;下次安装或卸载同一个技能时清掉 |
 | `python/` | `.unpack-<随机名>/`、`activate.*`、`.writing-<随机名>` | 安装环境与重写 `base` 里的文件时的中间文件,下次启动时清掉 |
 | 缓存目录的 `npm/`、`bin/` | `.staging-*`;`ripgrep-*`;`geocode-pty/` 下的 `geocode-pty.<进程号>.<随机串>.tmp` | 安装 npm 包、下载 ripgrep 与解出 geocode-pty 时的中间文件,其中 `.staging-*` 过时后自动清掉 |
