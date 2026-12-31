@@ -9,7 +9,7 @@ import { start as engineStart, pythonReady, type Response } from "./engine.ts"
  * A file in the stubs' "flags" folder that makes them behave as the named environment does: "adc" has no credentials of
  * Earth Engine's own but Google Cloud's default ones; "signed-in-again" has credentials of another sign-in;
  * "disabled-since" refuses a computation, as of a project whose API was disabled after Earth Engine was last
- * initialized with it.
+ * initialized with it; "export-fails" fails an export as it runs.
  */
 export type Flag =
   | "signed-out"
@@ -18,6 +18,7 @@ export type Flag =
   | "revoked"
   | "disabled-since"
   | "offline-refresh"
+  | "export-fails"
 
 /**
  * Stand in for earthengine-api and what the check imports with it, so the real scripts run without a network: a
@@ -265,19 +266,23 @@ def deleteAsset(path):
 
 
 def export(element, description, path, kind):
-    """Starts an export, which finishes as it starts."""
+    """Starts an export, which finishes as it starts, or fails when the flag says so."""
     store = _store()
+    failed = flags.raised("export-fails")
     number = len(store["operations"])
     created = "2026-10-08T10:%02d:00Z" % number
     operation = {
         "name": "projects/majestic/operations/OP%d" % number,
-        "metadata": {"description": description, "state": "SUCCEEDED", "createTime": created, "updateTime": created, "progress": 0.5},
+        "metadata": {"description": description, "state": "FAILED" if failed else "SUCCEEDED", "createTime": created, "updateTime": created, "progress": 0.5},
         "done": True,
         "path": path,
         "kind": kind,
         "properties": element.properties,
     }
-    _saved(store, operation)
+    if failed:
+        operation["error"] = {"message": "User memory limit exceeded."}
+    else:
+        _saved(store, operation)
     store["operations"].append(operation)
     _write(store)
     return "OP%d" % number, operation["name"]

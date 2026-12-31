@@ -3,7 +3,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
 import { python3 } from "../../support/common.ts"
-import { SPACE, project, start, result } from "../../support/gee.ts"
+import { SPACE, project, raise, start, result } from "../../support/gee.ts"
 
 /** Writes the user's assets the stubbed earthengine-api lists, with no exports yet. */
 const holding = (directory: string, assets: readonly object[]) =>
@@ -210,6 +210,24 @@ test("gee.upload saves over what its name holds only when told to replace", { sk
       "finished",
     )
     assert.deepEqual(exported(await stored(engine.directory)), ["area", "boundary", "boundary"])
+  } finally {
+    await engine.stop()
+  }
+})
+
+// Guards against a run told as having gone well though its table was not saved: the script goes on with the file's own
+// features, so only the wait as the run ends finds the export failed.
+test("a run whose upload fails is a failed run, which keeps what the script printed", { skip: !python3 }, async () => {
+  const engine = await start("majestic")
+  try {
+    assert.equal((await engine.settled()).status, "ready")
+    await holding(engine.directory, [])
+    await raise(engine.directory, "export-fails")
+    const done = result(await engine.response(engine.send({ script: uploading, cwd: engine.directory })))
+    assert.equal(done.outcome, "failed", done.output)
+    assert.match(done.output, /^FeatureCollection area$/m)
+    // Earth Engine's own words, as the stub's failed export has them.
+    assert.match(done.output, /User memory limit exceeded/)
   } finally {
     await engine.stop()
   }
