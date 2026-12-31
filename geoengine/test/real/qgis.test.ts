@@ -150,7 +150,8 @@ for (const app of apps) {
       const cells = at("cells.v2.gpkg")
       await step("qgis.run", { ...centroids, parameters: { ...centroids.parameters, OUTPUT: cells } })
       const adding = { ...centroids, parameters: { ...centroids.parameters, OUTPUT: `ogr:dbname='${cells}' (geom)` } }
-      const added = (await step("qgis.prepare", { ...adding, files: [at("cells.geojson"), cells] })).plan
+      const { files } = await step("qgis.locate", adding)
+      const added = (await step("qgis.prepare", { ...adding, files })).plan
       await step("qgis.run", { algorithm: adding.algorithm, parameters: added.parameters })
       const layers = query(cells, "SELECT table_name FROM gpkg_contents ORDER BY table_name")
       assert.deepEqual(layers, ["cells", "cells_1"])
