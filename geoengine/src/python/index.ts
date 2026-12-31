@@ -79,6 +79,12 @@ _LOOPBACK = ("localhost", "127.0.0.1", "::1", "[::1]")
 
 _WINDOWS = sys.platform == "win32"
 
+# On Windows GDAL takes for UTF-8 what the C runtime gives it in the system's code page, so it loses the paths in its
+# variables where they are not ASCII, as under a Chinese user name.
+_MISREAD = _WINDOWS and not sys.base_prefix.isascii()
+
+_REMOVED = ["PROJ_DATA", "PROJ_LIB"] if _MISREAD else []
+
 
 def _library():
     return os.path.join(sys.base_prefix, "Library") if _WINDOWS else sys.base_prefix
@@ -87,7 +93,7 @@ def _library():
 def _variables():
     base = sys.base_prefix
     library = _library()
-    return {
+    variables = {
         "GDAL_DATA": os.path.join(library, "share", "gdal"),
         "GDAL_DRIVER_PATH": os.path.join(library, "lib", "gdalplugins"),
         "PROJ_DATA": os.path.join(library, "share", "proj"),
@@ -98,6 +104,11 @@ def _variables():
         # A file that is never there, read in place of the user's ~/.gdal/gdalrc.
         "GDAL_CONFIG_FILE": os.path.join(base, "gdalrc"),
     }
+    # GDAL would send PROJ to the lost path, and without PROJ's database it writes a wrong CRS, or none, with no error.
+    # Not sent anywhere, PROJ finds the database from where its own library is.
+    for name in _REMOVED:
+        variables.pop(name, None)
+    return variables
 
 
 # OpenSSL on Windows finds no certificates of its own; the user's, when given, are kept.
@@ -123,6 +134,8 @@ def _folders():
 
 
 def _set_variables():
+    for name in _REMOVED:
+        os.environ.pop(name, None)
     os.environ.update(_variables())
     for name, value in _certificates().items():
         if not os.environ.get(name):
@@ -151,7 +164,7 @@ def shell(environment):
         "path": [scripts] + _folders(),
         "set": variables,
         "fallback": _certificates(),
-        "remove": ["PYTHONPATH", "PYTHONHOME"],
+        "remove": ["PYTHONPATH", "PYTHONHOME"] + _REMOVED,
     }
 
 
@@ -192,25 +205,23 @@ def _sessions_read_variables(client):
     session.__init__ = __init__
 
 
-# The Windows runtime can hand GDAL paths in the local code page, while GDAL expects UTF-8. Pass them through
-# its Python binding before the first client registers drivers. Leave unrelated Python programs free of GDAL.
-_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if (
-    _WINDOWS and not sys.base_prefix.isascii()
-) else set()
-
-
 # By module, once it has run: neither is imported here, which would slow every start.
 _ADJUSTED = {"urllib.request": _proxies_from_variables, "aiohttp.client": _sessions_read_variables}
+
+
+# The modules GDAL is first loaded by, which are to have the paths it would lose given to it by its own binding instead,
+# before it registers its drivers.
+_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if _MISREAD else set()
 
 
 class _Adjusting:
     def find_spec(self, name, path=None, target=None):
         if name in _GDAL_CLIENTS:
+            _GDAL_CLIENTS.clear()
             from osgeo import _gdal
 
-            for key, value in _variables().items():
-                _gdal.SetConfigOption(key, value)
-            _GDAL_CLIENTS.clear()
+            for option, value in {**_variables(), "SSL_CERT_FILE": os.environ["SSL_CERT_FILE"]}.items():
+                _gdal.SetConfigOption(option, value)
         adjust = _ADJUSTED.get(name)
         if adjust is None:
             return None

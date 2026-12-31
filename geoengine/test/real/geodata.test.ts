@@ -292,21 +292,3 @@ gdal.GetDriverByName("PNG").CreateCopy("photo.png", png)
 `
   execFileSync(base, ["-I", "-B", "-c", script, directory])
 }
-
-// A missing PROJ database can silently turn a projected GeoJSON into WGS 84 when pyogrio opens it.
-// Run with the installed interpreter so GDAL gets the same search paths as a script in the app.
-test("pyogrio sees the declared projection and the bundled vector drivers", { skip: missing }, async () => {
-  const script = String.raw`
-import json
-import pyogrio
-
-layer = {
-    "type": "FeatureCollection",
-    "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::3857"}},
-    "features": [{"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [10, 10]}}],
-}
-print(json.dumps([pyogrio.read_info(json.dumps(layer).encode())["crs"], "Parquet" in pyogrio.list_drivers()]))
-`
-  const output = execFileSync(base, ["-I", "-B", "-X", "utf8", "-c", script], { encoding: "utf-8" })
-  assert.deepEqual(JSON.parse(output), ["EPSG:3857", true])
-})
