@@ -371,6 +371,13 @@ export const taken = async (found: readonly Slot[]) => {
 export const contested = (found: readonly Slot[], running: ReadonlySet<string>) =>
   databases(found).find((slot) => running.has(slot.file.toLowerCase()))?.file
 
+/**
+ * The first output another run is writing, given the names those hold: that run adds a table to the GeoPackage this one
+ * would write over, or was given the same name once this one's hold on it had lapsed.
+ */
+export const overtaken = (found: readonly Slot[], running: ReadonlySet<string>) =>
+  found.find((slot) => claims([slot]).some((key) => holds(running, key)))?.file
+
 export const beingWritten = (file: string) =>
   `Another run is writing ${file}, so nothing was run. Run it again once that run has ended.`
 
@@ -643,6 +650,11 @@ function tableKey(file: string, table: string) {
   return `${file.toLowerCase()}|${table.toLowerCase()}`
 }
 
+/** Whether a name is among those held, or a table of the GeoPackage it names is. */
+function holds(held: ReadonlySet<string>, key: string) {
+  return held.has(key) || [...held].some((name) => name.startsWith(`${key}|`))
+}
+
 /**
  * The table an `ogr:` connection adds, named before the file or after it, or else the one QGIS names after the file;
  * with the slot that adds it under another name.
@@ -695,8 +707,7 @@ function escaped(text: string, quote: "'" | '"') {
  */
 async function occupied(file: string, taken: ReadonlySet<string>) {
   const keys = fileKeys(file)
-  const tables = `${file.toLowerCase()}|`
-  if (keys.some((key) => taken.has(key)) || [...taken].some((name) => name.startsWith(tables))) return true
+  if (keys.some((key) => holds(taken, key))) return true
   const names = new Set((await listed(path.dirname(file))).map((name) => name.toLowerCase()))
   return keys.some((key) => names.has(path.basename(key)))
 }

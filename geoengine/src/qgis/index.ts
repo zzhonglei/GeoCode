@@ -495,10 +495,17 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         return yield* new Engine.Failure({ code: "invalid-params", message: located.text })
       }
       // Else what it adds is lost with the other's file, written over, or removed if that run fails.
-      const running = [...reservations].flatMap(([key, lapses]) => (lapses === Number.POSITIVE_INFINITY ? [key] : []))
-      const contested = Plan.contested(located.slots, new Set(running))
+      const running = new Set(
+        [...reservations].flatMap(([key, lapses]) => (lapses === Number.POSITIVE_INFINITY ? [key] : [])),
+      )
+      const contested = Plan.contested(located.slots, running)
       if (contested !== undefined) {
         return yield* new Engine.Failure({ code: "taken", message: Plan.beingWritten(contested) })
+      }
+      // Asked before it holds its names: refused after, it would let go of the other run's.
+      const overtaken = Plan.overtaken(located.slots, running)
+      if (overtaken !== undefined) {
+        return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(overtaken) })
       }
       // The names it holds are kept while it runs, however long, and let go however it ends, refused here included.
       const claims = Plan.claims(located.slots)

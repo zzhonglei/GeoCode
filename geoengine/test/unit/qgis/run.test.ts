@@ -3,6 +3,7 @@ import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { test } from "node:test"
+import { until } from "../../support/common.ts"
 import { darwin, fakeApp, mark, READY, CATALOG, fake, start } from "../../support/qgis.ts"
 
 test(
@@ -123,3 +124,55 @@ test("a checked run holds the new names of its outputs until it ends", { skip: !
     await fs.rm(directory, { recursive: true, force: true })
   }
 })
+
+// Guards against a table a run added being lost with both runs told as done: another run, planned while the GeoPackage
+// was not there yet, writes the whole of it over.
+test(
+  "of a run writing a GeoPackage whole and one adding a table to it, the second to start is refused",
+  { skip: !darwin },
+  async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-qgis-"))
+    try {
+      const at = (name: string) => path.join(directory, name)
+      const there = (name: string) =>
+        fs.access(at(name)).then(
+          () => true,
+          () => false,
+        )
+      const run = `touch '${at("started")}'; while [ -e '${at("started")}' ]; do sleep 0.05; done; ${mark({ type: "result", ok: true, outputs: {} })}`
+      const inspect = mark({ layers: [["point"]], tables: [] })
+      const engine = await start(await fakeApp(directory, { python: fake(READY, run, mark(CATALOG), inspect) }))
+      try {
+        assert.equal((await engine.settled()).status, "ready")
+        const plan = async (OUTPUT: string) => {
+          const parameters = { INPUT: "in.geojson", OUTPUT }
+          const files = [at("in.geojson"), at("new.gpkg")]
+          const response = await engine.request(
+            { algorithm: "native:buffer", parameters, files },
+            10000,
+            "qgis.prepare",
+          )
+          assert.ok(response.ok, JSON.stringify(response))
+          return (response.result as { plan: { parameters: object } }).plan.parameters
+        }
+        const whole = await plan("new.gpkg")
+        const adding = await plan("ogr:dbname='new.gpkg' table=\"added\"")
+        for (const [first, second] of [
+          [adding, whole],
+          [whole, adding],
+        ]) {
+          const running = engine.send({ algorithm: "native:buffer", parameters: first })
+          await until(() => there("started"), 10000, "the first run")
+          const refused = await engine.request({ algorithm: "native:buffer", parameters: second })
+          assert.ok(!refused.ok && refused.error.code === "taken", JSON.stringify(refused))
+          await fs.rm(at("started"))
+          assert.ok((await engine.response(running)).ok)
+        }
+      } finally {
+        await engine.stop()
+      }
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  },
+)

@@ -340,6 +340,18 @@ test("a table is not added to a GeoPackage another run is writing", () => {
   assert.equal(Plan.contested(adding.slots, new Set(["/w/db.gpkg|other", "/w/other.gpkg"])), undefined)
 })
 
+// Guards against two runs writing one output, both told as done with what one of them wrote gone: a name is held for an
+// hour before its run starts, and the user may allow the run later.
+test("a run finds its output being written by a run given the name since", () => {
+  const slots = (OUTPUT: string) => located({ algorithm: "native:buffer", parameters: { OUTPUT } }).slots
+  const overtaken = (output: string, other: string) => Plan.overtaken(slots(output), new Set(Plan.claims(slots(other))))
+  const table = (name: string) => `ogr:dbname='/w/db.gpkg' table="${name}"`
+  assert.equal(overtaken("/w/db.gpkg", "/w/DB.gpkg"), "/w/db.gpkg")
+  assert.equal(overtaken(table("t"), table("T")), "/w/db.gpkg")
+  // Two tables of one GeoPackage can be added side by side.
+  assert.equal(overtaken(table("t"), table("other")), undefined)
+})
+
 // Guards against finding a name inside its own key: a table "t" sits in "table=", a file "db" in "dbname=".
 test("names in an ogr: connection are replaced where they stand, and an unquoted file goes back quoted", async () => {
   const value = 'ogr:dbname=db table="t" (geom)'
