@@ -42,7 +42,8 @@ tool() {
       "$CACHE/$asset" "$(field "$1" "$2" sha256)"
     mkdir -p "$folder"
     case $asset in
-      *.zip) unzip -qo "$CACHE/$asset" -d "$folder" ;;
+      # Windows's own tar, which reads a zip: Git Bash may come without unzip, as on GitHub's runners.
+      *.zip) "$SYSTEMROOT/System32/tar.exe" -xf "$CACHE/$asset" -C "$folder" ;;
       *.tar.gz) tar -xzf "$CACHE/$asset" -C "$folder" ;;
       *) cp "$CACHE/$asset" "$binary" ;;
     esac
