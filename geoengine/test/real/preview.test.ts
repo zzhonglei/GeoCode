@@ -720,15 +720,20 @@ test(
   },
 )
 
-// The new field exists only in the WAL. Ignoring the journal would preserve both files but show a stale layer.
-test("a preview preserves the GeoPackage and its WAL", { skip: missing }, async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "geocode-wal-"))
-  const source = path.join(directory, "source.gpkg")
-  const target = path.join(directory, "edited.gpkg")
-  const wal = target + "-wal"
-  try {
-    fs.copyFileSync(file("shapes.gpkg"), source)
-    const prepare = String.raw`
+// Guards against the preview merging a -wal a crashed program left into the GeoPackage, as GDAL does on closing one it
+// only read: where the file was replaced since, that ruins it. And against leaving the -wal unread to prevent that: the
+// field is in it alone.
+test(
+  "a preview leaves a GeoPackage and the -wal beside it as they are, and shows what is in both",
+  { skip: missing },
+  async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "geocode-wal-"))
+    const source = path.join(directory, "source.gpkg")
+    const target = path.join(directory, "edited.gpkg")
+    const wal = target + "-wal"
+    try {
+      fs.copyFileSync(file("shapes.gpkg"), source)
+      const prepare = String.raw`
 import shutil, sqlite3, sys
 source, target = sys.argv[1:]
 db = sqlite3.connect(source)
@@ -740,20 +745,19 @@ shutil.copyfile(source, target)
 shutil.copyfile(source + "-wal", target + "-wal")
 db.close()
 `
-    execFileSync(base, ["-I", "-B", "-c", prepare, source, target])
-    const original = fs.readFileSync(target)
-    const journal = fs.readFileSync(wal)
-    const layer = await ask("describe", { path: target, layer: "towns" })
-    assert.equal(layer.kind, "vector")
-    assert.ok(layer.fields?.some((field) => field.name === "population"))
-    assert.ok(fs.existsSync(wal), "the WAL was removed")
-    assert.ok(fs.readFileSync(wal).equals(journal), "the WAL changed")
-    assert.ok(fs.readFileSync(target).equals(original), "the database changed")
-    fs.renameSync(target, target + ".moved")
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true })
-  }
-})
+      execFileSync(base, ["-I", "-B", "-c", prepare, source, target])
+      const original = fs.readFileSync(target)
+      const journal = fs.readFileSync(wal)
+      const layer = await ask("describe", { path: target, layer: "towns" })
+      assert.equal(layer.kind, "vector")
+      assert.ok(layer.fields?.some((field) => field.name === "population"))
+      assert.ok(fs.readFileSync(wal).equals(journal), "the -wal changed")
+      assert.ok(fs.readFileSync(target).equals(original), "the GeoPackage changed")
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  },
+)
 
 // Guards the user's folder: the statistics GDAL writes down once it has computed them are what reading would leave.
 test("the readers leave nothing beside the data", { skip: missing }, () => {

@@ -822,11 +822,7 @@ function execute(
 
   return runtime
     .run({
-      ...python(install, Python.RUN, {
-        algorithm: params.algorithm,
-        parameters: params.parameters,
-        inputs: [...new Set(slots.filter((slot) => !slot.parameter.destination).map((slot) => slot.file))],
-      }),
+      ...python(install, Python.RUN, { algorithm: params.algorithm, parameters: params.parameters }),
       cwd: params.cwd,
       delivery: { mode: "incremental", source: "all", onChunk },
       // The caller ends a run: how long one may take, only GeoAgent can judge.

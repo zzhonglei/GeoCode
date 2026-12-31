@@ -1,10 +1,5 @@
 export * as Python from "./python.ts"
 
-import { Geocodekit } from "../python/geocodekit.ts"
-
-// QGIS uses its own Python, so send it the same standalone GDAL safeguards the bundled readers use.
-export const opening = Geocodekit.PACKAGE.files["geocodekit/_opening.py"]
-
 /** Prefixes every structured line: QGIS and its libraries also write to stdout, so only these lines are parsed. */
 export const MARKER = "__GEOCODE_QGIS__"
 
@@ -251,7 +246,6 @@ finish(
 /** Runs one algorithm, as the request names it. */
 export const RUN =
   prelude +
-  opening +
   String.raw`
 request = json.loads(REQUEST)
 
@@ -321,9 +315,6 @@ def failed(error):
 
 try:
     from qgis.core import QgsMapLayer
-
-    # Keep these until QGIS has closed its providers, including those opened by an external GDAL command.
-    readers = [wal_reader(file) for file in request["inputs"]]
 
     # From here, whatever the process writes is the algorithm's; on each stream, which keep no order between them.
     emit({"type": "begin"})
