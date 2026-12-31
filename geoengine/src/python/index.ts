@@ -83,7 +83,9 @@ _WINDOWS = sys.platform == "win32"
 # variables where they are not ASCII, as under a Chinese user name.
 _MISREAD = _WINDOWS and not sys.base_prefix.isascii()
 
-_REMOVED = ["PROJ_DATA", "PROJ_LIB"] if _MISREAD else []
+# GDAL would send PROJ to a lost path, and without PROJ's database it writes a wrong CRS, or none, with no error. Sent
+# nowhere, PROJ finds the database from where its own library is, and keeps its grids in the user's local folder.
+_REMOVED = ["PROJ_DATA", "PROJ_LIB", "PROJ_USER_WRITABLE_DIRECTORY"] if _MISREAD else []
 
 
 def _library():
@@ -104,16 +106,15 @@ def _variables():
         # A file that is never there, read in place of the user's ~/.gdal/gdalrc.
         "GDAL_CONFIG_FILE": os.path.join(base, "gdalrc"),
     }
-    # GDAL would send PROJ to the lost path, and without PROJ's database it writes a wrong CRS, or none, with no error.
-    # Not sent anywhere, PROJ finds the database from where its own library is.
     for name in _REMOVED:
         variables.pop(name, None)
     return variables
 
 
-# OpenSSL on Windows finds no certificates of its own; the user's, when given, are kept.
+# OpenSSL on Windows finds no certificates of its own; the user's, when given, are kept. Where the path would be misread,
+# none are named: GDAL and PROJ fail on a file they cannot open, and with none, they and Python take Windows's own.
 def _certificates():
-    if not _WINDOWS:
+    if not _WINDOWS or _MISREAD:
         return {}
     return {
         "SSL_CERT_FILE": os.path.join(_library(), "ssl", "cacert.pem"),
@@ -152,7 +153,7 @@ def _set_variables():
 def shell(environment):
     """What a shell needs to run the commands of the working environment at \`environment\` as an activated conda
     environment's: its folders first in PATH, the variables to set, those set only where the user has none, and those
-    to take away, which would lead its Python to other packages."""
+    to take away, which would lead its Python to other packages, or PROJ to a lost path."""
     scripts = os.path.join(environment, "Scripts" if _WINDOWS else "bin")
     variables = _variables()
     # As this Python leaves out the user's site-packages when GeoEngine runs it isolated.
@@ -220,7 +221,7 @@ class _Adjusting:
             _GDAL_CLIENTS.clear()
             from osgeo import _gdal
 
-            for option, value in {**_variables(), "SSL_CERT_FILE": os.environ["SSL_CERT_FILE"]}.items():
+            for option, value in _variables().items():
                 _gdal.SetConfigOption(option, value)
         adjust = _ADJUSTED.get(name)
         if adjust is None:

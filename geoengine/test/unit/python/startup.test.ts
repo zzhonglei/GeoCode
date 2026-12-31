@@ -216,7 +216,7 @@ test(
 // Guards against GDAL losing its data, its plugins and PROJ's database under a home that is not ASCII, as with a Chinese
 // user name: it then writes a wrong CRS, or none, with no error, and only on such a Windows.
 test(
-  "on Windows, where the environment's path is not ASCII, GDAL is given its paths by its binding, and PROJ none",
+  "on Windows, where the environment's path is not ASCII, GDAL is given its paths by its binding, and PROJ and TLS none",
   { skip: unbundled },
   async () => {
     const directory = await temporary()
@@ -248,8 +248,8 @@ test(
                 'startup = {"__name__": "_geocode_environment"}',
                 `exec(open(${JSON.stringify(module)}, encoding="utf-8").read(), startup)`,
                 "from osgeo import _gdal, gdal",
-                'proj = [os.environ.get(name) for name in ("PROJ_DATA", "PROJ_LIB")]',
-                'print(json.dumps({"given": _gdal.given, "proj": proj, "shell": startup["shell"](sys.prefix)}))',
+                'lost = [os.environ.get(name) for name in ("PROJ_DATA", "PROJ_LIB", "SSL_CERT_FILE")]',
+                'print(json.dumps({"given": _gdal.given, "lost": lost, "shell": startup["shell"](sys.prefix)}))',
               ].join("\n"),
             ],
             { encoding: "utf-8", env: { PROJ_DATA: "C:\\the user's", PROJ_LIB: "C:\\the user's" } },
@@ -260,14 +260,14 @@ test(
       const chinese = run(base)
       assert.equal(chinese.given.GDAL_DATA, path.win32.join(library, "share", "gdal"))
       assert.equal(chinese.given.GDAL_DRIVER_PATH, path.win32.join(library, "lib", "gdalplugins"))
-      assert.equal(chinese.given.SSL_CERT_FILE, path.win32.join(library, "ssl", "cacert.pem"))
-      assert.deepEqual(chinese.proj, [null, null])
+      assert.deepEqual(chinese.lost, [null, null, null])
       assert.ok(!("PROJ_DATA" in chinese.given) && !("PROJ_DATA" in chinese.shell.set))
-      assert.deepEqual(chinese.shell.remove.slice(-2), ["PROJ_DATA", "PROJ_LIB"])
+      assert.ok(chinese.shell.remove.includes("PROJ_DATA") && chinese.shell.remove.includes("PROJ_LIB"))
+      assert.deepEqual(chinese.shell.fallback, {})
 
       const ascii = run("C:\\Users\\me\\.local\\share\\geocode\\python\\base")
       assert.deepEqual(ascii.given, {})
-      assert.ok(ascii.proj[0].endsWith("proj") && "PROJ_DATA" in ascii.shell.set)
+      assert.ok(ascii.lost[0].endsWith("proj") && "PROJ_DATA" in ascii.shell.set)
     } finally {
       await fs.rm(directory, { recursive: true, force: true })
     }
