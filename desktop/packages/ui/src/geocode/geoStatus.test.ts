@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 
-import { GEE_FAILURES, GEE_REFUSALS, NO_GEO_STATUSES, pythonGateOf, pythonOverlayOf, QGIS_FAILURES } from './geoStatus';
+import { GEE_FAILURES, GEE_REFUSALS, NO_GEO_STATUSES, pythonGateOf, QGIS_FAILURES } from './geoStatus';
 
 // Guards against a QGIS failure GeoEngine reports that the interface cannot read, which it would show as unrecognized.
 test('GeoCode: the interface knows every QGIS failure GeoEngine reports', () => {
@@ -45,13 +45,4 @@ test('GeoCode: a window waits for the Python environment, and opens once it is r
   const failed = pythonGateOf(python({ status: 'failed', diagnostics: { step: 'install', message: 'pixi-unpack exited with code 1', output: 'disk full' } }), true);
   expect(failed.state === 'failed' && failed.error).toContain('disk full');
   expect(pythonGateOf(python({ status: 'unknown' }), true).state).toBe('failed');
-});
-
-// Guards against upstream's slow-start line taking the note's place as the loading screen fades out, and against the
-// note outliving the preparation while the rest of the start keeps the screen up.
-test('GeoCode: the loading screen keeps its note while it fades out, and only then', () => {
-  const loading = { state: 'preparing', progress: { step: 'warming', done: 12, total: 12 } } as const;
-  expect(pythonOverlayOf(loading, true, undefined)).toEqual({ ready: false, shown: loading });
-  expect(pythonOverlayOf({ state: 'open' }, true, loading)).toEqual({ ready: true, shown: loading });
-  expect(pythonOverlayOf({ state: 'open' }, false, loading)).toEqual({ ready: false, shown: undefined });
 });

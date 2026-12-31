@@ -6,8 +6,6 @@ import os from "node:os"
 import path from "node:path"
 import { test } from "node:test"
 import { Macos } from "../../src/qgis/macos.ts"
-import { Python } from "../../src/qgis/python.ts"
-import { Runtime } from "../../src/runtime.ts"
 import { until, alive } from "../support/common.ts"
 import { darwin, start } from "../support/qgis.ts"
 
@@ -137,6 +135,18 @@ for (const app of apps) {
       assert.ok(Math.abs(areas[0]! / 1.2308e10 - 1) < 0.01, String(areas))
       assert.ok(Math.abs(areas[1]! / areas[0]! - 0.493) < 0.02, String(areas))
 
+      // Guards against a table given no name written over a layer that is there: what QGIS names it only QGIS tells.
+      const centroids = { algorithm: "native:centroids", parameters: { INPUT: at("cells.geojson") } }
+      const cells = at("cells.v2.gpkg")
+      await step("qgis.run", { ...centroids, parameters: { ...centroids.parameters, OUTPUT: cells } })
+      const adding = { ...centroids, parameters: { ...centroids.parameters, OUTPUT: `ogr:dbname='${cells}' (geom)` } }
+      const added = (await step("qgis.prepare", { ...adding, files: [at("cells.geojson"), cells] })).plan
+      await step("qgis.run", { algorithm: adding.algorithm, parameters: added.parameters })
+      const layers = execFileSync("sqlite3", [cells, "SELECT table_name FROM gpkg_contents ORDER BY table_name"], {
+        encoding: "utf-8",
+      })
+      assert.deepEqual(layers.trim().split("\n"), ["cells", "cells_1"])
+
       // Guards against QGIS renaming the feedback methods the run script overrides, which would drop every message.
       const buffered = await engine.request(
         {
@@ -261,32 +271,6 @@ for (const app of apps) {
       assert.ok((await doc({ action: "groups" })).includes(` groups, ${state.algorithms} algorithms:\n`))
     } finally {
       await engine.stop()
-    }
-  })
-
-  // Guards against a failed check losing where QGIS's launcher pointed Python, which tells a broken install apart.
-  test(`QGIS at ${app} reports where its launcher pointed Python when a check fails`, async () => {
-    const located = await Macos.locate(app)
-    assert.ok(located.ok)
-    const empty = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-proj-"))
-    try {
-      const output = execFileSync(located.install.interpreter, ["-"], {
-        input: Python.program(Python.PROBE),
-        env: {
-          ...Runtime.base(process.env, process.platform),
-          ...Macos.environment(located.install),
-          PROJ_DATA: empty,
-        },
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "ignore"],
-      })
-      const report = Python.marked(output).at(-1) as { failed: string; environment: Record<string, string> }
-      assert.equal(report.failed, "proj")
-      assert.ok(report.environment.PATH)
-      // Guards against reporting the rest of the environment, which can hold the user's secrets.
-      assert.equal(report.environment.HOME, undefined)
-    } finally {
-      await fs.rm(empty, { recursive: true, force: true })
     }
   })
 

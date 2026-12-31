@@ -1,4 +1,5 @@
 import { closedInGeoCode } from '../../geocode/closed.js'; // GeoCode: see materializeEnabledPlugins
+import { withClosedToolsOff } from '../../geocode/closed-agent-tools.js'; // GeoCode: see materializeEnabledPlugins
 import { appendManagedCommand, appendManagedPermissions, appendManagedPolicies, appendManagedPlugin, appendManagedSkills } from './managed-plugin-config.js';
 import { managedPermissionRules } from '../agent-tool/runtime.js';
 import { isLimitFailoverConfigured } from '../limit-failover/policy.js';
@@ -113,9 +114,9 @@ export const createManagedConfigRuntime = ({
   };
 
   const materializeEnabledPlugins = async () => {
-    const settings = await Promise.resolve(readSettings()).catch(() => null);
+    const settings = withClosedToolsOff(await Promise.resolve(readSettings()).catch(() => null)); // GeoCode: the tools it closes stay off
     const includeControl = settings?.agentControlToolEnabled !== false;
-    const includeSchedule = false; // GeoCode: scheduled tasks are closed (scheduled-tasks/runtime.ts), whatever settings.json says
+    const includeSchedule = settings?.agentScheduleToolEnabled !== false;
     const includeWeb = settings?.agentWebToolEnabled !== false;
     const includeMemory = settings?.agentMemoryToolEnabled !== false; // GeoCode: on by default
     const includeKnowledge = settings?.agentKnowledgeToolEnabled !== false;
@@ -123,11 +124,11 @@ export const createManagedConfigRuntime = ({
     const includeRender = settings?.agentRenderToolEnabled !== false;
     const includeShare = includeRender && isSharingAvailable();
     const includeImage = settings?.agentImageToolEnabled === true;
-    const includeSecret = false; // GeoCode: the secret and workflow tools are closed, whatever settings.json says
+    const includeSecret = settings?.agentSecretToolEnabled !== false;
     const includeUsage = settings?.agentUsageToolEnabled === true;
-    const includeTerminal = false; // GeoCode: see includeSecret
-    const includeActions = false; // GeoCode: the agent does not run the user's project actions, whose output the terminal tool would give
-    const includeWorkflow = false; // GeoCode: see includeSecret
+    const includeTerminal = settings?.agentTerminalToolEnabled === true;
+    const includeActions = settings?.agentActionsToolEnabled === true;
+    const includeWorkflow = settings?.agentWorkflowToolEnabled === true;
 
     const directories = [];
     let permissions: ReturnType<typeof managedPermissionRules> = [];

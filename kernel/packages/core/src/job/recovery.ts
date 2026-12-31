@@ -50,7 +50,6 @@ export const RecoverySchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("geerun"),
     sessionID: SessionSchema.ID,
-    task: Schema.String,
     description: Schema.String,
     /** The call whose tool row the notification ends. */
     callID: Schema.String,

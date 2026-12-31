@@ -92,7 +92,7 @@ export const Plugin = {
         editor.add(QgisDocTool.make(permission))
         editor.add(ReadGeodataTool.make(access))
         editor.add(QgisRunTool.make(permission, access, location))
-        editor.add(GeeRunTool.make(permission, access, location, ctx.storage, jobs, bus, runs))
+        editor.add(GeeRunTool.make(permission, access, location, jobs, bus, runs))
         editor.add(OsmSearchTool.make(permission))
         editor.add(OsmProbeTool.make(permission, access))
         editor.add(OsmGetTools.makeObjects(permission, access, location))

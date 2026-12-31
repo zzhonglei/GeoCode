@@ -1,10 +1,9 @@
-import json
+import warnings
 
 import ee
 
 from geocodekit import _tool
-from geocodekit.gee import _run
-from geocodekit.gee._images import MASKING
+from geocodekit.gee import _images, _run
 
 # geedim's mask bands, which its composite keeps: none is the dataset's.
 MASK_BANDS = [
@@ -21,121 +20,126 @@ MASK_BANDS = [
     "SATURATION_MASK",
     "SHADOW_MASK",
 ]
+# The band a q-mosaic picks each pixel by: how far it lies from cloud, in metres.
+FARTHEST = "GEOCODE_CLOUD_DIST"
+# How far a cloud is looked for around a pixel: this many pixels of the scale the composite is asked for, 5 km at
+# the 60 m geedim measures the distance at, and no farther than geedim's max_cloud_dist, those 5 km unless given.
+REACH = 83
+MOST_DISTANCE = 5000
 
 
-def composite(images, region, dates=None, method=None, mask=True, min_coverage=0.999):
-    """Composites the images as geedim does, masking their clouds as gee.images measured them unless mask is False;
-    "dates" keeps only those of the given days ("2024-06-07") or acquisitions ("2024-06-07 Sentinel-2B R108").
-    "method" is how each pixel is chosen: "q-mosaic", from the image farthest from cloud, the default for a dataset
-    whose clouds can be masked; "mosaic", from the image that covers the region best, the default otherwise; or the
-    "median", "mean", "mode" or "medoid" of the images. Prints the share of the region the composite's first band covers
-    and, of the rest, where no image reaches and where every image is masked, and stops when it covers less than
-    min_coverage of the region's pixels. Returns the composite of the dataset's own bands, not clipped, each band on
-    its grid in the image at the region's centre."""
+def composite(images, region, dates=None, method=None, mask=True):
+    """Composites the images gee.images found into one ee.Image, with their clouds masked.
+
+    Args:
+        images: an ee.ImageCollection of images gee.images found.
+        region: an ee.Geometry, or an ee.Feature or ee.FeatureCollection for its geometry.
+        dates: keeps only the images of these days ("2024-06-07") or acquisitions ("2024-06-07 Sentinel-2B R108"),
+            one or a list.
+        method: how each pixel is chosen. "q-mosaic": from the image farthest from cloud, the default for a dataset
+            whose clouds can be masked. "mosaic": from the image that covers the region best, the default otherwise.
+            "median", "mean", "mode" or "medoid": that of the images.
+        mask: False leaves the clouds unmasked.
+
+    Returns:
+        The composite of the dataset's own bands. It has no bounds: clip it to the region before gee.save,
+        gee.download or gee.to_drive.
+    """
     with _tool.stage("Compositing the images"):
         _run.geedim()
-        if isinstance(dates, str):
-            dates = [dates]
-        chosen = images.filter(ee.Filter.Or(*[picked(entry) for entry in dates])) if dates else images
-        counts = ee.Dictionary(
-            {
-                "masking": chosen.get(MASKING),
-                "images": chosen.size(),
-                "acquisitions": chosen.aggregate_array("acquisition").distinct().size(),
-            }
-        ).getInfo()
-        if not counts["images"]:
-            raise ValueError("None of the images are of %s." % ", ".join(dates))
-        centre = chosen.filterBounds(region.centroid(1))
-        source = ee.Image(ee.Algorithms.If(centre.size().gt(0), centre.first(), chosen.first()))
+        chosen, dates = _images.chosen(images, dates)
+        found = ee.Dictionary({**_images.recorded(chosen), "images": chosen.size()}).getInfo()
+        # Before anything is asked of an image: of none, Earth Engine says only that an image is missing.
+        if not found["images"]:
+            raise ValueError(
+                'None of the images are of %s: "dates" takes the days of acquisitions, as gee.inspect lists them.'
+                % ", ".join(dates)
+                if dates
+                else "The collection has no images."
+            )
+        source = _images.source(chosen, region)
         grid = source.gd.projection()
+        placed = ee.Dictionary({"grid": grid, "scale": grid.nominalScale()}).getInfo()
+        datasets, masking, clouds = _images.told(found)
+        own = chosen.gd
+        if own.id:
+            # A collection of one dataset, as gee.images returns one: geedim tells whether its clouds can be masked,
+            # and marks them again, where a script's own map since left the marks out.
+            datasets, clouds, marked = [own.id], own.cloudSupport, own.addMaskBands(**(masking or {}))
+        else:
+            # A collection Earth Engine made anew, as of a merge, is of no dataset geedim could go by: the marks
+            # gee.images left on the images are all there is.
+            marked = chosen
+        masking = masking or {}
         # The region orders the images by their cover of it, a reduction of each image: only a mosaic, geedim's choice
         # for a collection it cannot mask, depends on the order.
-        ordered = method == "mosaic" or (method is None and not chosen.gd.cloudSupport)
-        made = chosen.gd.composite(
-            method=method, mask=mask, region=region if ordered else None, **json.loads(counts["masking"] or "{}")
-        )
-        bands = made.bandNames().removeAll(MASK_BANDS)
+        ordered = method == "mosaic" or (method is None and not clouds)
+        if clouds and method in (None, "q-mosaic"):
+            made = farthest(marked, mask, masking, datasets)
+        elif own.id:
+            made = own.composite(method=method, mask=mask, region=_images.area(region) if ordered else None, **masking)
+        elif method == "medoid":
+            # geedim tells the bands to compare the images by from the collection's dataset.
+            raise ValueError(
+                'gee.composite makes a "medoid" only of a collection as gee.images returns it, not of a merged one:'
+                " use another method, or composite each collection before merging."
+            )
+        else:
+            with warnings.catch_warnings():
+                # geedim looks the collection up among the public datasets for the scale to measure each image's
+                # cover of the region at: one without a dataset ID is not there, and the cover is measured all the same.
+                warnings.filterwarnings("ignore", "Couldn't find STAC entry", RuntimeWarning)
+                # Masked here, by the images' own marks: geedim masks by the collection's dataset.
+                made = (marked.map(_images.clear) if clouds and mask else marked).gd.composite(
+                    method=method, mask=False, region=_images.area(region) if ordered else None
+                )
+        bands = made.bandNames().removeAll(MASK_BANDS + [FARTHEST])
         # Each band on its own grid in the source image, as Sentinel-2's B11 at 20 m beside B2 at 10 m.
         gridded = bands.map(lambda band: made.select([band]).setDefaultProjection(source.select([band]).projection()))
         made = ee.ImageCollection(gridded).toBands().rename(bands).copyProperties(made, made.propertyNames())
-        made = ee.Image(made)
-
-        # unmask() keeps an image's footprint, so only the maximum, which has none, is unmasked outside every image.
-        reached = chosen.map(lambda image: image.select(0).mask()).max().unmask(0).gt(0)
-        # Where any image has data once masked, which is where every method's composite has it: the composite's own mask
-        # would have Earth Engine make the whole composite to measure it, out of memory over a large region.
-        kept = chosen.gd.maskClouds() if mask else chosen
-        covered = kept.map(lambda image: image.select(0).mask()).max().unmask(0).gt(0)
-        holes = {"none": reached.Not(), "cloud": reached.And(covered.Not())}
-        # At Earth Engine's default tile size, a summer of Sentinel-2 composited by q-mosaic runs out of memory.
-        measure = dict(
-            geometry=region, crs=grid, scale=grid.nominalScale(), bestEffort=True, maxPixels=1e6, tileScale=4
-        )
-        found = ee.Dictionary(
-            {
-                "sums": ee.Image.cat(covered, holes["none"], holes["cloud"], ee.Image(1))
-                .rename(["covered", "none", "cloud", "all"])
-                .reduceRegion(ee.Reducer.sum(), **measure),
-                "grid": grid,
-                "scale": grid.nominalScale(),
-                **{
-                    name: ee.Image.pixelLonLat().updateMask(hole).reduceRegion(ee.Reducer.minMax(), **measure)
-                    for name, hole in holes.items()
-                },
-            }
-        ).getInfo()
-
-        sums = found["sums"]
-        share = {name: sums[name] / sums["all"] for name in ("covered", "none", "cloud")}
-        count = (
-            _run.plural(counts["acquisitions"], "acquisition")
-            if counts["acquisitions"]
-            else _run.plural(counts["images"], "image")
-        )
-        taken = "Composite of " + count
-        left = [name for name in ("none", "cloud") if round(100 * share[name], 2) > 0]
-        said = {"none": "No image reaches", "cloud": "Every image is masked as cloud over"}
-        lines = ["%s %.2f%% of the region%s." % (said[name], 100 * share[name], extent(found[name])) for name in left]
-        if share["covered"] >= min_coverage:
-            crs = found["grid"].get("crs", "a projection without an EPSG code")
-            print(
-                "%s: covers %.2f%% of the region, on %s at %g m." % (taken, 100 * share["covered"], crs, found["scale"])
+        # As gee.images says it, of images it could not tell the dataset of.
+        merged = "" if datasets else ": no dataset ID, as after a merge"
+        unmasked = "" if clouds else "; clouds not masked" + merged
+        print(
+            "Composite of %s (%s), on %s at %g m%s."
+            % (
+                _run.plural(found["images"], "image"),
+                method or ("q-mosaic" if clouds else "mosaic"),
+                placed["grid"].get("crs", "a projection without an EPSG code"),
+                placed["scale"],
+                unmasked,
             )
-            for line in lines:
-                print(line)
-            return made
-        fixes = {
-            "none": "where no image reaches, take more acquisitions or another dataset",
-            "cloud": "where every image is masked, take more acquisitions or loosen the masking in gee.images",
-        }
-        head = "%s covers %.2f%% of the region, less than min_coverage=%g." % (
-            taken,
-            100 * share["covered"],
-            min_coverage,
         )
-        tail = "To fill it, %s; or lower min_coverage." % "; ".join(fixes[name] for name in left)
-        raise ValueError("\n".join([head] + lines + [tail]))
+        return ee.Image(made)
 
 
-def picked(entry):
-    if len(entry) == 10:
-        return ee.Filter.date(entry, ee.Date(entry).advance(1, "day"))
-    # A row copied from the table is spaced out to its columns.
-    return ee.Filter.eq("acquisition", " ".join(entry.split()))
+def farthest(marked, mask, masking, datasets):
+    """geedim's q-mosaic, each pixel from the image where it lies farthest from cloud, with that distance left to the
+    scale the composite is asked for. geedim pins the distance to the images' 60 m, so that the coarsest look at the
+    composite has Earth Engine compute the whole region at 60 m first, out of memory over a large one; left to the
+    scale, a coarse look measures it in coarse pixels, as a map zoomed out shows an image from its coarse levels."""
 
+    def scored(image):
+        clear = image.select(_images.CLEAR)
+        distance = (
+            clear.Not()
+            .fastDistanceTransform(neighborhood=REACH, units="pixels", metric="squared_euclidean")
+            .sqrt()
+            .multiply(ee.Image.pixelArea().sqrt())
+        )
+        most = masking.get("max_cloud_dist", MOST_DISTANCE)
+        return image.addBands(distance.clamp(0, most).updateMask(clear.mask()).rename(FARTHEST))
 
-def extent(bounds):
-    """", within" the lon/lat range of a hole, or nothing where only partial pixels at the region's edge make it up."""
-    if bounds["longitude_min"] is None:
-        return ""
-
-    def at(value, signs):
-        return "%.2f°%s" % (abs(value), signs[value < 0])
-
-    return ", within %s to %s, %s to %s" % (
-        at(bounds["longitude_min"], "EW"),
-        at(bounds["longitude_max"], "EW"),
-        at(bounds["latitude_min"], "NS"),
-        at(bounds["latitude_max"], "NS"),
+    kept = marked.map(scored)
+    made = (kept.map(_images.clear) if mask else kept).sort("system:time_start").qualityMosaic(FARTHEST)
+    # What geedim's composite tells of itself, which a script may sort or filter by: its name and its span of time.
+    span = marked.reduceColumns(ee.Reducer.minMax(), ["system:time_start"])
+    name = "Q-MOSAIC-COMP"
+    return made.set(
+        {
+            "system:index": name,
+            "system:id": "%s/%s" % (datasets[0], name) if len(datasets) == 1 else name,
+            "system:time_start": ee.Number(span.get("min")),
+            "system:time_end": ee.Number(span.get("max")),
+        }
     )

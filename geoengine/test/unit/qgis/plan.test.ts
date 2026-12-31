@@ -116,7 +116,7 @@ test("files are found by the type of a parameter, never by what its value looks 
 test("an output that would overwrite takes the first free name, a folder holding files too", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
   try {
-    for (const name of ["OUT.gpkg", "out_1.gpkg", "roads.dbf", "dem.tif", "sites.gpkg-wal"])
+    for (const name of ["OUT.gpkg", "out_1.gpkg", "roads.dbf", "dem.tif.aux.xml", "sites.gpkg-wal"])
       await fs.writeFile(path.join(directory, name), "")
     const at = (name: string) => path.join(directory, name)
     const number = async (request: Plan.Request, files: string[], reserved = new Set<string>()) => {
@@ -133,11 +133,22 @@ test("an output that would overwrite takes the first free name, a folder holding
       gpkg.slots.map((slot) => slot.file),
       [at("in.shp"), at("out_2.gpkg")],
     )
-    assert.deepEqual(gpkg.claimed, [at("out_2.gpkg").toLowerCase()])
+    assert.ok(gpkg.claimed.includes(at("out_2.gpkg").toLowerCase()))
 
     // A Shapefile is taken by any one of its files.
     const shp = await number({ algorithm: "native:buffer", parameters: { OUTPUT: "roads.shp" } }, [at("roads.shp")])
     assert.equal(shp.slots[0]!.file, at("roads_1.shp"))
+
+    // Guards against an ASCII grid's .prj replacing a Shapefile's of that name, which moves its features, and against a
+    // new raster read with the statistics the last one of its name left.
+    await fs.writeFile(at("roads.prj"), "")
+    for (const [taken, free] of [
+      ["roads.asc", "roads_1.asc"],
+      ["dem.tif", "dem_1.tif"],
+    ] as const) {
+      const raster = await number({ algorithm: "native:buffer", parameters: { OUTPUT: taken } }, [at(taken)])
+      assert.equal(raster.slots[0]!.file, at(free))
+    }
 
     // Guards against a journal left beside no database: the run's check before it starts finds the name taken.
     const journal = await number({ algorithm: "native:buffer", parameters: { OUTPUT: "sites.gpkg" } }, [
@@ -162,6 +173,17 @@ test("an output that would overwrite takes the first free name, a folder holding
       new Set([`${at("new.gpkg").toLowerCase()}|t`]),
     )
     assert.equal(adding.slots[0]!.file, at("new_1.gpkg"))
+    // Guards against two runs sharing a .prj, whichever comes first: one that fails takes the other's away, and one that
+    // ends later puts its own coordinate system there.
+    for (const [first, second, free] of [
+      ["plot.shp", "plot.asc", "plot_1.asc"],
+      ["plot.asc", "plot.shp", "plot_1.shp"],
+    ] as const) {
+      const buffered = (OUTPUT: string) => ({ algorithm: "native:buffer", parameters: { OUTPUT } })
+      const { claimed } = await number(buffered(first), [at(first)])
+      const beside = await number(buffered(second), [at(second)], new Set(claimed))
+      assert.equal(beside.slots[0]!.file, at(free))
+    }
 
     // Guards against a rerun writing into the folder of the last, over its files and among them.
     const tiles = { algorithm: "native:tilesxyzdirectory", parameters: { OUTPUT_DIRECTORY: "tiles" } }
@@ -174,9 +196,9 @@ test("an output that would overwrite takes the first free name, a folder holding
   }
 })
 
-// Guards against a failed run leaving half-written folders behind, against taking with them what was there before it,
-// and against a GeoPackage it added a table to, which may hold another run's too, being removed or left unsaid.
-test("a run that does not finish loses the folders it made, nothing that was there, and tells of its GeoPackages", async () => {
+// Guards against a run that fails or is stopped taking with it what another run, or the user, saved meanwhile in the
+// folder it writes to, and against what it leaves half written there, or in a GeoPackage, going unsaid.
+test("a run that does not finish keeps what is in its output folders, and tells of them and its GeoPackages", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
   try {
     const at = (...names: string[]) => path.join(directory, ...names)
@@ -189,20 +211,27 @@ test("a run that does not finish loses the folders it made, nothing that was the
     await fs.mkdir(at("kept"))
     await fs.writeFile(at("kept", "mine.txt"), "")
     await fs.writeFile(at("old.gpkg"), "")
-    const found = [...tiles("new"), ...tiles("kept"), ...table("old.gpkg"), ...table("fresh.gpkg")]
+    await fs.mkdir(at("untouched"))
+    const folders = ["new", "kept", "unused", "untouched"].flatMap(tiles)
+    const found = [...folders, ...table("old.gpkg"), ...table("fresh.gpkg")]
 
     const before = await Plan.present(found)
-    // What the run writes before it fails.
-    await fs.mkdir(at("new", "0"), { recursive: true })
+    await Plan.folders(found)
+    // What the run writes before it fails, and another beside it.
+    await fs.mkdir(at("new", "0"))
     await fs.writeFile(at("new", "0", "0.png"), "")
+    await fs.writeFile(at("new", "finished.gpkg"), "")
     await fs.writeFile(at("kept", "1.png"), "")
     await fs.writeFile(at("fresh.gpkg"), "")
     await fs.writeFile(at("fresh.gpkg-wal"), "")
 
     const left = await Plan.discard(found, before)
-    assert.deepEqual((await fs.readdir(directory)).sort(), ["fresh.gpkg", "fresh.gpkg-wal", "kept", "old.gpkg"])
-    assert.deepEqual(await fs.readdir(at("kept")), ["mine.txt"])
-    assert.deepEqual(left, [`${at("old.gpkg")} (table t)`, `${at("fresh.gpkg")} (table t)`])
+    // The folder it made and wrote nothing into is gone.
+    const stay = ["fresh.gpkg", "fresh.gpkg-wal", "kept", "new", "old.gpkg", "untouched"]
+    assert.deepEqual((await fs.readdir(directory)).sort(), stay)
+    assert.deepEqual((await fs.readdir(at("new"))).sort(), ["0", "finished.gpkg"])
+    assert.deepEqual((await fs.readdir(at("kept"))).sort(), ["1.png", "mine.txt"])
+    assert.deepEqual(left, [at("new"), at("kept"), `${at("old.gpkg")} (table t)`, `${at("fresh.gpkg")} (table t)`])
   } finally {
     await fs.rm(directory, { recursive: true, force: true })
   }
@@ -262,6 +291,31 @@ test("a run finds its output taken by a file, a part of a Shapefile or a folder'
   }
 })
 
+// Guards against a folder that cannot be listed, as one macOS keeps from the app or a network drive that comes and
+// goes, being taken for an empty one: QGIS would write over what is there. Not on Windows, where a folder's mode hides
+// nothing.
+test("a run is not given a place it cannot look into", { skip: process.platform === "win32" }, async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-plan-"))
+  const closed = path.join(directory, "closed")
+  try {
+    await fs.mkdir(closed)
+    await fs.writeFile(path.join(closed, "out.gpkg"), "")
+    // Writable, and not listable.
+    await fs.chmod(closed, 0o300)
+    for (const [algorithm, parameter, file] of [
+      ["native:buffer", "OUTPUT", path.join(closed, "out.gpkg")],
+      ["native:tilesxyzdirectory", "OUTPUT_DIRECTORY", closed],
+    ] as const) {
+      const { slots } = located({ algorithm, parameters: { [parameter]: file } })
+      await assert.rejects(Plan.number(slots, new Map(), new Set()), Plan.Unseen)
+      await assert.rejects(Plan.taken(slots), Plan.Unseen)
+    }
+  } finally {
+    await fs.chmod(closed, 0o700)
+    await fs.rm(directory, { recursive: true, force: true })
+  }
+})
+
 test("a table added to a GeoPackage that has it takes the first free table name", async () => {
   const request = {
     algorithm: "native:buffer",
@@ -275,6 +329,36 @@ test("a table added to a GeoPackage that has it takes the first free table name"
   assert.deepEqual(numbered.claimed, ["/w/db.gpkg|roads_2"])
   const fresh = await Plan.number(found, new Map([["/w/db.gpkg", null]]), new Set())
   assert.equal(fresh.slots[0]!.after, '\' table="Roads" (geom)')
+  // Guards against a table written over the layer of a run planned before it, which writes the GeoPackage whole: both
+  // are told as done, and that layer is gone.
+  const beside = async (table: string) => {
+    const parameters = { OUTPUT: `ogr:dbname='/w/DB.gpkg' table="${table}" (geom)` }
+    const adding = located({ algorithm: "native:buffer", parameters }).slots
+    return (await Plan.number(adding, new Map([["/w/DB.gpkg", null]]), new Set(["/w/db.gpkg"]))).slots[0]!.after
+  }
+  assert.equal(await beside("db"), '\' table="db_1" (geom)')
+  assert.equal(await beside("roads"), '\' table="roads" (geom)')
+})
+
+// Guards against a table added to a GeoPackage another run is writing whole, which takes the table with it as it writes
+// over the file, or removes it on failing.
+test("a table is not added to a GeoPackage another run is writing", () => {
+  const adding = located({ algorithm: "native:buffer", parameters: { OUTPUT: "ogr:dbname='/w/DB.gpkg' table=\"t\"" } })
+  assert.equal(Plan.contested(adding.slots, new Set(["/w/db.gpkg"])), "/w/DB.gpkg")
+  // Another table of it is no such run.
+  assert.equal(Plan.contested(adding.slots, new Set(["/w/db.gpkg|other", "/w/other.gpkg"])), undefined)
+})
+
+// Guards against two runs writing one output, both told as done with what one of them wrote gone: a name is held for an
+// hour before its run starts, and the user may allow the run later.
+test("a run finds its output being written by a run given the name since", () => {
+  const slots = (OUTPUT: string) => located({ algorithm: "native:buffer", parameters: { OUTPUT } }).slots
+  const overtaken = (output: string, other: string) => Plan.overtaken(slots(output), new Set(Plan.claims(slots(other))))
+  const table = (name: string) => `ogr:dbname='/w/db.gpkg' table="${name}"`
+  assert.equal(overtaken("/w/db.gpkg", "/w/DB.gpkg"), "/w/db.gpkg")
+  assert.equal(overtaken(table("t"), table("T")), "/w/db.gpkg")
+  // Two tables of one GeoPackage can be added side by side.
+  assert.equal(overtaken(table("t"), table("other")), undefined)
 })
 
 // Guards against finding a name inside its own key: a table "t" sits in "table=", a file "db" in "dbname=".
@@ -309,6 +393,8 @@ test("an ogr: table is found before or after the file, or is the one QGIS names 
     ["/w/db.gpkg|db_1"],
   ])
   assert.deepEqual(await number("ogr:dbname='/w/db.gpkg'", ["other"]), ["ogr:dbname='/w/db.gpkg'", ["/w/db.gpkg|db"]])
+  const dotted = located({ algorithm: "native:buffer", parameters: { OUTPUT: "ogr:dbname='/w/db.v2.gpkg'" } }).slots
+  assert.deepEqual(Plan.claims(dotted), ["/w/db.v2.gpkg|db"])
 })
 
 // Guards against a quote in a path ending the value it is written in.
