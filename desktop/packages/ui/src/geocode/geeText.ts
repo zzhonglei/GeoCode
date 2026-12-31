@@ -194,7 +194,7 @@ const PAGE_TEXT: { en: GeeText } & Partial<Record<Locale, GeeText>> = {
     register: 'Register',
     uses: {
       analyse: { name: 'Remote sensing', text: 'Analysis scripts run on Earth Engine’s servers' },
-      assets: { name: 'Tasks and assets', text: 'Results that take long are kept in the cloud for later' },
+      assets: { name: 'Assets', text: 'Results that take long are kept in the cloud for later' },
       export: { name: 'Download and export', text: 'As GeoTIFF, or to Google Drive' },
     },
     quota: {
@@ -276,7 +276,7 @@ const PAGE_TEXT: { en: GeeText } & Partial<Record<Locale, GeeText>> = {
     register: '注册项目',
     uses: {
       analyse: { name: '遥感分析', text: '在 Earth Engine 的服务器上运行分析脚本' },
-      assets: { name: '任务与资产', text: '把耗时的结果存在云端，之后接着用' },
+      assets: { name: '资产', text: '把耗时的结果存在云端，之后接着用' },
       export: { name: '下载与导出', text: '下载为 GeoTIFF，或导出到 Google Drive' },
     },
     quota: {
@@ -358,7 +358,7 @@ const PAGE_TEXT: { en: GeeText } & Partial<Record<Locale, GeeText>> = {
     register: '註冊專案',
     uses: {
       analyse: { name: '遙測分析', text: '在 Earth Engine 的伺服器上執行分析指令碼' },
-      assets: { name: '任務與資產', text: '把耗時的結果存在雲端，之後接著用' },
+      assets: { name: '資產', text: '把耗時的結果存在雲端，之後接著用' },
       export: { name: '下載與匯出', text: '下載為 GeoTIFF，或匯出到 Google Drive' },
     },
     quota: {

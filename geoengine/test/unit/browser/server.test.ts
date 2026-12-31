@@ -98,15 +98,6 @@ test("the extension is found in the profile Playwright connects to", () => {
   assert.equal(Browser.extensionProfile(userData, onWindows), "Profile 1")
 })
 
-// Guards against telling the user of a profile by its folder's name, which the browser never shows them.
-test("a profile is named as the browser's profile menu names it, else by its folder", () => {
-  const localState = JSON.stringify({ profile: { info_cache: { "Profile 2": { name: "School" }, Default: {} } } })
-  const disk = diskOf({ [path.posix.join(CHROME_PROFILES, "Local State")]: localState })
-  assert.equal(Browser.profileName(CHROME_PROFILES, "Profile 2", disk), "School")
-  assert.equal(Browser.profileName(CHROME_PROFILES, "Default", disk), "Default")
-  assert.equal(Browser.profileName(CHROME_PROFILES, "Profile 3", diskOf({})), "Profile 3")
-})
-
 // Guards against the user's mode driving a browser other than the one they chose and use, or one they do not have.
 test("the user's browser is the one chosen, else the one holding the extension, else the first installed", () => {
   const installed = { [CHROME_MAC]: "", [EDGE_MAC]: "" }

@@ -6,6 +6,7 @@ import { generatedImagePaths } from '../openchamber-control/generate-image.js';
 import { capturedScreenshotPaths } from '../openchamber-control/screenshots.js';
 import { asNonEmptyString, isRecord, isString } from '../shared/guards.js';
 import { inspectLocalImage } from './inspect-image.js';
+import { kernelUp } from '../../geocode/kernel-up.js'; // GeoCode: see fetchMessage
 import type { PageImageInspection } from '../openchamber-control/render-page.js';
 import type { DirectoryValidation } from '../projects/contracts.js';
 import type { Application } from '../shared/http-contracts.js';
@@ -263,6 +264,7 @@ const toolResultImageSources = (message: JsonObject) => {
 };
 
 const fetchMessage = async ({ sessionId, messageId, directory, buildOpenCodeUrl, getOpenCodeAuthHeaders }: MessageLookup) => {
+  await kernelUp(buildOpenCodeUrl); // GeoCode: the window asks for a restored conversation's images before the kernel is up
   const url = new URL(buildOpenCodeUrl(
     `/api/session/${encodeURIComponent(sessionId)}/message/${encodeURIComponent(messageId)}`,
     '',

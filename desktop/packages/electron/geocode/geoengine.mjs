@@ -64,7 +64,8 @@ const fork = (log) => {
   return utilityProcess.fork(modulePath, args, {
     serviceName: 'GeoEngine',
     env: withEngineProxy(withoutAppVariables(overlayEnvironment(process.env, settingsVariables(log)))),
-    stdio: ['ignore', 'inherit', 'pipe'],
+    // Its log is its stderr. On Windows a relaunched app has no stdout to hand on, and crashes trying to.
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
 };
 

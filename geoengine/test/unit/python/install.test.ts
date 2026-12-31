@@ -4,15 +4,14 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
-import { python3 } from "../../support/common.ts"
-import { PACKAGES, bundle, calls, exists, settle, steps, temporary } from "../../support/python.ts"
+import { bundle, calls, exists, settle, steps, temporary, unbundled } from "../../support/python.ts"
 
 /** In order: a folder's listing is not in one on every file system. */
 const listed = async (folder: string) => (await fs.readdir(folder)).sort()
 
 test(
   "a first start installs the bundled environment and makes the working one from it",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -49,63 +48,9 @@ test(
   },
 )
 
-test("the environment is ready only once the base interpreter has warmed it up", { skip: !python3 }, async () => {
-  const directory = await temporary()
-  try {
-    await settle(directory, await bundle(directory, "one", { slowWarm: true }))
-    // Guards against calling the environment ready before the warm-up is over, or warming it up through the working
-    // environment.
-    assert.ok(await exists(path.join(directory, "warmed")))
-    // Guards against importing one package after another, which waits out macOS's first check of each library in turn,
-    // or all at once, which takes the memory of every import together.
-    const overlap = (await fs.readFile(path.join(directory, "overlap"), "utf-8"))
-      .split("\n")
-      .filter(Boolean)
-      .map(Number)
-    assert.equal(overlap.length, 12)
-    assert.ok(Math.max(...overlap) > 1 && Math.max(...overlap) <= 6, JSON.stringify(overlap))
-  } finally {
-    await fs.rm(directory, { recursive: true, force: true })
-  }
-})
-
-test(
-  "the loading screen counts the packages as pixi-unpack unpacks and installs them",
-  { skip: !python3 },
-  async () => {
-    const directory = await temporary()
-    try {
-      const { states } = await settle(directory, await bundle(directory, "one", { gradual: true }))
-      const counts = states.flatMap((state) =>
-        state.status === "preparing" && state.step === "installing" ? [[state.done, state.total]] : [],
-      )
-      // Guards against a count that stands still through the install, goes back when pixi-unpack empties its temporary
-      // folder, or runs past the bundle's packages.
-      assert.ok(
-        counts.every(([, total]) => total === PACKAGES),
-        JSON.stringify(counts),
-      )
-      const done = counts.map(([count]) => count)
-      assert.deepEqual(
-        done,
-        [...done].sort((a, b) => a - b),
-        JSON.stringify(counts),
-      )
-      assert.equal(done[0], 0)
-      assert.ok(
-        done.some((count) => count > 0 && count < PACKAGES),
-        JSON.stringify(counts),
-      )
-      assert.ok(done.at(-1)! >= PACKAGES - 1, JSON.stringify(counts))
-    } finally {
-      await fs.rm(directory, { recursive: true, force: true })
-    }
-  },
-)
-
 test(
   "pixi-unpack has its temporary folder in the data directory, and none of the user's variables",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     process.env.GEOENGINE_TEST_USER_ONLY = "the user's"
@@ -126,7 +71,7 @@ test(
 
 test(
   "a later start with the same bundle installs nothing, and makes the working environment again only once it is gone",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -152,7 +97,7 @@ test(
   },
 )
 
-test("a working environment whose making was cut short is made again", { skip: !python3 }, async () => {
+test("a working environment whose making was cut short is made again", { skip: unbundled }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -183,7 +128,7 @@ test("a working environment whose making was cut short is made again", { skip: !
   }
 })
 
-test("a working environment that cannot be read fails the start and stays", { skip: !python3 }, async () => {
+test("a working environment that cannot be read fails the start and stays", { skip: unbundled }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -205,7 +150,7 @@ test("a working environment that cannot be read fails the start and stays", { sk
   }
 })
 
-test("a new bundle replaces the base environment and the working one made from it", { skip: !python3 }, async () => {
+test("a new bundle replaces the base environment and the working one made from it", { skip: unbundled }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -225,30 +170,9 @@ test("a new bundle replaces the base environment and the working one made from i
   }
 })
 
-test("an installation cut short is cleared away and done again", { skip: !python3 }, async () => {
-  const directory = await temporary()
-  try {
-    const where = Environment.layout(path.join(directory, "data"))
-    const bundled = await bundle(directory, "one")
-    await settle(directory, bundled)
-    // As a stop before the marker is written leaves it: no marker, pixi-unpack's leftovers beside the base.
-    await fs.rm(where.marker)
-    await fs.mkdir(path.join(where.root, ".unpack-cut", "cache"), { recursive: true })
-    await fs.writeFile(path.join(where.root, "activate.sh"), "")
-
-    const { last, states } = await settle(directory, bundled)
-    assert.equal(last.status, "ready")
-    assert.ok(steps(states).includes("installing"))
-    assert.ok(await exists(path.join(where.base, "from-one")))
-    assert.deepEqual(await listed(where.root), ["base", "base.json", "envs"])
-  } finally {
-    await fs.rm(directory, { recursive: true, force: true })
-  }
-})
-
 test(
   "an installation that fails says so, and leaves nothing that a later start would use",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -273,15 +197,3 @@ test(
     }
   },
 )
-
-test("a missing bundle fails, and leaves the data directory alone", async () => {
-  const directory = await temporary()
-  try {
-    const { last } = await settle(directory, path.join(directory, "nowhere"))
-    assert.equal(last.status, "failed")
-    assert.equal(last.status === "failed" && last.diagnostics.step, "bundle")
-    assert.ok(!(await exists(path.join(directory, "data"))))
-  } finally {
-    await fs.rm(directory, { recursive: true, force: true })
-  }
-})

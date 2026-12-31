@@ -31,4 +31,4 @@ Say what you did not run or verify, especially on the other platform (macOS or W
 - [ ] This pull request does one thing
 - [ ] I ran the checks CONVENTIONS.md section 5.2 asks for this kind of change, with tests through `node scripts/test.mjs`
 - [ ] Upstream files under `kernel/` and `desktop/` are untouched, or changed as CONVENTIONS.md section 3.2 says
-- [ ] Documents this change makes wrong are updated in it
+- [ ] Documents this change makes wrong are named above (CONVENTIONS.md section 6.3)

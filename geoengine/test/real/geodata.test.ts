@@ -63,6 +63,14 @@ test(
       // Guards against GDAL failing the read when asked to move past the last feature.
       await read({ path: "县.shp", offset: 21 })
 
+      // Guards against a Shapefile copied in part read as whole: GDAL counts all its features, and QGIS then works on
+      // those left without geometry in silence.
+      const cut = (await read({ path: "cut.shp" })).text
+      assert.ok(cut.includes("the geometry of 11 of the 20 features is not in it"), cut)
+      assert.match(cut, /^1\. .*\n {3}Polygon/m)
+      assert.match((await read({ path: "cut.shp", offset: 20 })).text, /^20\. .*\n {3}no geometry/m)
+      assert.ok(!gbk.includes("cut short"), gbk)
+
       const mixed = (await read({ path: "mixed.geojson" })).text
       assert.ok(mixed.includes("2 points, 1 line, 1 without geometry"), mixed)
       // Guards against GDAL's spelling of a number it had to keep as text, which reading in order brings out.
@@ -191,6 +199,10 @@ for county in ("县", "乡"):
 os.remove("县.cpg")
 with open("乡.cpg", "w") as cpg:
     cpg.write("UTF-8")
+# Copied in part: its .shp ends in the middle of the tenth of its features.
+for extension in (".shp", ".shx", ".dbf", ".prj"):
+    shutil.copy("县" + extension, "cut" + extension)
+os.truncate("cut.shp", os.path.getsize("cut.shp") // 2)
 
 # Chinese only in the field names.
 shapefile = ogr.GetDriverByName("ESRI Shapefile").CreateDataSource("统计.shp")
