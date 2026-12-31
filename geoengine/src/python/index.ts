@@ -217,8 +217,7 @@ def _sessions_read_variables(client):
 _ADJUSTED = {"urllib.request": _proxies_from_variables, "aiohttp.client": _sessions_read_variables}
 
 
-# The modules GDAL is first loaded by, which are to have the paths it would lose given to it by its own binding instead,
-# before it registers its drivers.
+# The modules GDAL is first loaded by, which are to have the paths it would lose given to it by its own binding instead.
 _GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if _MISREAD else set()
 
 
@@ -230,6 +229,8 @@ class _Adjusting:
 
             for option, value in _variables().items():
                 _gdal.SetConfigOption(option, value)
+            # Importing the binding registered the drivers, with the path of its plugins lost.
+            _gdal.AllRegister()
         adjust = _ADJUSTED.get(name)
         if adjust is None:
             return None
