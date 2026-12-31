@@ -709,8 +709,13 @@ describe("GeoCode: qgisrun", () => {
     Effect.gen(function* () {
       reset()
       const table = "ogr:dbname='roads.gpkg' table=\"buffered\""
+      const folder = path.join(PROJECT, "tiles_1")
+      const outputs = [
+        { name: "OUTPUT", value: table, files: [], folder: false },
+        { name: "OUTPUT_DIRECTORY", value: "tiles", files: [folder], folder: true },
+      ]
       engine({
-        prepare: { plan: plan({ outputs: [{ name: "OUTPUT", value: table, files: [], folder: false }] }) },
+        prepare: { plan: plan({ outputs }) },
         run: () =>
           new ReadableStream({
             start: (controller) => controller.enqueue(new TextEncoder().encode(`${progress({ begun: true })}\n`)),
@@ -724,11 +729,31 @@ describe("GeoCode: qgisrun", () => {
       expect(Date.now() - started).toBeLessThan(5000)
       expect(stopped).toMatchObject({
         status: "completed",
-        content: [{ text: expect.stringContaining(table) }],
+        content: [{ text: expect.stringContaining(`These outputs may be incomplete:\n- ${table}\n- ${folder}`) }],
         metadata: { outcome: "stopped" },
       })
       for (let turn = 0; turn < 100 && !aborted.includes("qgis.run"); turn++) yield* Effect.sleep("10 millis")
       expect(aborted).toContain("qgis.run")
+    }),
+  )
+
+  // Guards against what a run left half written going unsaid when GeoEngine ends under it, as when the app quits.
+  it.effect("names the outputs of a run GeoEngine ended under, and none of one that never began", () =>
+    Effect.gen(function* () {
+      reset()
+      const lost = JSON.stringify({ type: "result", ok: false, error: { code: "cancelled", message: "shutting down" } })
+      const registry = yield* Tool.Service
+      engine({ run: () => [progress({ begun: true }), lost] })
+      const begun = yield* executeTool(registry, runs({ algorithm: "native:buffer", parameters: {} }))
+      const output = path.join(PROJECT, "out_1.gpkg")
+      expect(begun).toMatchObject({
+        status: "completed",
+        content: [{ text: expect.stringContaining(`These outputs may be incomplete:\n- ${output}`) }],
+        metadata: { outcome: "crashed" },
+      })
+      engine({ run: () => [lost] })
+      const never = yield* executeTool(registry, runs({ algorithm: "native:buffer", parameters: {} }))
+      expect(never.status).toBe("error")
     }),
   )
 

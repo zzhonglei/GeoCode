@@ -316,36 +316,39 @@ export const present = async (found: readonly Slot[]) => {
 }
 
 /**
- * Removes what a run that did not finish made, which may be half written: its output files, output folders and what it
- * put in an output folder that was there, each that was not there before it. Returns the outputs still there, which
- * may be incomplete, among them every GeoPackage it added a table to: a table cannot be taken out of one, and one the
- * run made may hold the table another run added meanwhile.
+ * Removes what a run that did not finish made, which may be half written: its output files that were not there before
+ * it, and the output folders it made and left empty. What is in an output folder stays: another run, another tool or
+ * the user may have saved some of it there meanwhile, and nothing tells whose a file is. Returns the outputs still
+ * there, which may be incomplete, among them every GeoPackage it added a table to: a table cannot be taken out of one,
+ * and one the run made may hold the table another run added meanwhile.
  */
 export const discard = async (found: readonly Slot[], before: ReadonlySet<string>) => {
   const files = outputFiles(found)
   const folders = outputFolders(found)
   const tables = databases(found)
   // One that cannot be removed is reported as still there.
-  await Promise.all([
-    ...files
+  await Promise.all(
+    files
       .flatMap(made)
       .filter((file) => !before.has(file))
-      .map(remove),
-    ...folders.map(async (folder) =>
-      before.has(folder)
-        ? Promise.all((await entries(folder)).filter((entry) => !before.has(entry)).map(remove))
-        : remove(folder),
-    ),
-  ])
+      .map((file) => fsp.rm(file, { recursive: true, force: true }).catch(() => {})),
+  )
+  // Only an empty folder can be removed so, whoever writes into it at that moment.
+  await Promise.all(folders.filter((folder) => !before.has(folder)).map((folder) => fsp.rmdir(folder).catch(() => {})))
   const left = await Promise.all([
     // Each part, as one of a Shapefile may stay while the others go, held open by another program.
     ...files
       .flatMap(made)
       .filter((part) => !before.has(part))
-      .map(async (part) => ((await exists(part)) ? [part] : [])),
-    // A folder there before is reported for what the run left in it; one it made, for anything in it.
-    ...folders.map(async (folder) => ((await entries(folder)).some((entry) => !before.has(entry)) ? [folder] : [])),
-    ...tables.map(async (slot) => ((await exists(slot.file)) ? [`${slot.file} (table ${tableOf(slot).name})`] : [])),
+      .map(async (part) => ((await exists(part).catch(() => true)) ? [part] : [])),
+    // A folder is reported for what came into it since the run began, and one that cannot be looked into, for that.
+    ...folders.map(async (folder) => {
+      const came = entries(folder).then((names) => names.some((entry) => !before.has(entry)))
+      return (await came.catch(() => true)) ? [folder] : []
+    }),
+    ...tables.map(async (slot) =>
+      (await exists(slot.file).catch(() => true)) ? [`${slot.file} (table ${tableOf(slot).name})`] : [],
+    ),
   ])
   return [...new Set(left.flat())]
 }
@@ -359,6 +362,23 @@ export const taken = async (found: readonly Slot[]) => {
   for (const file of outputFiles(found)) if (await occupied(file, new Set())) return file
   for (const folder of outputFolders(found)) if (await filled(folder, new Set())) return folder
   return undefined
+}
+
+/** The GeoPackage an output adds a table to while another run writes the whole of it, given the names those hold. */
+export const contested = (found: readonly Slot[], running: ReadonlySet<string>) =>
+  databases(found).find((slot) => running.has(slot.file.toLowerCase()))?.file
+
+export const beingWritten = (file: string) =>
+  `Another run is writing ${file}, so nothing was run. Run it again once that run has ended.`
+
+/** A place that cannot be looked at, so what a run would write over there cannot be told. */
+export class Unseen extends Error {
+  constructor(place: string, cause: unknown) {
+    super(
+      `${place} cannot be read, so nothing was run: an output there could overwrite what it holds. Use another folder, or ask the user to give GeoCode access to this one.`,
+      { cause },
+    )
+  }
 }
 
 export const takenWhileAsked = (output: string) =>
@@ -569,29 +589,41 @@ function databases(found: readonly Slot[]) {
   return found.filter((slot) => renamable(slot) && slot.before.startsWith("ogr:"))
 }
 
-function remove(target: string) {
-  return fsp.rm(target, { recursive: true, force: true }).catch(() => {})
+/**
+ * What a folder that is not there holds. Any other failure to look at `place` is no answer: taken for nothing there,
+ * it would have QGIS write over what is.
+ */
+function none(place: string) {
+  return (error: NodeJS.ErrnoException): string[] => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return []
+    throw new Unseen(place, error)
+  }
 }
 
-function entries(folder: string) {
-  return fsp.readdir(folder).then(
-    (names) => names.map((name) => path.join(folder, name)),
-    () => [] as string[],
-  )
+function listed(folder: string) {
+  return fsp.readdir(folder).catch(none(folder))
 }
 
-/** What writing a file makes: a Shapefile's parts, or the file with the journals SQLite keeps beside it. */
+async function entries(folder: string) {
+  return (await listed(folder)).map((name) => path.join(folder, name))
+}
+
+/**
+ * What writing a file makes, or what left beside it would be read as its own: a Shapefile's parts, or the file with the
+ * journals SQLite keeps, GDAL's .aux.xml, whose statistics would be the last raster's, and an ASCII grid's .prj, which
+ * a Shapefile of that name has too.
+ */
 function made(file: string) {
-  if (!file.toLowerCase().endsWith(".shp")) return [file, `${file}-wal`, `${file}-shm`, `${file}-journal`]
+  if (/\.asc$/i.test(file)) return [file, `${file}.aux.xml`, `${file.slice(0, -".asc".length)}.prj`]
+  if (!file.toLowerCase().endsWith(".shp")) {
+    return [file, `${file}-wal`, `${file}-shm`, `${file}-journal`, `${file}.aux.xml`]
+  }
   const stem = file.slice(0, -".shp".length)
   return SHAPEFILE.map((extension) => stem + extension)
 }
 
-function exists(file: string) {
-  return fsp.stat(file).then(
-    () => true,
-    () => false,
-  )
+async function exists(file: string) {
+  return (await fsp.stat(file).then(() => [file], none(file))).length > 0
 }
 
 /** An output written to a file of its own, which a folder is not. */
@@ -656,18 +688,12 @@ function escaped(text: string, quote: "'" | '"') {
 async function occupied(file: string, taken: ReadonlySet<string>) {
   const key = file.toLowerCase()
   if (taken.has(key) || [...taken].some((name) => name.startsWith(`${key}|`))) return true
-  const names = new Set(
-    (await fsp.readdir(path.dirname(file)).catch(() => [] as string[])).map((name) => name.toLowerCase()),
-  )
+  const names = new Set((await listed(path.dirname(file))).map((name) => name.toLowerCase()))
   return made(file).some((part) => names.has(path.basename(part).toLowerCase()))
 }
 
 async function filled(folder: string, taken: ReadonlySet<string>) {
-  if (taken.has(folder.toLowerCase())) return true
-  return fsp.readdir(folder).then(
-    (names) => names.length > 0,
-    () => false,
-  )
+  return taken.has(folder.toLowerCase()) || (await listed(folder)).length > 0
 }
 
 function sibling(file: string, count: number) {
