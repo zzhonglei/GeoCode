@@ -6,7 +6,6 @@ import os from "node:os"
 import path from "node:path"
 import { test } from "node:test"
 import { Macos } from "../../src/qgis/macos.ts"
-import { Python } from "../../src/qgis/python.ts"
 import { until, alive } from "../support/common.ts"
 import { darwin, start } from "../support/qgis.ts"
 

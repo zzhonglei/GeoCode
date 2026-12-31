@@ -147,7 +147,7 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另外检查 GE
 
 每个 PR(草稿除外)以及每次推送到 `main`,GitHub 都会在 macOS 与 Windows 上各运行一遍 `.github/workflows/ci.yml`,这两个平台都是 GeoCode 发布的平台。每个平台有两个同时进行的任务:
 
-- `check`:安装三个目录的依赖,运行类型检查、lint、`own-anti-slop.mjs`,以及 `kernel`、`ui`、`web`、`electron`、`scripts` 五个套件。
+- `check`:安装三个目录的依赖,运行类型检查、lint、`own-anti-slop.mjs`,以及 `kernel`、`ui`、`web`、`electron`、`scripts` 五个套件。其中一项失败时,后面的照样运行,一次就能看到全部问题。
 - `geoengine`:只安装 `geoengine/` 的依赖,运行它的单元测试。这些测试会真实地等待时间(第 3 节),所以单独成为一个任务,其余的检查不必排在它后面。
 
 只改了文档的推送不会触发检查,因为这样的改动 `changed` 也不会挑选任何套件(第 2 节),`docs/PATHS.md` 除外。PR 则不论改了什么都会运行检查。

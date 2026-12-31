@@ -3,7 +3,6 @@ import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { test } from "node:test"
-import { until } from "../../support/common.ts"
 import { darwin, fakeApp, mark, READY, CATALOG, fake, start } from "../../support/qgis.ts"
 
 test(

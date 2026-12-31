@@ -32,22 +32,6 @@ const vector = (fields: Partial<Reading.Vector>): Reading.Vector => ({
   ...fields,
 })
 
-const raster = (fields: Partial<Reading.Raster>): Reading.Raster => ({
-  driver: "GeoTIFF",
-  layer: null,
-  layers: 1,
-  kind: "raster",
-  width: 6857,
-  height: 5537,
-  crs: WGS84,
-  georeferencing: "transform",
-  transform: [73.49117339381806, 0.008983152841195215, 0, 53.56654039204707, 0, -0.008983152841195215],
-  extent: [73.49117339381806, 3.82682311034916, 135.08865242589366, 53.56654039204707],
-  lonlat: null,
-  bands: [],
-  ...fields,
-})
-
 const request = (path: string, fields: Partial<Wording.Request> = {}): Wording.Request => ({ path, ...fields })
 
 test("an answer too long for the kernel lists fewer values, then fewer fields, and still fits", () => {

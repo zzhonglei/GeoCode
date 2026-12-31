@@ -11,7 +11,6 @@ const count = (total: number) => ({
   tags: { nodes: String(total), ways: "0", relations: "0", total: String(total) },
 })
 
-const overpass = (asked: readonly Asked[]) => asked.filter((request) => request.service === "overpass")
 const queried = (asked: readonly Asked[]) => queriesOf(asked).map(instanceOf)
 
 const closest = (asked: readonly Asked[]) => {
