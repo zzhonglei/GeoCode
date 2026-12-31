@@ -180,7 +180,8 @@ test(
                 `sys.base_prefix = ${JSON.stringify(base)}`,
                 `sys.prefix = ${JSON.stringify(prefix)}`,
                 `exec(open(${JSON.stringify(module)}, encoding="utf-8").read(), {"__name__": "_geocode_environment"})`,
-                'print(json.dumps({name: os.environ.get(name) for name in ["PATH", "SSL_CERT_FILE", "SSL_CERT_DIR"]}))',
+                'names = ["PATH", "SSL_CERT_FILE", "SSL_CERT_DIR", "OPENPYXL_LXML"]',
+                "print(json.dumps({name: os.environ.get(name) for name in names}))",
               ].join("\n"),
             ],
             { encoding: "utf-8", env: { PATH, SSL_CERT_FILE: "", SSL_CERT_DIR: "C:\\the user's\\certs" } },
@@ -201,6 +202,8 @@ test(
         PATH: [...folders, user].join(";"),
         SSL_CERT_FILE: path.win32.join(library, "ssl", "cacert.pem"),
         SSL_CERT_DIR: "C:\\the user's\\certs",
+        // Guards against a script that reads a GeoPackage and then writes a workbook crashing.
+        OPENPYXL_LXML: "False",
       })
       // Guards against the base's folders going before the working environment's, as its activated shell has them:
       // a pip or python a script runs would be the base's.

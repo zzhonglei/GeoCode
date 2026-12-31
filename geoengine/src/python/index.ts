@@ -134,6 +134,9 @@ def _set_variables():
         first = own + _folders()
         rest = [folder for folder in os.environ.get("PATH", "").split(os.pathsep) if folder and folder not in first]
         os.environ["PATH"] = os.pathsep.join(first + rest)
+        # Closing a GeoPackage, SpatiaLite clears the state of the libxml2 that lxml shares with it here, and the next
+        # workbook openpyxl writes through lxml ends the process. Without lxml it uses Python's own XML modules.
+        os.environ.setdefault("OPENPYXL_LXML", "False")
 
 
 def shell(environment):
