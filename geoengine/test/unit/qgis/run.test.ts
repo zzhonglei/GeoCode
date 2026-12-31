@@ -206,6 +206,8 @@ test(
           await fs.rm(at("started"))
           assert.ok((await engine.response(running)).ok)
         }
+        // Run again, as the refusal says to, it gets the name it had.
+        assert.deepEqual(await plan("ogr:dbname='new.gpkg' table=\"another\""), another)
       } finally {
         await engine.stop()
       }

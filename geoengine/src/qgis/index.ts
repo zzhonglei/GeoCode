@@ -502,6 +502,8 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       )
       const contested = Plan.contested(located.slots, running, unmade)
       if (contested !== undefined) {
+        // Let go of, or it would be numbered past them when run again.
+        for (const key of Plan.claims(located.slots)) if (!running.has(key)) reservations.delete(key)
         return yield* new Engine.Failure({ code: "taken", message: Plan.beingWritten(contested) })
       }
       // Asked before it holds its names: refused after, it would let go of the other run's.
@@ -518,8 +520,6 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         if (cwd !== undefined && !(yield* Effect.promise(() => isDirectory(cwd)))) {
           return yield* new Engine.Failure({ code: "invalid-params", message: `${cwd} is not a directory` })
         }
-        const over = yield* seen(() => Plan.taken(located.slots))
-        if (over !== undefined) return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(over) })
         const { tables } = Plan.survey(located.slots)
         if (tables.length) {
           const request = { layers: [], tables: tables.map((slot) => slot.file) }
@@ -529,6 +529,9 @@ export const capability: Engine.Capability = Effect.gen(function* () {
             return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(replaced) })
           }
         }
+        // After the tables, which take a process of QGIS's Python to list.
+        const over = yield* seen(() => Plan.taken(located.slots))
+        if (over !== undefined) return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(over) })
         // What is there before it runs, which a run that does not finish leaves alone; asked before folders are made.
         const before = yield* seen(() => Plan.present(located.slots))
         yield* Effect.promise(() => Plan.folders(located.slots))
