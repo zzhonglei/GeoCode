@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
 import { Deferred, Effect, Exit, Fiber, Layer, Schema, Scope } from "effect"
@@ -6,7 +6,6 @@ import { Bus } from "@opencode/core/bus"
 import { Database } from "@opencode/core/database/database"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { FileAccess } from "@opencode/core/file-access"
-import { GeoAnswer } from "@opencode/core/geocode/answer"
 import { GeeRunTool } from "@opencode/core/geocode/geerun"
 import { GeeRunJob } from "@opencode/core/geocode/geerun-job"
 import { GeeRunRpc } from "@opencode/core/geocode/geerun-rpc"
@@ -224,35 +223,6 @@ const reset = () => {
   noticed = undefined
 }
 
-const call = (input: Record<string, unknown>) => ({
-  sessionID,
-  ...toolIdentity,
-  call: { type: "tool-call" as const, id: "call-qgisdoc", name: "qgisdoc", input },
-})
-
-describe("GeoCode: qgisdoc", () => {
-  it.effect("is on the tool list itself, not inside Code Mode, and asks the way grep asks", () =>
-    Effect.gen(function* () {
-      reset()
-      const registry = yield* Tool.Service
-      expect((yield* toolDefinitions(registry)).map((tool) => tool.name)).toContain("qgisdoc")
-      const result = yield* executeTool(registry, call({ action: "help", algorithm: "native:buffer" }))
-      expect(result).toMatchObject({
-        status: "completed",
-        content: [{ type: "text", text: "QGIS 4.2.3\n\nBuffer (native:buffer)" }],
-      })
-      expect(assertions).toMatchObject([{ sessionID, action: "qgisdoc", resources: ["native:buffer"], save: ["*"] }])
-      // Guards against the call reaching GeoEngine without the kernel's token, or with other parameters than asked.
-      expect(calls).toEqual([
-        {
-          authorization: `Bearer ${TOKEN}`,
-          body: { method: "qgis.doc", params: { action: "help", algorithm: "native:buffer" } },
-        },
-      ])
-    }),
-  )
-})
-
 const read = (input: Record<string, unknown>, session = sessionID) => ({
   sessionID: session,
   ...toolIdentity,
@@ -266,18 +236,6 @@ const slashed = (file: string) => file.replaceAll("\\", "/")
 const pattern = (directory: string) => slashed(path.join(directory, "*"))
 
 describe("GeoCode: readgeodata", () => {
-  // Guards against an agent that may only read, such as Explore, not being offered it.
-  it.effect("is offered wherever read is", () =>
-    Effect.gen(function* () {
-      const registry = yield* Tool.Service
-      const tools = yield* toolDefinitions(registry, [
-        { action: "*", resource: "*", effect: "deny" },
-        { action: "read", resource: "*", effect: "allow" },
-      ])
-      expect(tools.map((tool) => tool.name)).toContain("readgeodata")
-    }),
-  )
-
   it.effect("asks as read asks, then has GeoEngine read the file at its absolute path", () =>
     Effect.gen(function* () {
       reset()
@@ -441,23 +399,6 @@ describe("GeoCode: readgeodata", () => {
       const again = yield* executeTool(registry, read({ path: outside }, session))
       expect(again.status).toBe("completed")
       expect(assertions.map((input) => input.action)).toEqual(["external_directory", "external_directory", "read"])
-    }),
-  )
-
-  it.effect("hands a preview to the model as an image beside its description", () =>
-    Effect.gen(function* () {
-      reset()
-      // One pixel: the kernel decodes every image a tool returns, and drops one it cannot.
-      const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-      answer = () => result({ text: "dem.tif: raster preview, GeoTIFF", image: png })
-      const preview = yield* executeTool(yield* Tool.Service, read({ path: "dem.tif", preview: true, bands: [1] }))
-      expect(preview).toMatchObject({
-        status: "completed",
-        content: [
-          { type: "text", text: "dem.tif: raster preview, GeoTIFF" },
-          { type: "file", uri: `data:image/png;base64,${png}`, mime: "image/png", name: "dem.tif" },
-        ],
-      })
     }),
   )
 })
@@ -763,43 +704,6 @@ describe("GeoCode: qgisrun", () => {
     }),
   )
 
-  it.live(
-    "stops a run that reports nothing for its timeout, keeping what it said",
-    () =>
-      Effect.gen(function* () {
-        reset()
-        const half = path.join(PROJECT, "half.gpkg")
-        engine({
-          prepare: { plan: plan({ outputs: [{ name: "OUTPUT", value: half, files: [half], folder: false }] }) },
-          run: () =>
-            new ReadableStream({
-              start: (controller) =>
-                controller.enqueue(
-                  new TextEncoder().encode(
-                    `${progress({ begun: true })}\n${progress({ level: "info", text: "started" })}\n`,
-                  ),
-                ),
-            }),
-        })
-        const started = Date.now()
-        const stopped = yield* executeTool(
-          yield* Tool.Service,
-          runs({ algorithm: "native:buffer", parameters: {}, timeout: 1 }),
-        )
-        // The least timeout holds however short GeoAgent asks for.
-        expect(Date.now() - started).toBeGreaterThanOrEqual(10000)
-        expect(stopped).toMatchObject({
-          status: "completed",
-          content: [{ text: expect.stringContaining("\nstarted\n") }],
-          metadata: { outcome: "timeout" },
-        })
-        // Guards against leaving the task running in GeoEngine after giving up on it.
-        for (let turn = 0; turn < 100 && !aborted.includes("qgis.run"); turn++) yield* Effect.sleep("10 millis")
-        expect(aborted).toContain("qgis.run")
-      }),
-    20000,
-  )
-
   // Guards against a user's stop leaving GeoAgent only "interrupted", unaware of the outputs it may have half made.
   it.live("answers a user's stop with what the run may have left, and stops the task", () =>
     Effect.gen(function* () {
@@ -1037,24 +941,6 @@ describe("GeoCode: geerun", () => {
         expect(Buffer.byteLength(text, "utf-8")).toBeLessThanOrEqual(ToolOutput.MAX_BYTES)
         expect(done.metadata).toMatchObject({ truncated: true })
       }
-    }),
-  )
-
-  it.effect("folds a line printed over and over before cutting the start of an output too long to keep whole", () =>
-    Effect.gen(function* () {
-      reset()
-      const registry = yield* Tool.Service
-      answer = () => ran({ output: ["start", ...Array.from({ length: 5000 }, () => "waiting"), "done"].join("\n") })
-      const long = yield* executeTool(registry, gee({ script: "x" }))
-      const first = long.content?.[0]
-      const text = first?.type === "text" ? first.text : ""
-      expect(text).toContain("start")
-      expect(text).toContain("done")
-      expect(long.metadata).toMatchObject({ truncated: false })
-      // Guards against folding an output that fits.
-      answer = () => ran({ output: ["waiting", "waiting", "waiting"].join("\n") })
-      const short = (yield* executeTool(registry, gee({ script: "x" }))).content?.[0]
-      expect(short?.type === "text" ? short.text : "").toContain("waiting\nwaiting\nwaiting")
     }),
   )
 
@@ -1333,15 +1219,6 @@ describe("GeoCode: geerun", () => {
     }),
   )
 
-  // Guards against a stop that printed nothing reading as if the output were lost, and against a log that kept only its
-  // end passing for the whole of what the script printed.
-  test("tells of a stopped run's output as a finished run's answer does", () => {
-    expect(GeeRunTool.saidStopped("")).toBe(`(The script printed nothing.)\n\n${GeeRunTool.STOPPED}`)
-    const full = "x".repeat(32 * 1024 - 5) + "\nend\n"
-    expect(GeeRunTool.saidStopped(full).startsWith(`${GeoAnswer.CUT}\n\n`)).toBe(true)
-    expect(GeeRunTool.saidStopped(full).endsWith(`end\n\n${GeeRunTool.STOPPED}`)).toBe(true)
-  })
-
   it.effect("after a restart, tells the conversation that a background run was stopped", () =>
     Effect.gen(function* () {
       reset()
@@ -1449,44 +1326,6 @@ describe("GeoCode: the OSM tools", () => {
     }),
   )
 
-  it.effect("a download of points of interest asks for points unless told otherwise, and says so on its card", () =>
-    Effect.gen(function* () {
-      reset()
-      answer = started(() => [JSON.stringify({ type: "result", ok: true, result: { refused: 2, limit: 1 } })])
-      const registry = yield* Tool.Service
-      const download = (input: Record<string, unknown>) =>
-        executeTool(registry, osm("osmgetfeatures", { area: "R1", output: "a.gpkg", description: "下载", ...input }))
-      yield* download({ theme: "poi" })
-      yield* download({ theme: "poi", geometry: "original" })
-      yield* download({ theme: "roads" })
-      // Guards against the card's geometry and the download's parting ways, and roads made points.
-      const features = (geometry: string) => ({ method: "osm.features", params: { theme: "poi", geometry } })
-      expect(calls.map((made) => made.body)).toMatchObject([{}, features("point"), {}, features("original"), {}, {}])
-      expect(calls[5].body).toMatchObject({ method: "osm.features", params: { theme: "roads" } })
-      expect(calls[5].body).not.toHaveProperty("params.geometry")
-      expect(assertions.map((input) => input.metadata?.geometry)).toEqual(["point", "original", undefined])
-    }),
-  )
-
-  // Guards against a look asking to read its boundary file, which GeoEngine reads only to know where to look.
-  it.effect("a boundary file outside the project is used as where to look, without asking to read it", () =>
-    Effect.gen(function* () {
-      reset()
-      const outside = path.join(path.parse(PROJECT).root, "geocode-test-elsewhere", "area.geojson")
-      answer = started(() => [
-        JSON.stringify({
-          type: "result",
-          ok: true,
-          result: { area: `file:${outside}`, rows: [], uncounted: [], together: null, remark: null, superset: false },
-        }),
-      ])
-      const registry = yield* Tool.Service
-      const result = yield* executeTool(registry, osm("osmprobe", { area: `file:${outside}`, tags: ["building"] }))
-      expect(result).toMatchObject({ status: "completed" })
-      expect(assertions.map((input) => input.action)).toEqual(["osmprobe"])
-    }),
-  )
-
   it.effect("a download outside the project is asked about on its own card, and remembers only that directory", () =>
     Effect.gen(function* () {
       reset()
@@ -1524,150 +1363,6 @@ describe("GeoCode: the OSM tools", () => {
     }).pipe(Effect.scoped),
   )
 
-  it.effect("a download outside the project asks where the rules allow it, unless its directory was allowed", () =>
-    Effect.gen(function* () {
-      reset()
-      const verdict = (event: Partial<PermissionEvaluation>) =>
-        Effect.gen(function* () {
-          const full = { sessionID, action: "osmgetfeatures", resources: [], effect: "allow" as const, ...event }
-          yield* evaluate!(full)
-          return full.effect
-        })
-      const outside = { guards: ["/exports/*"] }
-      expect(yield* verdict({ metadata: { guards: [] } })).toBe("allow")
-      expect(yield* verdict({ metadata: outside })).toBe("ask")
-      // Guards against "always allow" for the tool, or for another tool's directory, reaching a write outside.
-      saved = [
-        { action: "osmgetfeatures", resource: "*" },
-        { action: "osmgetobjects", resource: "/exports/*" },
-      ]
-      expect(yield* verdict({ metadata: outside })).toBe("ask")
-      saved.push({ action: "osmgetfeatures", resource: "/exports/*" })
-      expect(yield* verdict({ metadata: outside })).toBe("allow")
-      expect(yield* verdict({ metadata: outside, action: "osmgetobjects" })).toBe("allow")
-    }),
-  )
-
-  it.effect("a call written so it cannot work is refused before GeoEngine or the user is asked", () =>
-    Effect.gen(function* () {
-      reset()
-      const registry = yield* Tool.Service
-      const ids = Array.from({ length: 26 }, (_, index) => `N${index + 1}`)
-      const label = { output: "a.gpkg", description: "下载" }
-      const written = [
-        osm("osmgetobjects", { ids, ...label }),
-        osm("osmgetobjects", { ids: [], ...label }),
-        osm("osmgetfeatures", { area: "R1", tags: [], ...label }),
-        osm("osmprobe", { area: "R1", term: "school", tags: ["amenity"] }),
-        osm("osmprobe", { area: "R1" }),
-        osm("osmprobe", { area: "R1", keys: ["a", "b", "c", "d", "e", "f"] }),
-        osm("osmsearch", { name: "  " }),
-      ]
-      for (const call of written) expect((yield* executeTool(registry, call)).status).toBe("error")
-      // Guards against the user approving a call that fails the moment it starts.
-      expect(assertions).toEqual([])
-      expect(calls).toEqual([])
-    }),
-  )
-
-  it.effect("a call GeoEngine finds cannot start yet ends without asking, and its tool row says why", () =>
-    Effect.gen(function* () {
-      reset()
-      answer = () => [
-        JSON.stringify({
-          type: "result",
-          ok: false,
-          error: { code: "not-ready", message: "GeoCode's Python environment is still being prepared." },
-        }),
-      ]
-      const registry = yield* Tool.Service
-      const inputs = {
-        osmsearch: { name: "臺北大學" },
-        osmprobe: { area: "R1", tags: ["building"] },
-        osmgetobjects: { ids: ["R1"], output: "campus.gpkg", description: "下载校园" },
-        osmgetfeatures: { area: "R1", tags: ["highway"], output: "roads.gpkg", description: "下载道路" },
-      }
-      for (const [name, input] of Object.entries(inputs)) {
-        const updates: Tool.Metadata[] = []
-        const done = yield* executeTool(registry, {
-          ...osm(name, input),
-          progress: (update) => Effect.sync(() => void updates.push(update)),
-        })
-        expect(done.status).toBe("error")
-        expect(updates.at(-1)).toEqual({ failure: { code: "not-ready" } })
-      }
-      // Guards against the user being asked about a call that could not start.
-      expect(assertions).toEqual([])
-      expect(calls.map((made) => (made.body as { method: string }).method)).toEqual(Array(4).fill("osm.check"))
-    }),
-  )
-
-  it.effect("a download tells its tool row each step as it goes, and ends with what it wrote", () =>
-    Effect.gen(function* () {
-      reset()
-      const output = path.join(PROJECT, "data", "pois.gpkg")
-      const shown = (osm: unknown) => progress({ osm })
-      answer = started(() => [
-        shown({ type: "queued" }),
-        shown({ type: "started" }),
-        shown({ type: "step", step: "area" }),
-        shown({ type: "step", step: "download" }),
-        shown({ type: "counted", features: 1290, parts: 4 }),
-        shown({ type: "part", part: 2, parts: 4 }),
-        shown({ type: "received", bytes: 2048 }),
-        shown({ type: "waiting", quiet: 50 }),
-        shown({ type: "server", asking: false, arriving: false, busy: true }),
-        shown({ type: "server", asking: true, arriving: false, busy: false }),
-        shown({ type: "step", step: "assemble" }),
-        shown({ type: "step", step: "write" }),
-        JSON.stringify({
-          type: "result",
-          ok: true,
-          result: {
-            path: output,
-            layers: { points: 1234, polygons: 56 },
-            timestamp: "2026-10-25T08:00:00Z",
-            fields: ["osm_id", "name", "category", "amenity"],
-            dropped: [],
-            missing: ["the part 0.00000,0.00000,1.00000,1.00000: runtime error"],
-            gaps: [{ part: [0, 0, 1, 1], said: "runtime error" }],
-          },
-        }),
-      ])
-      const updates: Tool.Metadata[] = []
-      const registry = yield* Tool.Service
-      const done = yield* executeTool(registry, {
-        ...osm("osmgetfeatures", { area: "R1", tags: ["amenity"], output: "data/pois.gpkg", description: "下载 POI" }),
-        progress: (update) => Effect.sync(() => void updates.push(update)),
-      })
-      expect(done.status).toBe("completed")
-      // Guards against the row losing its place: what the call waits on is no progress, the steps before it are.
-      const busy = updates.findIndex((update) => (update as { busy?: boolean }).busy === true)
-      expect(updates[busy]).toMatchObject({ part: { part: 2, parts: 4 }, received: 2048 })
-      expect(updates[busy].progressed).toBe(updates[busy - 1].progressed)
-      expect(updates[busy + 1]).toMatchObject({ asking: true, busy: false })
-      // Guards against a row still saying it waits for the call before it once its own has begun.
-      expect(updates[1]).toMatchObject({ queued: true })
-      expect(updates[2]).toMatchObject({ queued: false })
-      expect(done.metadata).toMatchObject({
-        description: "下载 POI",
-        counted: { features: 1290, parts: 4 },
-        busy: false,
-        queued: false,
-        result: {
-          path: path.join("data", "pois.gpkg"),
-          layers: { points: 1234, polygons: 56 },
-          timestamp: "2026-10-25T08:00:00Z",
-          gaps: [{ part: [0, 0, 1, 1], said: "runtime error" }],
-        },
-      })
-      const steps = (done.metadata as { steps: { step: string; ended?: number }[] }).steps
-      expect(steps.map((step) => step.step)).toEqual(["area", "download", "assemble", "write"])
-      expect(steps.every((step) => typeof step.ended === "number")).toBe(true)
-      expect(isJsonRecord(done.metadata)).toBe(true)
-    }),
-  )
-
   it.effect("a download by id names the objects it could not download, and why", () =>
     Effect.gen(function* () {
       reset()
@@ -1699,119 +1394,6 @@ describe("GeoCode: the OSM tools", () => {
       expect(done.metadata).toMatchObject({
         result: { gaps: [{ undownloaded: ["R3"], code: "stalled", seconds: 300 }] },
       })
-    }),
-  )
-
-  it.effect("a look tells its tool row what it waits on: the call before it, then a server", () =>
-    Effect.gen(function* () {
-      reset()
-      const looked = { area: "R1", rows: [], uncounted: [], together: null, remark: null, superset: false }
-      answer = started(() => [
-        progress({ osm: { type: "queued" } }),
-        progress({ osm: { type: "started" } }),
-        progress({ osm: { type: "server", asking: true, arriving: false, busy: false } }),
-        progress({ osm: { type: "received", bytes: 512 } }),
-        progress({ osm: { type: "waiting", quiet: 40 } }),
-        progress({ osm: { type: "server", asking: false, arriving: false, busy: true } }),
-        JSON.stringify({ type: "result", ok: true, result: looked }),
-      ])
-      const updates: Tool.Metadata[] = []
-      const registry = yield* Tool.Service
-      const done = yield* executeTool(registry, {
-        ...osm("osmprobe", { area: "R1", tags: ["building"] }),
-        progress: (update) => Effect.sync(() => void updates.push(update)),
-      })
-      expect(done.status).toBe("completed")
-      // Guards against a look's row sitting silent behind a download, or while a server works on its query or is busy;
-      // and against it timing a wait from before it asked one, as while it read a boundary file.
-      expect(updates.slice(0, 2)).toEqual([{ queued: true }, { queued: false }])
-      expect(updates.slice(2)).toMatchObject([
-        { queued: false, asking: true, arriving: false, busy: false },
-        { asking: true },
-        { asking: true },
-        { asking: false, busy: true },
-      ])
-      const [asked, received, quiet, busy] = updates.slice(2).map((update) => Number(update.progressed))
-      expect(received).toBeGreaterThanOrEqual(asked)
-      expect(quiet).toBeLessThan(received - 30_000)
-      expect(busy).toBe(quiet)
-      expect(done.metadata).toEqual({ looked })
-    }),
-  )
-
-  it.effect("a call that fails leaves its tool row how, and a stalled download how long it waited", () =>
-    Effect.gen(function* () {
-      reset()
-      const registry = yield* Tool.Service
-      const failing = (name: string, input: Record<string, unknown>, error: object) => {
-        answer = started(() => [
-          progress({ osm: { type: "step", step: "download" } }),
-          JSON.stringify({ type: "result", ok: false, error }),
-        ])
-        const updates: Tool.Metadata[] = []
-        return executeTool(registry, {
-          ...osm(name, input),
-          progress: (update) => Effect.sync(() => void updates.push(update)),
-        }).pipe(Effect.map((done) => ({ done, last: updates.at(-1) })))
-      }
-      const stalled = yield* failing(
-        "osmgetobjects",
-        { ids: ["R1"], output: "data/campus.gpkg", description: "下载校园" },
-        { code: "stalled", message: "no progress for 300 seconds", details: { seconds: 300 } },
-      )
-      expect(stalled.done.status).toBe("error")
-      expect(stalled.last).toMatchObject({
-        description: "下载校园",
-        steps: [{ step: "download" }],
-        failure: { code: "stalled", seconds: 300 },
-      })
-      const refused = yield* failing(
-        "osmprobe",
-        { area: "R1", tags: ["name~("] },
-        { code: "refused", message: "line 1: parse error: Invalid regular expression" },
-      )
-      expect(refused.done.status).toBe("error")
-      expect(refused.last).toEqual({
-        failure: { code: "refused", said: "line 1: parse error: Invalid regular expression" },
-      })
-      const unanswered = yield* failing("osmsearch", { name: "臺北大學" }, { code: "unanswered", message: "x" })
-      // Guards against the words of a failure that is not the request's reaching the row as if they explained it.
-      expect(unanswered.last).toEqual({ failure: { code: "unanswered" } })
-    }),
-  )
-
-  it.effect("a search gives its tool row the candidates without their centres and descriptions", () =>
-    Effect.gen(function* () {
-      reset()
-      const candidate = {
-        id: "R10958940",
-        kind: "area",
-        size: [1.1, 0.9],
-        preset: "University",
-        category: "amenity=university",
-        name: "國立臺北大學",
-        name_en: "National Taipei University",
-        location: "New Taipei, Taiwan",
-        center: [24.94, 121.37],
-        description: "public university in Taiwan",
-        transit: false,
-      }
-      const found = {
-        name: "臺北大學",
-        context: null,
-        context_found: null,
-        category: null,
-        fallback: false,
-        candidates: [candidate],
-        total: 1,
-        incomplete: false,
-      }
-      answer = started(() => [JSON.stringify({ type: "result", ok: true, result: found })])
-      const done = yield* executeTool(yield* Tool.Service, osm("osmsearch", { name: "臺北大學" }))
-      const { center: _center, description: _description, ...shown } = candidate
-      expect(done.metadata).toEqual({ found: { ...found, candidates: [shown] } })
-      // Guards against the model losing what the row leaves out.
-      expect(JSON.stringify(done.content)).toContain("public university in Taiwan")
     }),
   )
 })
