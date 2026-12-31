@@ -144,7 +144,8 @@ describe("OSM looks", { concurrency: 4 }, () => {
       assert.ok(!done.ok)
       assert.equal(done.error.code, "unanswered")
       // Guards against waiting out the time a busy server is given, when no server can be reached at all.
-      assert.ok(Date.now() - began < 5000, `took ${Date.now() - began} ms`)
+      // Rather than the two minutes a call waits for busy servers; Windows takes two seconds to refuse each connection.
+      assert.ok(Date.now() - began < 20000, `took ${Date.now() - began} ms`)
     } finally {
       await engine.stop()
       await services.close()

@@ -6,6 +6,9 @@ import { Environment } from "../../src/python/index.ts"
 import { python3 } from "./common.ts"
 import { start } from "./engine.ts"
 
+/** Why the tests of an installation are skipped: the bundle's programs are shell scripts. */
+export const unbundled = !python3 || process.platform === "win32"
+
 export const VERSION = "3.13.16"
 
 const PACKAGES = 4

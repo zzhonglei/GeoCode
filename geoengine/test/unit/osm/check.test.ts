@@ -8,7 +8,7 @@ import { serve, start } from "../../support/osm.ts"
 test("a check, asked before the user is, looks at the params and the boundary file and runs nothing", async () => {
   const services = await serve({})
   // No Python is there: a check that started it would fail.
-  const engine = await start(path.join(path.parse(process.cwd()).root, "geocode-test-no-python"), services.services)
+  const engine = await start(undefined, services.services)
   try {
     // A File Geodatabase is a folder.
     const boundary = path.join(engine.directory, "campus.gdb")

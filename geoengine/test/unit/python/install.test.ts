@@ -5,14 +5,14 @@ import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
 import { python3 } from "../../support/common.ts"
-import { bundle, calls, exists, settle, steps, temporary } from "../../support/python.ts"
+import { bundle, calls, exists, settle, steps, temporary, unbundled } from "../../support/python.ts"
 
 /** In order: a folder's listing is not in one on every file system. */
 const listed = async (folder: string) => (await fs.readdir(folder)).sort()
 
 test(
   "a first start installs the bundled environment and makes the working one from it",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -51,7 +51,7 @@ test(
 
 test(
   "pixi-unpack has its temporary folder in the data directory, and none of the user's variables",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     process.env.GEOENGINE_TEST_USER_ONLY = "the user's"
@@ -72,7 +72,7 @@ test(
 
 test(
   "a later start with the same bundle installs nothing, and makes the working environment again only once it is gone",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -98,7 +98,7 @@ test(
   },
 )
 
-test("a working environment whose making was cut short is made again", { skip: !python3 }, async () => {
+test("a working environment whose making was cut short is made again", { skip: unbundled }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -129,7 +129,7 @@ test("a working environment whose making was cut short is made again", { skip: !
   }
 })
 
-test("a working environment that cannot be read fails the start and stays", { skip: !python3 }, async () => {
+test("a working environment that cannot be read fails the start and stays", { skip: unbundled }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -151,7 +151,7 @@ test("a working environment that cannot be read fails the start and stays", { sk
   }
 })
 
-test("a new bundle replaces the base environment and the working one made from it", { skip: !python3 }, async () => {
+test("a new bundle replaces the base environment and the working one made from it", { skip: unbundled }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -173,7 +173,7 @@ test("a new bundle replaces the base environment and the working one made from i
 
 test(
   "an installation that fails says so, and leaves nothing that a later start would use",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {

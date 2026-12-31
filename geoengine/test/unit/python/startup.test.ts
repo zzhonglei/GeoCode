@@ -5,11 +5,11 @@ import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
 import { python3 } from "../../support/common.ts"
-import { bundle, settle, temporary } from "../../support/python.ts"
+import { bundle, settle, temporary, unbundled } from "../../support/python.ts"
 
 test(
   "every Python of the environment sets the environment's own variables as it starts, in place of the user's",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -52,7 +52,7 @@ test(
 
 test(
   "every Python of the environment takes its proxy from the proxy variables alone, as the kernel does",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -156,7 +156,7 @@ test(
 
 test(
   "on Windows the environment's folders come first in PATH, the working environment's before the base's, and its certificates stand in for the user's empty ones",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {

@@ -136,6 +136,8 @@ export const serve = async (handlers: Handlers) => {
     })
   })
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  // A test that fails before it closes them ends all the same.
+  server.unref()
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const services: Osm.Services = {
     overpass: Array.from({ length: INSTANCES }, (_, index) => `${at}/overpass/${index}/interpreter`),
@@ -155,10 +157,13 @@ export const serve = async (handlers: Handlers) => {
 // Requests to the fake services go direct: a proxy in the tests' own environment would take them elsewhere.
 process.env.NO_PROXY = process.env.no_proxy = "127.0.0.1,localhost"
 
-/** An engine with the OSM module asking the fake services. */
-export const start = async (python: string, services: Osm.Services, timing: Partial<Osm.Timing> = {}) => {
+/** An engine with the OSM module asking the fake services, run by `python`, or by an interpreter that is not there. */
+export const start = async (python: string | undefined, services: Osm.Services, timing: Partial<Osm.Timing> = {}) => {
   const engine = await engineStart("osm", async (directory) => [
-    pythonReady(await pythonWith(path.join(directory, "python"), python, [SOURCE]), "3.13"),
+    pythonReady(
+      python ? await pythonWith(path.join(directory, "python"), python, [SOURCE]) : path.join(directory, "no-python"),
+      "3.13",
+    ),
     Osm.capability(path.join(directory, "locks"), services, { ...Osm.TIMING, ...timing }),
   ])
   const send = (method: string, params: object) => engine.send(`osm.${method}`, params)

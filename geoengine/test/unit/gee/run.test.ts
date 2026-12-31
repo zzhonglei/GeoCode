@@ -14,7 +14,7 @@ test(
     try {
       const ready = await engine.settled()
       assert.ok(ready.status === "ready")
-      const script = 'import os\nprint("中文", os.getcwd())\nprint(ee.Number(1).getInfo())'
+      const script = 'import os\nprint("中文", os.path.realpath(os.getcwd()))\nprint(ee.Number(1).getInfo())'
       const id = engine.send({ script, cwd: engine.directory })
       const done = result(await engine.response(id))
       assert.equal(done.outcome, "finished")
