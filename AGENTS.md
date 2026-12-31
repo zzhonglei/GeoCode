@@ -11,7 +11,8 @@ GeoCode is a desktop AI application for geographic work: `kernel/` is its kernel
 | Before changing a part of GeoCode | its design document under `docs/` (listed in `README.md`) |
 | Writing code | the subsection of `docs/development/DEVELOPMENT.md` section 1 for the part being changed, and the platform pitfalls in section 8, which tests and type checks do not catch |
 | Building, running or packaging the app | `docs/development/DEVELOPMENT.md` |
-| Writing or running tests | `docs/development/TESTING.md` |
+| Writing a test | `CONVENTIONS.md` section 5.1, on whether it is worth having, then `docs/development/TESTING.md` |
+| Running tests | `docs/development/TESTING.md` |
 | Opening an issue or a pull request | `CONTRIBUTING.md` |
 
 When `.artifacts/` exists, it holds the maintainer's private notes, whose rules add to the ones above. Read its `README.md`, `WORKFLOW.md` and `OPEN.md` before starting; its `README.md` says which other note to read for which work. `.artifacts/` is not tracked: never reference it from source code or from `docs/`.
