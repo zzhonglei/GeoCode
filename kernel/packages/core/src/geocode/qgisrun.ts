@@ -135,7 +135,7 @@ interface Message {
 const failureMessage = (failure: GeoEngine.Failure) => {
   if (failure.code === "not-ready" || failure.code === "taken" || failure.code === "unseen") return failure.message
   if (failure.code === "catalog-failed") return "QGIS could not list its algorithms."
-  // Only the survey of the data before asking ends so; a run that does says so in its answer.
+  // Only the survey of the data ends so; a run that does says so in its answer.
   if (failure.code === "timeout" || failure.code === "crashed")
     return "Checking the data the parameters name stopped without an answer, so nothing was run."
   return GeoEngine.UNAVAILABLE

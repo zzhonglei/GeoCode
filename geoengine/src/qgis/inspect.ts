@@ -31,7 +31,7 @@ def open_dataset(target, flags, options=(), file=None):
 `
 
 /**
- * What a run checks in the data before it asks: the kinds of geometry in each layer that declares no single type, and
+ * What a run checks in the data before it starts: the kinds of geometry in each layer that declares no single type, and
  * the tables of each GeoPackage an output adds a table to. Never starts QGIS itself.
  */
 export const INSPECT =

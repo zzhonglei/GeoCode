@@ -502,7 +502,7 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       )
       const contested = Plan.contested(located.slots, running, unmade)
       if (contested !== undefined) {
-        // Let go of, or it would be numbered past them when run again.
+        // Its names are let go, or it would be numbered past them when run again.
         for (const key of Plan.claims(located.slots)) if (!running.has(key)) reservations.delete(key)
         return yield* new Engine.Failure({ code: "taken", message: Plan.beingWritten(contested) })
       }
@@ -739,7 +739,7 @@ function readCoordinateSystems(
   })
 }
 
-/** Surveys the data a run names before the user is asked, with QGIS's GDAL. */
+/** Surveys the data a run names, with QGIS's GDAL. */
 function inspectData(
   runtime: Runtime.Interface,
   install: Installs.Install,
