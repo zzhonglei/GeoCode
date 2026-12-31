@@ -21,7 +21,7 @@ export const normalizers = withoutClosedQuotaProviders({ // GeoCode: Cursor cred
     const platformApiKey = clean(isCredentialObject(value) ? value.platformApiKey : undefined);
     return platformApiKey ? { platformApiKey } : null;
   },
-});
+}, ['cursor']);
 
 export function readManagedCredential(providerId: 'cursor'): CursorCredential | null;
 export function readManagedCredential(providerId: 'exe-dev'): ExeDevCredential | null;

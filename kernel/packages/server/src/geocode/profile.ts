@@ -13,6 +13,7 @@ import { Location } from "@opencode/core/location"
 import { PushSender } from "@opencode/core/push/sender"
 import { WellKnown } from "@opencode/core/wellknown"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
+import type { ConfigFlag } from "@opencode/schema/config/flag"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
 import type { LayerNode } from "@opencode/util/effect/layer-node"
@@ -50,9 +51,28 @@ const managedPlugins = (file: string | undefined) => {
   })
 }
 
-// Off whatever a config or the environment says: machines pairs other computers with the kernel, which serves only
-// the app on this one.
-const OFF = ["machines"]
+// Upstream's flags: left to the user's global config, or off whatever a config or the environment says. Each stands
+// here, so one upstream adds fails the type check until someone decides on it.
+const FLAGS = {
+  todo: "upstream",
+  media_blob: "upstream",
+  artifacts: "upstream",
+  console_watches: "upstream",
+  recommended_api: "upstream",
+  model_speeds: "upstream",
+  full_codemode: "upstream",
+  codemode_agents: "upstream",
+  // Pairs other computers with the kernel, which serves only the app on this one.
+  machines: "off",
+  home_memory: "upstream",
+  project_overlay: "upstream",
+  opencode_api: "upstream",
+  mcp_skills: "upstream",
+  compaction_jobs: "upstream",
+  sqlite_fts: "upstream",
+  browser_stream_tunnel: "upstream",
+} satisfies Record<ConfigFlag.Key, "off" | "upstream">
+const OFF = Object.entries(FLAGS).flatMap(([key, stand]) => (stand === "off" ? [key] : []))
 
 // Upstream's flags, read from the global config and the app's managed config alone: a project's `experimental` turns
 // no flag on or off, so a downloaded folder cannot switch on a feature the app keeps off.

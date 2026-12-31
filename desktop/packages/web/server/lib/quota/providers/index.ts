@@ -202,7 +202,7 @@ const registry: QuotaProviderRegistry = withoutClosedQuotaProviders({ // GeoCode
     isConfigured: mistral.isConfigured,
     fetchQuota: mistral.fetchQuota
   }
-});
+}, ['claude', 'cursor']);
 
 export { attachExtensionQuotaProvider, detachExtensionQuotaProvider } from '../extension-registry.js';
 
