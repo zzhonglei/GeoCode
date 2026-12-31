@@ -120,7 +120,7 @@ test("a run takes the access token the check left, but not one of another sign-i
       const done = result(await engine.response(engine.send({ script: "print(1)", cwd: engine.directory })))
       assert.equal(done.outcome, "finished")
       const record = await fs.readFile(path.join(engine.directory, "stubs", "flags", "refreshes"), "utf-8")
-      return record.trim().split("\n")
+      return record.trim().split(/\r?\n/)
     }
     assert.deepEqual(await asked(), ["token"])
     await raise(engine.directory, "signed-in-again")
