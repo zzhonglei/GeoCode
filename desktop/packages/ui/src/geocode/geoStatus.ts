@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** What the shell server sends on the control stream for every change; geoStatus.test.ts holds it to the server's. */
+/** What the shell server sends on the control stream for every change; web/server/geocode/interface-names.test.js holds it to the server's. */
 export const GEO_STATUS_EVENT = 'geocode:geo-status';
 
 export const geoStatusEventSchema = z.object({ revision: z.number(), domain: z.string(), value: z.unknown() });

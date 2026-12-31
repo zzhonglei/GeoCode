@@ -17,6 +17,8 @@ def _raw_text(layer):
     text = bytearray()
     for i in range(defn.GetFieldCount()):
         text += defn.GetFieldDefn(i).GetName().encode("utf-8", "surrogateescape") + b"\n"
+    # Without the geometry, whose reading fails where the .shp was cut short: the text is whole all the same.
+    layer.SetIgnoredFields(["OGR_GEOMETRY"])
     layer.ResetReading()
     for feature in layer:
         for i in strings:
@@ -24,6 +26,7 @@ def _raw_text(layer):
                 text += feature.GetFieldAsString(i).encode("utf-8", "surrogateescape") + b"\n"
         if len(text) > 4 * 1024 * 1024:
             break
+    layer.SetIgnoredFields([])
     return bytes(text)
 
 

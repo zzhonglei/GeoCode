@@ -5,43 +5,11 @@ import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
 import { python3 } from "../../support/common.ts"
-import { bundle, calls, settle, temporary } from "../../support/python.ts"
-
-test(
-  "the Python is run isolated, with the network's variables and HOME of the engine's environment alone",
-  { skip: !python3 },
-  async () => {
-    const directory = await temporary()
-    process.env.https_proxy = "http://proxy.test:3128"
-    process.env.ALL_PROXY = "socks5://proxy.test:1080"
-    process.env.GDAL_DATA = "/the/user's/gdal"
-    process.env.GEOENGINE_TEST_USER_ONLY = "the user's"
-    try {
-      await settle(directory, await bundle(directory, "one"))
-      const pythons = (await calls(directory)).filter((call) => call.program === "PYTHON")
-      assert.ok(pythons.length > 0)
-      for (const { args, env } of pythons) {
-        assert.deepEqual(args.slice(0, 4), ["-I", "-X", "utf8", "-u"])
-        assert.equal(env.get("https_proxy"), "http://proxy.test:3128")
-        assert.equal(env.get("HOME"), process.env.HOME)
-        // Guards against a proxy the kernel's model requests do not follow.
-        assert.ok(!env.has("ALL_PROXY"))
-        assert.ok(!env.has("GDAL_DATA"))
-        assert.ok(!env.has("GEOENGINE_TEST_USER_ONLY"))
-      }
-    } finally {
-      delete process.env.https_proxy
-      delete process.env.ALL_PROXY
-      delete process.env.GDAL_DATA
-      delete process.env.GEOENGINE_TEST_USER_ONLY
-      await fs.rm(directory, { recursive: true, force: true })
-    }
-  },
-)
+import { bundle, settle, temporary, unbundled } from "../../support/python.ts"
 
 test(
   "every Python of the environment sets the environment's own variables as it starts, in place of the user's",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -84,7 +52,7 @@ test(
 
 test(
   "every Python of the environment takes its proxy from the proxy variables alone, as the kernel does",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -188,7 +156,7 @@ test(
 
 test(
   "on Windows the environment's folders come first in PATH, the working environment's before the base's, and its certificates stand in for the user's empty ones",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {

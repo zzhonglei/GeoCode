@@ -22,7 +22,11 @@ test("every label that names a place shows the interface's language, from the bu
       )
       assert.ok(named.length > 5, `${theme} has place labels`)
       for (const layer of named) {
-        assert.deepEqual((layer.layout?.["text-field"] as unknown[])[1], ["get", FIRST[locale]], `${theme} ${layer.id}`)
+        assert.deepEqual(
+          (layer.layout?.["text-field"] as unknown[] | undefined)?.[1],
+          ["get", FIRST[locale]],
+          `${theme} ${layer.id}`,
+        )
       }
       // Every layer kept, borders among them.
       assert.deepEqual(

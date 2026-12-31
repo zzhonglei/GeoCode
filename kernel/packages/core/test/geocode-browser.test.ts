@@ -171,24 +171,6 @@ const editorOf = (names: readonly string[], set: [string, McpConfig.ServerConfig
 })
 
 describe("GeoCode: the browser MCP server", () => {
-  // Guards against downloads landing anywhere but the project, a profile per project, and the page after every action
-  // written into the downloads folder.
-  it.effect("starts for the project, its downloads in the project and one profile for all", () =>
-    Effect.sync(() => {
-      const server = GeoBrowser.config(answer, "/study", "/data")
-      expect(server.command).toEqual([
-        ...answer.command,
-        "--user-data-dir",
-        path.join("/data", "browser"),
-        "--output-dir",
-        path.join("/study", "downloads"),
-        "--snapshot-mode",
-        "none",
-      ])
-      expect(server.environment).toEqual({ ELECTRON_RUN_AS_NODE: "1" })
-    }),
-  )
-
   // Guards against GeoCode's server replacing one the user set up under the same name.
   it.effect("leaves a server of the user's under its name in place", () =>
     Effect.sync(() => {

@@ -55,7 +55,7 @@ GeoCode 为内核保留了改由 Node 运行的可能,所以各包 `src/` 中的
 | `app/` | 打包版的检查(`TESTING.md` 第 7 节) |
 | `foreign-writes.sh` | 写入检测(`TESTING.md` 第 8 节) |
 | `own-anti-slop.mjs`、`dead-code.mjs` | 检查用的小工具(第 7 节) |
-| `vendor.sh`、`patch-surface.sh`、`kernel-manifest.txt`、`chamber-manifest.txt` | 导入上游的源码、统计对上游的改动,由维护者使用 |
+| `vendor.sh`、`patch-surface.sh`、`upstream-new.mjs`、`kernel-manifest.txt`、`chamber-manifest.txt` | 导入上游的源码、统计对上游的改动、列出上游新版本中要留意的内容,由维护者使用 |
 
 新写的构建与开发脚本使用 Node,因为 `.sh` 脚本在 Windows 上需要 Git Bash 才能运行;已有的 shell 脚本使用 POSIX sh(`#!/bin/sh`),要能在 macOS 自带的 sh 上运行。`scripts/` 没有格式化工具,写法照相邻的文件。
 
@@ -102,6 +102,7 @@ OSM 工具读取的预设库 `geocodekit/osm/_data.json`,由 `geoengine/` 中的
 - Python 的 `urllib`、requests 与 GDAL 读取网上的文件时,都能通过 HTTPS 连接,它们只在证书的位置不对时才失败。
 - 设置了代理变量时,urllib、requests、aiohttp 与 GDAL 的请求都经过代理,用本机一个只记录、不转发的代理即可检查,不需要联网;没有设置代理变量时,系统设置中的代理不会被读取。
 - 在按 `PYTHON.md` 第 2.5 节激活的 shell 中,`python`、`pip` 与 `gdalinfo` 都来自这套环境,`gdalinfo --formats` 能列出驱动插件提供的格式(如 netCDF、HDF4);`pip` 能安装新的包,但无法替换 `base` 中某个包的版本,用户目录中的包也无法导入。
+- 在真实的 Earth Engine 上把上传、观察、保存各走一遍:earthengine-api 与 geedim 换了版本时,这几步出错没有自动测试会发现。
 - 安装到带空格的路径后,以上检查同样通过。
 
 ## 5. 在沙箱中启动应用
@@ -158,9 +159,9 @@ GeoCode 有自己的版本号,与两个上游的版本号无关:它只写在 `de
 
 | 部分 | 命令 |
 |---|---|
-| `kernel/` | 在包目录中运行 `bun run typecheck`,整棵树则在 `kernel/` 中运行 `bun turbo typecheck`;格式化使用 `kernel/node_modules/.bin/prettier`,不用 `bunx prettier`,因为它会拉取别的版本 |
+| `kernel/` | 在包目录中运行 `bun run typecheck`,整棵树则在 `kernel/` 中运行 `bun turbo typecheck`;没有 lint,因为上游的 lint 依赖没有导入的脚本;格式化使用 `kernel/node_modules/.bin/prettier`,不用 `bunx prettier`,因为它会拉取别的版本 |
 | `desktop/` | 在 `desktop/` 中运行 `bun run type-check` 与 `bun run lint`,再在仓库根目录运行 `node scripts/own-anti-slop.mjs`。主进程的 JS 只检查语法,不做类型检查 |
-| `geoengine/` | 在 `geoengine/` 中运行 `bun run typecheck`;格式化使用它自己目录下的 prettier |
+| `geoengine/` | 在 `geoengine/` 中运行 `bun run typecheck` 与 `bun run lint`;格式化使用它自己目录下的 prettier |
 
 `own-anti-slop.mjs` 只检查 `desktop/` 中 GeoCode 自己的文件,也就是原味分支 `chamber-upstream` 上没有的文件,尚未加入 git 的文件也包括在内。对上游文件打的补丁不在检查范围内,交给审查:上游的文件本身并不完全遵守这套规则,而上游文件又不做无关的清理,检查它们只会报出无法修改的问题。脚本要求 `desktop/` 已安装依赖、本地有 `chamber-upstream` 分支,缺少时拒绝运行(退出码 2);克隆或 fork 来的仓库没有这个本地分支,需要先取得一份:`git fetch https://github.com/zzhonglei/GeoCode.git chamber-upstream:chamber-upstream`。确实需要保留的违规,写进脚本的例外清单,并注明原因与处数。`kernel/` 与 `geoengine/` 没有对应的检查。
 
@@ -168,7 +169,7 @@ GeoCode 有自己的版本号,与两个上游的版本号无关:它只写在 `de
 
 ## 8. 平台差异
 
-代码要按两个平台都会运行来写(`CONVENTIONS.md` 第 3.1 节)。开发中的检查在 macOS 上运行;CI 虽然在 Windows 上运行类型检查与单元测试(`TESTING.md` 第 10 节),但以 shell 脚本模拟外部程序的测试在那里会跳过,所以下面这些问题即使写错了,也未必会报出来。平台分支的测试方法见 `TESTING.md` 第 9 节。
+代码要按两个平台都会运行来写(`CONVENTIONS.md` 第 3.1 节)。下面这些问题即使写错了,检查也未必会报出来(`TESTING.md` 第 10 节)。平台分支的测试方法见 `TESTING.md` 第 9 节。
 
 ### macOS
 

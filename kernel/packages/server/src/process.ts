@@ -121,6 +121,7 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
         {
           ...options,
           password,
+          instructions: { ...options.instructions, claude: false }, // GeoCode: neither a folder's CLAUDE.md nor ~/.claude's is read
         },
         urls,
         GeoCodeProfile.replacements(options), // GeoCode: managed plugins only, no remote or machine-wide config, no phone notifications

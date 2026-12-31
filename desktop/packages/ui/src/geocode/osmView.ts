@@ -123,6 +123,10 @@ const failureNote = (
   return { tone: 'error', text: words.failures.other };
 };
 
+/** What to say of a result the kernel gave, when the row could not read it: nothing would pass for nothing missing. */
+const unreadNotes = (words: OsmText, given: boolean, read: boolean): Note[] =>
+  given && !read ? [{ tone: 'warning', text: words.unread }] : [];
+
 const candidate = z.object({
   id: z.string(),
   kind: z.enum(['point', 'line', 'area']).catch('point'),
@@ -142,8 +146,8 @@ const searchMetadata = z.object({
       context_found: z.boolean().nullable().catch(null),
       category: z.string().nullable().catch(null),
       fallback: z.boolean().catch(false),
-      incomplete: z.boolean().catch(false),
-      candidates: z.array(candidate).catch([]),
+      incomplete: z.boolean(),
+      candidates: z.array(candidate),
     })
     .optional()
     .catch(undefined),
@@ -168,7 +172,7 @@ export const osmSearchView = (part: ToolPart, locale: Locale) => {
   const input = callInput.parse(part.state.input);
   const parsed = searchMetadata.safeParse(metadata).data;
   const found = parsed?.found;
-  const notes: Note[] = [];
+  const notes: Note[] = unreadNotes(words, 'found' in metadata, found !== undefined);
   if (error !== undefined) notes.push(failureNote(words, parsed?.failure, error, false));
   if (found?.context && found.context_found === false) {
     notes.push({ tone: 'info', text: words.contextMissing(found.context) });
@@ -210,14 +214,14 @@ const looked = z.union([
         total: z.number(),
       }),
     ),
-    uncounted: z.array(z.string()).catch([]),
-    remark: z.string().nullable().optional().catch(null),
+    uncounted: z.array(z.string()),
+    remark: z.string().nullable().optional(),
   }),
   z.object({
     rows: z.array(z.object({ filter: z.string(), total: z.number() })),
-    uncounted: z.array(z.string()).catch([]),
+    uncounted: z.array(z.string()),
     together: z.object({ total: z.number() }).nullable().catch(null),
-    remark: z.string().nullable().catch(null),
+    remark: z.string().nullable(),
   }),
   z.object({
     keys: z.array(
@@ -229,8 +233,8 @@ const looked = z.union([
         others_features: z.number(),
       }),
     ),
-    sampled: z.boolean().catch(false),
-    remark: z.string().nullable().catch(null),
+    sampled: z.boolean(),
+    remark: z.string().nullable(),
   }),
 ]);
 
@@ -263,7 +267,7 @@ export const osmProbeView = (part: ToolPart, locale: Locale, now: number) => {
   const parsed = probeMetadata.safeParse(metadata).data;
   const result = parsed?.looked;
   const groups: Counts[] = [];
-  const notes: Note[] = [];
+  const notes: Note[] = unreadNotes(words, 'looked' in metadata, result !== undefined);
   if (error !== undefined) notes.push(failureNote(words, parsed?.failure, error, false));
   if (result && 'term' in result) {
     if (!result.rows.length && !result.uncounted.length) notes.push({ tone: 'info', text: words.noTerm(result.term) });
@@ -330,7 +334,9 @@ const gap = z.union([
   z.object({ undownloaded: z.array(z.string()), code: z.literal('stalled'), seconds: z.number() }),
   z.object({ undownloaded: z.array(z.string()), code: z.literal('unanswered') }),
   z.object({ said: z.string() }),
+  z.unknown().transform(() => ({ unread: true as const })),
 ]);
+const gaps = z.array(gap).catch([{ unread: true }]);
 
 const downloadMetadata = waits.extend({
   started: z.number().optional().catch(undefined),
@@ -353,9 +359,9 @@ const downloadMetadata = waits.extend({
         layers: z.record(z.string(), z.number()),
         timestamp: z.string(),
         fields: z.array(z.string()),
-        gaps: z.array(gap).catch([]),
+        gaps,
       }),
-      z.object({ empty: z.literal(true), gaps: z.array(gap).catch([]) }),
+      z.object({ empty: z.literal(true), gaps }),
       z.object({ refused: z.number(), limit: z.number() }),
     ])
     .optional()
@@ -422,6 +428,7 @@ const gapNote = (words: OsmText, missing: z.infer<typeof gap>): Note => {
     const minutes = missing.code === 'stalled' ? Math.round(missing.seconds / 60) : undefined;
     return { tone: 'warning', text: words.undownloaded(missing.undownloaded.join(', '), minutes) };
   }
+  if ('unread' in missing) return { tone: 'warning', text: words.unread };
   return { tone: 'warning', text: words.serverStopped, said: missing.said };
 };
 
@@ -465,11 +472,11 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
       })
     : undefined;
 
-  const notes: Note[] = [];
   let file: FileCard | undefined;
   let added: { count: string; hint: string } | undefined;
   let refused = false;
   const result = state?.result;
+  const notes: Note[] = unreadNotes(words, 'result' in metadata, result !== undefined);
   if (error !== undefined) notes.push(failureNote(words, state?.failure, error, true));
   else if (result && 'path' in result) {
     // A road network counts its edges: its nodes are their ends.
@@ -493,7 +500,7 @@ export const osmDownloadView = (part: ToolPart, locale: Locale, now: number) => 
   } else if (result && 'empty' in result) {
     // Nothing from a server that stopped early, or only objects whose geometry could not be assembled, is not that OSM
     // has none: the gaps say what happened.
-    if (!result.gaps.some((gap) => 'said' in gap || 'unassembled' in gap)) {
+    if (!result.gaps.some((gap) => 'said' in gap || 'unassembled' in gap || 'unread' in gap)) {
       notes.push({
         tone: 'info',
         text:

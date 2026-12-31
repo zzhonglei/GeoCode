@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { Application } from '../lib/shared/http-contracts.js';
 import type { JsonObject } from '../lib/shared/json-values.js';
 
-// ui/src/geocode/files/folderChanged.test.ts holds the window's copy to it.
+// interface-names.test.js holds the window's copy to it.
 export const FOLDER_CHANGED_EVENT = 'geocode:folder-changed';
 
 // A folder is checked this long after its last event, and at least once a second while events keep coming (an unzip).
