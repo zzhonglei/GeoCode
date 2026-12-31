@@ -66,19 +66,19 @@ const PARAMETER = /^[:*{]/;
 const routes = () => server.expressApp.router.stack
   .flatMap(({ route }) => (route ? [route.path].flat().flatMap((each) => Object.keys(route.methods).map((method) => [method === '_all' ? 'GET' : method.toUpperCase(), each])) : []))
   .filter(([method, route]) => !(route instanceof RegExp) && !['CONNECT', 'TRACE'].includes(method));
-const kernelPaths = () => Object.keys(JSON.parse(fs.readFileSync(new URL('../../../../../kernel/packages/protocol/openapi.json', import.meta.url), 'utf8')).paths);
+const kernelRoutes = () => Object.entries(JSON.parse(fs.readFileSync(new URL('../../../../../kernel/packages/protocol/openapi.json', import.meta.url), 'utf8')).paths)
+  .flatMap(([route, methods]) => Object.keys(methods).filter((method) => /^(?:get|put|post|patch|delete)$/.test(method)).map((method) => [method.toUpperCase(), route]));
+const kernelPaths = () => kernelRoutes().map(([, route]) => route);
 const segments = (route) => route.split('/').filter(Boolean);
-/** A route by its first three segments: fewer would hide a new route beneath an open one, more would list every one. */
+/** One of the shell's 700 routes by its first three segments: fewer would hide more beneath an open one, more would list nearly all. */
 const prefixOf = (route) => `/${segments(route).slice(0, 3).map((segment) => (PARAMETER.test(segment) ? ':' : segment)).join('/')}`;
 const filled = (route) => `/${segments(route).map((segment) => (PARAMETER.test(segment) ? 'x' : segment)).join('/')}`;
 
 const ask = (route, { method = 'GET', authorization } = {}) =>
   fetch(`${base}${route}`, { method, redirect: 'manual', headers: authorization ? { Authorization: `Bearer ${authorization}` } : {} });
+const saysClosed = async (response) => response.status === 404 && (await response.text()).includes('Not available in this app');
 /** Asked without a token, which an open route refuses with 401: with one, each route asked would run. */
-const isClosed = async (route, method = 'GET') => {
-  const response = await ask(route, { method });
-  return response.status === 404 && (await response.text()).includes('Not available in this app');
-};
+const isClosed = async (route, method = 'GET') => saysClosed(await ask(route, { method }));
 /** Sent as written: fetch resolves `.` and `..` before sending, and sets the host itself. */
 const statusOf = (route, headers = {}) => new Promise((resolve, reject) => {
   const request = http.request({ host: '127.0.0.1', port, path: route, headers }, (response) => {
@@ -102,8 +102,8 @@ describe('GeoCode: who the shell server answers', () => {
     expect((await ask('/api/config/settings')).status).toBe(401);
     const answered = [];
     for (const [method, route] of routes()) {
-      const { status } = await ask(filled(route), { method });
-      if (![401, 404].includes(status)) answered.push(`${method} ${route} ${status}`);
+      const response = await ask(filled(route), { method });
+      if (response.status !== 401 && !(await saysClosed(response))) answered.push(`${method} ${route} ${response.status}`);
     }
     expect(answered.sort()).toEqual([
       'GET /api/system/info 200',
@@ -116,6 +116,21 @@ describe('GeoCode: who the shell server answers', () => {
     ]);
   }, 30000);
 
+  // What the lists here cannot show by a path: judge what an addition answers, and to whom, before noting it.
+  it('has no other way in than its routes, but for these', () => {
+    const { stack } = server.expressApp.router;
+    expect(stack.flatMap(({ route }) => (route ? [route.path].flat() : [])).filter((route) => route instanceof RegExp).map(String)).toEqual([
+      // What the extensions, which are closed, are marked by.
+      String.raw`/^\/api\/guests\/marks$/`,
+      // Asks for the credential of the preview, which its frame is given in place of the token.
+      String.raw`/^\/api\/fs\/preview\/([^/]+)\/(.+)$/`,
+      // The interface's own files.
+      String.raw`/^\/.*$/`,
+      String.raw`/^(?!\/api|\/linear|.*\.(js|css|svg|png|jpg|jpeg|gif|ico|woff|woff2|ttf|eot|map)).*$/`,
+    ]);
+    expect(stack.filter(({ route }) => !route), 'a middleware was added or taken away: see what it answers by itself, and whether before the token check').toHaveLength(31);
+  });
+
   // An upgrade passes neither the closed routes nor the token check: each handler asks for the token itself.
   it('takes no WebSocket without a token, by any of the handlers it has', async () => {
     const upgrade = { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'AAAAAAAAAAAAAAAAAAAAAA==' };
@@ -123,8 +138,8 @@ describe('GeoCode: who the shell server answers', () => {
       expect([route, await statusOf(route, upgrade)]).toEqual([route, 401]);
     }
     // Those four's, and two that take nothing here: the isolated spaces', which are closed, and the extensions', of
-    // which there are none. One more is to be asked above.
-    expect(server.httpServer.listenerCount('upgrade')).toBe(6);
+    // which there are none.
+    expect(server.httpServer.listenerCount('upgrade'), 'a WebSocket handler was added or taken away: ask its path above, without a token').toBe(6);
   });
 
   // Guards against a DNS-rebinding page, which sends its own host name, reading what needs no token.
@@ -149,10 +164,11 @@ describe('GeoCode: the closed routes', () => {
   it('leaves open only what open-routes.fixture.txt lists', async () => {
     const open = new Set(fs.readFileSync(new URL('./open-routes.fixture.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean));
     const unjudged = new Set();
-    for (const [method, route] of [...routes(), ...kernelPaths().map((each) => ['GET', each])]) {
-      if (route.startsWith('/api/geocode/') || open.has(prefixOf(route)) || (await isClosed(filled(route), method))) continue;
-      unjudged.add(prefixOf(route));
-    }
+    const judge = async (name, method, route) => {
+      if (!open.has(name) && !(await isClosed(filled(route), method))) unjudged.add(name);
+    };
+    for (const [method, route] of routes()) if (!route.startsWith('/api/geocode/')) await judge(prefixOf(route), method, route);
+    for (const [method, route] of kernelRoutes()) await judge(`${method} ${route}`, method, route);
     expect([...unjudged].sort(), 'close these in closed-surface.ts, or add them to open-routes.fixture.txt').toEqual([]);
   }, 30000);
 

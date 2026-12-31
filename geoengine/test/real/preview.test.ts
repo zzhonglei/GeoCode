@@ -92,7 +92,6 @@ interface Answer {
       readonly edges: readonly number[]
     })[]
     readonly ramps: Readonly<Record<string, readonly string[]>>
-    readonly suspect?: { readonly value: number; readonly share: number }
     readonly classes?: readonly {
       readonly value: number
       readonly color: readonly number[]
@@ -145,22 +144,16 @@ const open = async (name: string, layer?: string) => {
     tile: (tile: { z: number; x: number; y: number } = TILE, fid?: number) =>
       ask("tile", { ...target, stamp: described.stamp, ...tile, ...(fid === undefined ? {} : { fid }) }),
     drawn: (look: object) => ask("tile", { ...target, stamp: described.stamp, ...TILE, look }),
-    /** Without the pixels that hold `blank` in all the bands drawn. */
-    blanked: (blank: number) => ask("tile", { ...target, stamp: described.stamp, ...TILE, blank }),
-    statistics: async (blank?: number) =>
-      (await ask("statistics", { ...target, stamp: described.stamp, ...(blank === undefined ? {} : { blank }) }))
-        .statistics,
-    pixel: async (longitude: number, latitude: number, blank?: number) => {
+    statistics: async () => (await ask("statistics", { ...target, stamp: described.stamp })).statistics,
+    pixel: async (longitude: number, latitude: number) => {
       const [x, y] = plane(longitude, latitude)
-      const asked = { ...target, stamp: described.stamp, x, y, ...(blank === undefined ? {} : { blank }) }
-      return (await ask("pixel", asked)).pixel
+      return (await ask("pixel", { ...target, stamp: described.stamp, x, y })).pixel
     },
     feature: async (fid: number) => (await ask("identify", { ...target, stamp: described.stamp, fid })).found,
     rows: (row: number) => ask("rows", { ...target, stamp: described.stamp, row }),
-    click: async (longitude: number, latitude: number, tolerance = 5, forms?: readonly string[]) => {
+    click: async (longitude: number, latitude: number) => {
       const [x, y] = plane(longitude, latitude)
-      const shown = forms ? { forms } : {}
-      return (await ask("identify", { ...target, stamp: described.stamp, x, y, tolerance, ...shown })).found
+      return (await ask("identify", { ...target, stamp: described.stamp, x, y, tolerance: 5 })).found
     },
   }
 }

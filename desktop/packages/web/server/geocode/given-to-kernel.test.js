@@ -59,7 +59,7 @@ describe('GeoCode: what the shell gives the kernel', () => {
   // Guards against text upstream adds to a tool telling the model of OpenChamber or OpenCode.
   it('names neither upstream in what the model reads of the tools', () => {
     expect(all.prompts).toHaveLength(1);
-    const told = [...all.tools, ...all.namespaces, ...all.prompts].map((each) => JSON.stringify(each)).join('\n').replaceAll(os.tmpdir(), '');
+    const told = [...all.tools, ...all.namespaces, ...all.prompts].map((each) => JSON.stringify(each)).join('\n').replaceAll(JSON.stringify(os.tmpdir()).slice(1, -1), '');
     expect([...told.matchAll(/.{0,60}(?:openchamber|opencode).{0,40}/gi)].map(([found]) => found)).toEqual([]);
   });
 

@@ -50,6 +50,13 @@ describe('GeoCode: upstream code that needs GeoCode\'s part', () => {
 
   // Guards against a way to rename or delete a file that takes a shapefile's .shp and leaves the rest of it behind.
   it('renames and deletes files through what keeps a dataset together', () => {
-    expect(filesWith(/\bfiles!?\.(?:rename|delete)!?\(/)).toEqual(['ui/src/contexts/content-cache-owner.ts']);
+    expect(filesWith(/\bfiles(?:!|\?)?\.(?:rename|delete)(?:!|\?\.)?\(|\/api\/fs\/(?:rename|delete)\b/)).toEqual([
+      'ui/src/contexts/content-cache-owner.ts',
+      // Deletes the folder of a chat, whole.
+      'ui/src/lib/chatDirectories.ts',
+      // The two calls themselves, and the routes they reach.
+      'web/server/lib/fs/routes.ts',
+      'web/src/api/files.ts',
+    ]);
   });
 });

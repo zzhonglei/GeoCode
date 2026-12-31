@@ -1,10 +1,8 @@
-# The routes of the shell and the kernel left open to the app's window, each by its first three segments.
-/api/agent
+# What is left open to the app's window. The shell's routes, each by its first three segments.
 /api/agent-memory
 /api/agent-memory/:
 /api/agent-memory/all
 /api/agent-memory/dream
-/api/agent/:
 /api/auto-review
 /api/auto-review/runs
 /api/behavior/agents-md
@@ -12,8 +10,6 @@
 /api/browser-control/claim
 /api/browser-control/result
 /api/browser-control/uploads
-/api/command
-/api/config
 /api/config/agents
 /api/config/command-configs
 /api/config/commands
@@ -23,17 +19,12 @@
 /api/config/opencode-resolution
 /api/config/reload
 /api/config/settings
-/api/config/shell
 /api/config/skill-mcp
 /api/config/skill-switch
 /api/config/skills
 /api/config/themes
 /api/config/warming
 /api/config/websearch
-/api/credential
-/api/credential/:
-/api/debug/heap-dump
-/api/debug/location
 /api/diagnostics/local-files
 /api/diagnostics/opencode-load
 /api/dictation/models
@@ -42,35 +33,13 @@
 /api/environment
 /api/environment/projects
 /api/event
-/api/experimental/artifacts
-/api/experimental/automation
-/api/experimental/blob
-/api/experimental/browser
-/api/experimental/client-mcp
-/api/experimental/config
-/api/experimental/flag
-/api/experimental/fs
-/api/experimental/generate
-/api/experimental/integration
-/api/experimental/job
-/api/experimental/mcp
-/api/experimental/media
-/api/experimental/migration
-/api/experimental/persistent-pty
-/api/experimental/session
-/api/experimental/skill
-/api/experimental/space
-/api/experimental/usage
-/api/experimental/voice
 /api/extension-waits
 /api/extension-waits/sessions
-/api/form
 /api/fs/clone
 /api/fs/delete
 /api/fs/directory-stat
 /api/fs/directory-stats
 /api/fs/exec
-/api/fs/find
 /api/fs/find-by-name
 /api/fs/find-in-files
 /api/fs/git-dirs
@@ -151,17 +120,9 @@
 /api/github/repo
 /api/global/event
 /api/goals/objective
-/api/info
-/api/integration
 /api/integration/:
-/api/location
-/api/location/reload
-/api/mcp
-/api/mcp/resource
 /api/message-queue
 /api/message-queue/sessions
-/api/model
-/api/model/default
 /api/notifications/auto-accept
 /api/notifications/channels
 /api/notifications/emit
@@ -186,30 +147,20 @@
 /api/opencode/version
 /api/permission-auto-accept
 /api/permission-auto-accept/sessions
-/api/permission/request
-/api/permission/saved
-/api/plugin
-/api/plugin/gui
 /api/pr-watch
 /api/pr-watch/sessions
-/api/project
 /api/project-context/:
-/api/project/:
 /api/projects/:
 /api/projects/session-directory
 /api/provider
 /api/provider/:
 /api/provider/disabled
 /api/provider/discover-models
-/api/pty
-/api/pty/:
 /api/push/visibility
 /api/quota/:
 /api/quota/credentials
 /api/quota/extensions
 /api/quota/providers
-/api/reference
-/api/rpc/:
 /api/session
 /api/session-activity
 /api/session-drafts
@@ -228,9 +179,6 @@
 /api/sessions/:
 /api/sessions/snapshot
 /api/sessions/status
-/api/shell
-/api/shell/:
-/api/skill
 /api/small-model
 /api/small-model/generate
 /api/source-control/binding
@@ -258,12 +206,6 @@
 /api/tts/speak
 /api/tts/status
 /api/tts/voices
-/api/vcs
-/api/vcs/base
-/api/vcs/branch
-/api/vcs/diff
-/api/vcs/init
-/api/vcs/status
 /api/version
 /api/voice/key-providers
 /api/voice/keys
@@ -274,13 +216,184 @@
 /api/walkthrough/pr-diff
 /api/walkthrough/pr-file
 /api/walkthrough/progress
-/api/websearch
-/api/websearch/provider
-/api/worktree
-/api/worktree/refresh
 /api/zen/models
-/auth/connect/:
 /auth/session
 /auth/url-token
 /health
 /robots.txt
+# The kernel's, which the shell hands on, each whole.
+GET /api/agent
+GET /api/agent/{agentID}
+GET /api/command
+GET /api/config
+GET /api/config/shell
+GET /api/credential
+POST /api/credential
+DELETE /api/credential/{credentialID}
+PATCH /api/credential/{credentialID}
+POST /api/credential/{credentialID}/activate
+POST /api/debug/heap-dump
+DELETE /api/debug/location
+GET /api/debug/location
+GET /api/event
+GET /api/experimental/artifacts
+POST /api/experimental/artifacts
+GET /api/experimental/artifacts/providers
+DELETE /api/experimental/artifacts/{artifactID}
+GET /api/experimental/artifacts/{artifactID}
+PATCH /api/experimental/artifacts/{artifactID}
+GET /api/experimental/artifacts/{artifactID}/view/*
+GET /api/experimental/automation
+POST /api/experimental/automation
+DELETE /api/experimental/automation/{automationID}
+GET /api/experimental/automation/{automationID}
+POST /api/experimental/automation/{automationID}/pause
+POST /api/experimental/automation/{automationID}/resume
+GET /api/experimental/blob/{id}
+GET /api/experimental/browser/tunnel
+GET /api/experimental/client-mcp
+POST /api/experimental/client-mcp/token
+PATCH /api/experimental/config
+GET /api/experimental/flag
+DELETE /api/experimental/fs/watch
+POST /api/experimental/fs/watch
+POST /api/experimental/fs/write
+POST /api/experimental/generate
+POST /api/experimental/generate/decisions
+POST /api/experimental/generate/image
+POST /api/experimental/generate/text
+POST /api/experimental/generate/video
+GET /api/experimental/generate/video/{id}
+POST /api/experimental/integration/wellknown
+GET /api/experimental/job
+POST /api/experimental/job/{id}/cancel
+DELETE /api/experimental/mcp/{server}
+PUT /api/experimental/mcp/{server}
+POST /api/experimental/mcp/{server}/connect
+POST /api/experimental/mcp/{server}/disconnect
+GET /api/experimental/media/{hash}
+GET /api/experimental/migration/v1
+POST /api/experimental/persistent-pty/shutdown
+DELETE /api/experimental/persistent-pty/{ptyID}
+GET /api/experimental/persistent-pty/{ptyID}
+PUT /api/experimental/persistent-pty/{ptyID}
+GET /api/experimental/persistent-pty/{ptyID}/connect
+GET /api/experimental/persistent-pty/{ptyID}/snapshot
+POST /api/experimental/session/import
+GET /api/experimental/session/stats
+GET /api/experimental/session/{sessionID}/export
+GET /api/experimental/session/{sessionID}/instructions/entries
+DELETE /api/experimental/session/{sessionID}/instructions/entries/{key}
+PUT /api/experimental/session/{sessionID}/instructions/entries/{key}
+GET /api/experimental/session/{sessionID}/log
+POST /api/experimental/session/{sessionID}/skill
+GET /api/experimental/session/{sessionID}/terminal
+GET /api/experimental/session/{sessionID}/terminal/read
+POST /api/experimental/session/{sessionID}/wait
+GET /api/experimental/skill/{skillID}/file/*
+POST /api/experimental/space/reset
+POST /api/experimental/space/subscribe
+POST /api/experimental/space/sync
+POST /api/experimental/space/unsubscribe
+POST /api/experimental/space/write
+GET /api/experimental/usage/limits
+GET /api/experimental/voice/models
+POST /api/experimental/voice/session
+GET /api/form
+GET /api/fs/find
+GET /api/fs/list
+GET /api/fs/read/*
+GET /api/info
+GET /api/integration
+GET /api/integration/{integrationID}
+POST /api/integration/{integrationID}/connect/command
+DELETE /api/integration/{integrationID}/connect/command/{attemptID}
+GET /api/integration/{integrationID}/connect/command/{attemptID}
+POST /api/integration/{integrationID}/connect/external
+POST /api/integration/{integrationID}/connect/key
+POST /api/integration/{integrationID}/connect/oauth
+DELETE /api/integration/{integrationID}/connect/oauth/{attemptID}
+GET /api/integration/{integrationID}/connect/oauth/{attemptID}
+POST /api/integration/{integrationID}/connect/oauth/{attemptID}/complete
+GET /api/location
+POST /api/location/reload
+GET /api/mcp
+GET /api/mcp/resource
+GET /api/model
+GET /api/model/default
+GET /api/permission/request
+GET /api/permission/saved
+DELETE /api/permission/saved/{id}
+PATCH /api/permission/saved/{id}
+GET /api/plugin
+GET /api/plugin/gui
+GET /api/project
+PATCH /api/project/{projectID}
+GET /api/provider
+GET /api/provider/{providerID}
+GET /api/pty
+POST /api/pty
+DELETE /api/pty/{ptyID}
+GET /api/pty/{ptyID}
+PUT /api/pty/{ptyID}
+GET /api/pty/{ptyID}/connect
+GET /api/reference
+POST /api/rpc/{rpcID}/{method}
+GET /api/session
+POST /api/session
+GET /api/session/active
+DELETE /api/session/{sessionID}
+GET /api/session/{sessionID}
+PATCH /api/session/{sessionID}
+POST /api/session/{sessionID}/agent
+POST /api/session/{sessionID}/background
+POST /api/session/{sessionID}/command
+POST /api/session/{sessionID}/compact
+GET /api/session/{sessionID}/context
+GET /api/session/{sessionID}/diff
+PUT /api/session/{sessionID}/environment
+POST /api/session/{sessionID}/fork
+GET /api/session/{sessionID}/form
+POST /api/session/{sessionID}/form
+DELETE /api/session/{sessionID}/form/{formID}
+GET /api/session/{sessionID}/form/{formID}
+POST /api/session/{sessionID}/form/{formID}/reply
+POST /api/session/{sessionID}/generate
+GET /api/session/{sessionID}/inbox
+DELETE /api/session/{sessionID}/inbox/{inboxID}
+PATCH /api/session/{sessionID}/inbox/{inboxID}
+POST /api/session/{sessionID}/interrupt
+GET /api/session/{sessionID}/message
+GET /api/session/{sessionID}/message/{messageID}
+POST /api/session/{sessionID}/model
+POST /api/session/{sessionID}/move
+GET /api/session/{sessionID}/permission
+POST /api/session/{sessionID}/permission
+GET /api/session/{sessionID}/permission/{requestID}
+POST /api/session/{sessionID}/permission/{requestID}/reply
+POST /api/session/{sessionID}/prompt
+DELETE /api/session/{sessionID}/revert
+POST /api/session/{sessionID}/revert/commit
+POST /api/session/{sessionID}/revert/stage
+POST /api/session/{sessionID}/shell
+POST /api/session/{sessionID}/synthetic
+POST /api/session/{sessionID}/view
+GET /api/shell
+POST /api/shell
+DELETE /api/shell/{id}
+GET /api/shell/{id}
+GET /api/shell/{id}/output
+GET /api/skill
+GET /api/vcs
+GET /api/vcs/base
+GET /api/vcs/branch
+GET /api/vcs/diff
+POST /api/vcs/init
+GET /api/vcs/status
+POST /api/websearch
+GET /api/websearch/provider
+DELETE /api/worktree
+GET /api/worktree
+POST /api/worktree
+POST /api/worktree/refresh
+GET /auth/connect/{code}

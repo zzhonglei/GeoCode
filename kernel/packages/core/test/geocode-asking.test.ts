@@ -53,6 +53,7 @@ beforeAll(() => {
         },
         "qgis.run": { ending: "Finished in 1 s." },
         "geodata.read": { text: "dem.tif: raster, GTiff" },
+        "osm.check": {},
       }
       return new Response(JSON.stringify({ type: "result", ok: true, result: results[method] }) + "\n")
     },
@@ -166,6 +167,27 @@ it.live(
         expect(read.asked).toEqual([{ action: "external_directory", resources: [glob(outside)] }])
       }),
     ),
+)
+
+// Guards against a tool that names what to ask about, but is missing from GeoGuards.TOOLS: it would write outside the
+// project unasked.
+it.live("GeoCode: a download from OSM outside the project asks where the rules allow it", () =>
+  inKernel(
+    Effect.gen(function* () {
+      const sessionID = yield* session
+      const download = { output: path.join(outside, "a.gpkg"), description: "Download the campus" }
+      for (const [name, input] of [
+        ["osmgetobjects", { ...download, ids: ["R1"] }],
+        ["osmgetfeatures", { ...download, area: "bbox:0,0,1,1", tags: ["building"] }],
+      ] as const) {
+        expect(yield* called(sessionID, name, input, { reply: "reject" })).toEqual({
+          status: "declined",
+          asked: [{ action: name, resources: [glob(outside)] }],
+          methods: ["osm.check"],
+        })
+      }
+    }),
+  ),
 )
 
 // Guards against Plan mode writing data, and against the user being asked about a run that is refused anyway.

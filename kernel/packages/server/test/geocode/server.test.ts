@@ -137,3 +137,57 @@ describe("GeoCode: a folder opened in the kernel", () => {
     20_000,
   )
 })
+
+// Guards against the instructions a user or a project wrote for Claude entering every conversation: upstream reads
+// them where there is no AGENTS.md, and nothing in the app shows that it did.
+it.live(
+  "GeoCode: the model is given the user's AGENTS.md, and not the CLAUDE.md of the folder",
+  () =>
+    Effect.gen(function* () {
+      const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir()))
+      const [global, project] = [path.join(tmp.path, "global"), path.join(tmp.path, "project")]
+      const provider = {
+        name: "Fake",
+        package: "aisdk:@ai-sdk/openai-compatible",
+        settings: { baseURL: "http://model.test/v1", apiKey: "fake" },
+        models: { fake: { name: "Fake" } },
+      }
+      yield* Effect.promise(async () => {
+        for (const directory of [global, project]) await fs.mkdir(directory)
+        await fs.writeFile(
+          path.join(global, "geocode.json"),
+          JSON.stringify({ model: "fake/fake", providers: { fake: provider } }),
+        )
+        await fs.writeFile(path.join(global, "AGENTS.md"), "FROM-AGENTS")
+        await fs.writeFile(path.join(project, "CLAUDE.md"), "FROM-CLAUDE")
+      })
+      const asked: string[] = []
+      const model = (async (input: string | URL | Request, init?: RequestInit) => {
+        const request = new Request(input, init)
+        if (new URL(request.url).host !== "model.test") return Response.json({})
+        asked.push(await request.text())
+        const chunk = { id: "1", object: "chat.completion.chunk", created: 0, model: "fake" }
+        const said = { index: 0, delta: { role: "assistant", content: "done" }, finish_reason: "stop" }
+        return new Response(`data: ${JSON.stringify({ ...chunk, choices: [said] })}\n\ndata: [DONE]\n\n`, {
+          headers: { "content-type": "text/event-stream" },
+        })
+      }) as typeof fetch
+      const { request, authorization } = yield* start({ config: { directory: global }, fetch: model })
+      const post = (pathname: string, body: object) =>
+        request(pathname, {
+          method: "POST",
+          headers: { authorization, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      const created = yield* post("/api/session", { location: { directory: project } })
+      const { data } = (yield* Effect.promise(() => created.json())) as { data: { id: string } }
+      expect((yield* post(`/api/session/${data.id}/prompt`, { text: "Hello" })).status).toBe(200)
+      const told = yield* Effect.sync(() => asked.find((body) => body.includes("FROM-AGENTS"))).pipe(
+        Effect.delay("50 millis"),
+        Effect.repeat({ until: (body) => body !== undefined }),
+        Effect.timeout("10 seconds"),
+      )
+      expect(told).not.toContain("FROM-CLAUDE")
+    }),
+  20_000,
+)

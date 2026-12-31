@@ -27,6 +27,8 @@ test('GeoCode: the interface reaches the main process by these channels alone', 
     'openchamber:startup-content-ready',
     'openchamber:take-safe-start',
   ]);
+  // One registered by a name kept in a constant is not among those above.
+  assert.equal([...all.matchAll(/ipcMain\??\.(?:handle|on|once|handleOnce)\(/g)].length, 6);
 });
 
 // Guards against one of two copies changing alone. Apart, the agent's browser loses its sign-ins, Windows gives the

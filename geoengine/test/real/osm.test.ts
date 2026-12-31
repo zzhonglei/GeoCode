@@ -218,45 +218,49 @@ test(
   },
 )
 
-test(
-  "a download too large for one request is split into parts, and what lies across them is kept once",
-  { skip: missing },
-  async () => {
-    // 480,000 features spread evenly over the area, 120,000 a quarter: each quarter is downloaded on its own.
-    const quarter = /\)\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\);/
-    const services = await serve({
-      overpass: (query) => {
-        if (isFirst(query)) return first(query, 480000, [], () => 480000 / 64)
-        const box = quarter.exec(query)
-        const [south, west] = box!.slice(1).map(Number)
-        // One building in the south-west quarter, and one across its edge with the south-east, which both answer.
-        const elements =
-          south === 0 && west === 0
-            ? [building(1, 0.1, 0.1, 0.2, 0.2), building(2, 0.1, 0.4, 0.2, 0.6)]
-            : south === 0
-              ? [building(2, 0.1, 0.4, 0.2, 0.6)]
-              : []
-        return answer(elements)
-      },
+// Guards against a part of a large download left out unsaid, above all the densest, a city's middle, which is split
+// further than the grid the first query counts; and against a feature across two parts written twice.
+test("a download too large for one request is split into parts, none left out", { skip: missing }, async () => {
+  // Spread evenly over the area but for the grid's south-west cell, which alone holds more than one request may ask.
+  const SPARSE = 7500
+  const DENSE = 300000
+  const boxed = /\)\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\);/
+  // One building in the dense cell, and one across the edge between the south's two quarters.
+  const buildings = [
+    [1, 0.01, 0.01, 0.02, 0.02],
+    [2, 0.1, 0.4, 0.2, 0.6],
+  ] as const
+  const services = await serve({
+    overpass: (query) => {
+      if (isFirst(query)) {
+        const cell = ([south, west]: readonly number[]) => (south === 0 && west === 0 ? DENSE : SPARSE)
+        return first(query, DENSE + 63 * SPARSE, [], cell)
+      }
+      if (query.includes("out count")) return counts(DENSE / 4)
+      const [south, west, north, east] = boxed.exec(query)!.slice(1).map(Number)
+      const within = buildings.filter(([, s, w, n, e]) => s < north && n > south && w < east && e > west)
+      return answer(within.map(([id, s, w, n, e]) => building(id, s, w, n, e)))
+    },
+  })
+  const engine = await start(base, services.services)
+  try {
+    const done = await engine.call("features", {
+      area: "bbox:0,0,1,1",
+      tags: ["building"],
+      output: path.join(engine.directory, "buildings.gpkg"),
     })
-    const engine = await start(base, services.services)
-    try {
-      const done = await engine.call("features", {
-        area: "bbox:0,0,1,1",
-        tags: ["building"],
-        output: path.join(engine.directory, "buildings.gpkg"),
-      })
-      assert.ok(done.ok, JSON.stringify(done))
-      assert.deepEqual((done.result as { layers: object }).layers, { polygons: 2 })
-      assert.equal(parts(services.asked).length, 4)
-      // Guards against counting the parts again, when the first query counted the cells they are made of.
-      assert.equal(queriesOf(services.asked).length, 5)
-    } finally {
-      await engine.stop()
-      await services.close()
-    }
-  },
-)
+    assert.ok(done.ok, JSON.stringify(done))
+    assert.deepEqual((done.result as { missing: string[] }).missing, [])
+    assert.deepEqual((done.result as { layers: object }).layers, { polygons: 2 })
+    // The other three quarters whole, three parts of the south-west one, the three cells beside the dense one, and its
+    // four quarters; counted besides, only those four, as the first query counted the cells the others are made of.
+    assert.equal(parts(services.asked).length, 13)
+    assert.equal(queriesOf(services.asked).length, 1 + 4 + 13)
+  } finally {
+    await engine.stop()
+    await services.close()
+  }
+})
 
 test(
   "a download too large for OSM's public servers is refused before anything is downloaded",

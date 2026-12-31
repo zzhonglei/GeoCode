@@ -22,7 +22,6 @@ const probe: Engine.Capability = Effect.gen(function* () {
     domain: "probe",
     methods: {
       echo: (params) => Effect.succeed(params),
-      fail: () => Effect.fail(new Engine.Failure({ code: "probe-failed", message: "asked to fail" })),
       defect: () => Effect.die(new Error("boom")),
       ticks: (_params, context) =>
         runtime

@@ -32,7 +32,7 @@ export interface Handlers {
   readonly wikidata?: (params: URLSearchParams) => Reply
 }
 
-export const INSTANCES = 3
+const INSTANCES = 3
 
 export const instanceOf = (request: Asked) => Number(request.where.split("/")[0])
 
