@@ -5,16 +5,30 @@ import type { PermissionReply, PermissionRequest } from '@/types/permission';
 import { isBrowserAction } from './browser';
 import { BrowserPermission, BrowserPermissionActions } from './BrowserPermission';
 import { GeeRunPermission } from './GeeRunPermission';
+import { geeAsking, osmAsking, qgisAsking } from './geoAsking';
 import { OsmPermission } from './OsmPermission';
 import { isOsmTool } from './osmView';
 import { QgisRunPermission } from './QgisRunPermission';
 
-/** A geo tool's own permission card body in place of the generic one; undefined for any other request. */
+/**
+ * A geo tool's own permission card body in place of the generic one; undefined for any other request, and for one
+ * whose card cannot be sure of having said all it must.
+ */
 export const geoPermissionContent = (permission: PermissionRequest): React.ReactNode | undefined => {
-  if (permission.action === 'qgisrun') return <QgisRunPermission permission={permission} />;
-  if (permission.action === 'geerun') return <GeeRunPermission permission={permission} />;
-  if (isOsmTool(permission.action)) return <OsmPermission permission={permission} />;
-  if (isBrowserAction(permission.action)) return <BrowserPermission />;
+  const { action, metadata = {}, sessionID } = permission;
+  if (action === 'qgisrun') {
+    const run = qgisAsking.safeParse(metadata).data;
+    return run && <QgisRunPermission run={run} />;
+  }
+  if (action === 'geerun') {
+    const run = geeAsking.safeParse(metadata).data;
+    return run && <GeeRunPermission run={run} />;
+  }
+  if (isOsmTool(action)) {
+    const call = osmAsking(action).safeParse(metadata).data;
+    return call && <OsmPermission action={action} call={call} sessionID={sessionID} />;
+  }
+  if (isBrowserAction(action)) return <BrowserPermission />;
   return undefined;
 };
 

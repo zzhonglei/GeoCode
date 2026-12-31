@@ -90,36 +90,44 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install desktop dependencies
+        id: installed
         working-directory: desktop
         run: bun install --frozen-lockfile
 
+      # Each check runs whatever the ones before it found, so that one run tells all there is to fix.
       - name: Type check kernel
         if: ${{ !inputs.tests }}
         working-directory: kernel
         run: bun run typecheck
 
       - name: Type check geoengine
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         working-directory: geoengine
         run: bun run typecheck
 
       - name: Type check desktop
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         working-directory: desktop
         run: bun run type-check
 
+      - name: Lint geoengine
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
+        working-directory: geoengine
+        run: bun run lint
+
       - name: Lint desktop
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         working-directory: desktop
         run: bun run lint
 
       - name: Anti-slop on GeoCode's desktop files
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         run: node scripts/own-anti-slop.mjs
 
       # Exit 3, a suite not run, fails the job too: these suites need nothing a runner lacks. GeoEngine's run in a job
       # of their own, as they wait out real time.
       - name: Unit tests
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
         env:
           TESTS: ${{ inputs.tests || 'kernel ui web electron scripts' }}
         run: node scripts/test.mjs $TESTS

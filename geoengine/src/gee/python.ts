@@ -49,15 +49,126 @@ export function markedLine(line: string): unknown {
 // does not have the current folder on its import path, where a file such as json.py would shadow a module it needs.
 
 /**
- * The credentials, from earthengine-api's own file alone: Google Cloud's default ones, which
- * earthengine-api would fall back to, may be another account's or lack Earth Engine's scope. Raises without the file.
+ * How GEE's Python reaches Earth Engine, shared by the check, the runs and the quota query, so that what one was given
+ * serves the next. Each time it is initialized, earthengine-api asks for an access token and downloads the API's
+ * description, twice, the list of Earth Engine's algorithms and the catalog of deprecated datasets, one request after
+ * another: most of the ten seconds before a script would start. The token is kept in the module's cache folder for
+ * the hour it lasts (`signed`, `taken`), and what was downloaded for a day (`initialize`).
+ *
+ * The credentials are from earthengine-api's own file alone: Google Cloud's default ones, which earthengine-api would
+ * fall back to, may be another account's or lack Earth Engine's scope. `credentials` raises without the file.
  */
-export const CREDENTIALS = String.raw`
+export const CONNECT = String.raw`
+import contextlib
+import datetime
+import functools
+import hashlib
+import json
+import os
+import time
+
+# A day: Earth Engine gains an algorithm or deprecates a dataset now and then, which a run should not miss for long.
+KEPT_SECONDS = 24 * 60 * 60
+
+
 def credentials():
     import google.oauth2.credentials
     from ee import oauth
 
     return google.oauth2.credentials.Credentials(None, **oauth.get_credentials_arguments())
+
+
+def taken(stored, cache):
+    """The credentials with the access token kept in the cache folder, when it is of the same sign-in: whoever uses
+    them asks Google for another once it no longer lasts."""
+    try:
+        with open(os.path.join(cache, "token.json"), encoding="utf-8") as source:
+            held = json.load(source)
+    except (OSError, ValueError):
+        # None yet, or one that a crash as it was written left empty.
+        return stored
+    if held.get("owner") == owner(stored):
+        stored.token = held["token"]
+        stored.expiry = datetime.datetime.fromisoformat(held["expiry"])
+    return stored
+
+
+def signed(stored, cache, anew=False):
+    """The credentials with an access token that lasts: the one kept, or a new one from Google, which is kept for what
+    comes after. Always a new one when asked anew, as the check asks to learn whether Google still takes the
+    credentials."""
+    import google.auth.transport.requests
+
+    if not anew:
+        taken(stored, cache)
+    if anew or not stored.valid:
+        stored.refresh(google.auth.transport.requests.Request())
+        told = {"owner": owner(stored), "token": stored.token, "expiry": stored.expiry.isoformat()}
+        keep(os.path.join(cache, "token.json"), told)
+    return stored
+
+
+def owner(stored):
+    """What tells one sign-in from another, without being the sign-in itself."""
+    return hashlib.sha256(stored.refresh_token.encode()).hexdigest()
+
+
+def initialize(stored, project, cache):
+    """Initializes Earth Engine as ee.Initialize does, with what it downloads read from the cache folder while a
+    download of the last day is there. The library's functions that download are replaced only meanwhile: a script may
+    have googleapiclient describe another of Google's APIs."""
+    import ee
+    from ee import data, deprecation
+    from googleapiclient import discovery
+
+    # The algorithms are asked of the project.
+    of = [ee.__version__, project]
+    downloads = [
+        (discovery, "_retrieve_discovery_doc", "discovery.json"),
+        (data, "getAlgorithms", "algorithms.json"),
+        (deprecation, "_FetchDataCatalogStac", "deprecated.json"),
+    ]
+    theirs = [getattr(module, name) for module, name, _ in downloads]
+    for (module, name, file), download in zip(downloads, theirs):
+        setattr(module, name, functools.partial(kept, os.path.join(cache, file), of, download))
+    try:
+        ee.Initialize(stored, project=project)
+    finally:
+        for (module, name, _), download in zip(downloads, theirs):
+            setattr(module, name, download)
+
+
+def kept(path, of, download, *arguments, **options):
+    """What earthengine-api would download, from the file while it is of the last day, of this version of the library
+    and of this project; downloaded as the library does otherwise, and kept."""
+    try:
+        if time.time() - os.path.getmtime(path) < KEPT_SECONDS:
+            with open(path, encoding="utf-8") as source:
+                held = json.load(source)
+            if held["of"] == of:
+                return held["content"]
+    except (OSError, ValueError):
+        # No file yet, or one that a crash as it was written left empty.
+        pass
+    content = download(*arguments, **options)
+    # The catalog comes back empty when it could not be reached.
+    if content:
+        keep(path, {"of": of, "content": content})
+    return content
+
+
+def keep(path, content):
+    """Writes a file of the cache folder, whole or not at all, for the user alone to read. One that cannot be written,
+    as on Windows while another Python reads it, is left: nothing needs it."""
+    making = "%s.%d" % (path, os.getpid())
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with os.fdopen(os.open(making, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as target:
+            json.dump(content, target)
+        os.replace(making, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(making)
 `
 
 /**
@@ -139,10 +250,9 @@ def fail(step, error, said=None, **facts):
 
 
 import ee
-import google.auth.transport.requests
 import googleapiclient.errors
 
-${CREDENTIALS}
+${CONNECT}
 ${UNREACHABLE}
 
 # Signed in when earthengine-api's own file holds a refresh token.
@@ -182,15 +292,17 @@ def classify(error):
         fail("credentials", error, said=sign_in["said"])
 
 
-# Refreshed here, not left to earthengine-api, which words a refused refresh as if there were no credentials at all.
+# A new token, not the one kept: whether Google still takes the credentials is what is asked. Asked for here, not left
+# to earthengine-api, which words a refused refresh as if there were no credentials at all.
 try:
-    stored.refresh(google.auth.transport.requests.Request())
+    signed(stored, request["cache"], anew=True)
 except Exception as error:
     classify(error)
     fail("credentials", error)
 
+# What earthengine-api downloads as it starts may come from the cache: the computation is what asks Earth Engine.
 try:
-    ee.Initialize(stored, project=request["project"])
+    initialize(stored, request["project"], request["cache"])
     ee.Number(1).getInfo()
 except Exception as error:
     classify(error)
@@ -200,10 +312,11 @@ finish()
 `
 
 /**
- * Initializes Earth Engine with the configured project and reads the run's task in GeoCode's folder, then runs
- * GeoAgent's script, inline or from a file, with `ee` at hand and geocodekit.gee set up for it. While a request waits
- * for Earth Engine it reports so, so a long computation is not taken for a silent script:
- * earthengine-api sends every request through requests' sessions, where the wait is watched.
+ * Initializes Earth Engine with the configured project and reads the project's folder in GeoCode's, then runs
+ * GeoAgent's script, inline or from a file, with `ee` at hand and geocodekit.gee set up for it; before it ends it waits
+ * for the uploads the script began and reports what was saved meanwhile. While a request waits for Earth Engine it reports
+ * so, so a long computation is not taken for a silent script: earthengine-api sends every request through requests'
+ * sessions, where the wait is watched.
  */
 export const RUN = String.raw`
 import itertools
@@ -330,38 +443,54 @@ def beat():
 
 threading.Thread(target=beat, daemon=True).start()
 
-${CREDENTIALS}
+${CONNECT}
 
 try:
     import ee
 
-    ee.Initialize(credentials(), project=request["project"])
+    initialize(signed(credentials(), request["cache"]), request["project"], request["cache"])
 except Exception as error:
     emit({"type": "initialize-failed", "error": "%s: %s" % (type(error).__name__, error)})
     sys.exit(1)
 
 # GeoCode's package, installed in the base environment: told that geerun runs the script and where its statuses go,
-# before geocodekit.gee, which refuses to load otherwise, is set to the run's task. What that reads of GeoCode's folder
-# starts the answer.
+# before geocodekit.gee, which refuses to load otherwise, is set to the folder of the run's project. What that folder
+# holds starts the answer.
 try:
     import geocodekit._tool
 
     geocodekit._tool.name = "geerun"
     geocodekit._tool.report = emit
+    import geocodekit.gee._assets
     import geocodekit.gee._run
 
-    task = request["task"]
-    space = geocodekit.gee._run.start(request["project"], request["folder"], task["name"], task["new"], task["started"])
+    space = geocodekit.gee._run.start(request["project"], request["folder"], request["space"])
 except Exception as error:
     emit({"type": "space-failed", "error": "%s: %s" % (type(error).__name__, error)})
     sys.exit(1)
-if "taken" in space:
-    emit({"type": "task-taken", "assets": space["taken"], "more": space["more"]})
-    sys.exit(1)
-if "missing" in space:
-    emit({"type": "task-missing", "latest": space["missing"]})
-    sys.exit(1)
 emit({"type": "space", "space": space})
+
+
+def ended(ok):
+    """Ends the run, however the script ended: waits for the uploads it began, so the answer tells what became of
+    each, where one still under way would leave the next call to find out; then tells what was saved to the project
+    meanwhile, as Earth Engine holds it. Whether the run is to be told as having gone well."""
+    try:
+        geocodekit.gee._assets.settle()
+    except Exception as error:
+        sys.stderr.write("".join(traceback.format_exception_only(type(error), error)))
+        sys.stderr.flush()
+        ok = False
+    try:
+        saved = geocodekit.gee._run.saved()
+    except Exception:
+        # Left untold when Earth Engine cannot be asked: what the script printed stands either way.
+        saved = []
+    if saved:
+        emit({"type": "saved", "assets": saved})
+    emit({"type": "end", "ok": ok})
+    return ok
+
 
 # On both streams: each is read on its own, and what either carries from here on is the script's.
 emit({"type": "begin"}, stdout)
@@ -392,18 +521,27 @@ try:
         code = compile(request["script"], name, "exec")
     exec(code, main.__dict__)
 except SystemExit as stop:
-    emit({"type": "end", "ok": stop.code is None or stop.code == 0})
+    ended(stop.code is None or stop.code == 0)
     raise
 except BaseException as error:
     sys.stderr.write(shown(error))
+    if isinstance(error, ModuleNotFoundError) and error.name and "." not in error.name:
+        # The base environment, which nothing is installed into: the agent's pip installs into the one its shell runs,
+        # so installing the package and running again would fail the same way. Only of a package: a dotted name is a
+        # part missing from a package that is there, a name written wrong more often than anything to install.
+        sys.stderr.write(
+            "%s is not in the Python that geerun runs scripts in. A package installed with pip does not reach it:"
+            " do that part in the shell's Python.\n" % error.name
+        )
     sys.stderr.flush()
     # The whole of it, from the script's own frame, for GeoCode's log: a fault of GeoCode's package shows only there.
     whole = "".join(traceback.format_exception(type(error), error, error.__traceback__.tb_next))
     emit({"type": "traceback", "text": whole[-${TRACEBACK_CHARS}:]}, stderr)
-    emit({"type": "end", "ok": False})
+    ended(False)
     sys.exit(1)
 
-emit({"type": "end", "ok": True})
+if not ended(True):
+    sys.exit(1)
 `
 
 /**

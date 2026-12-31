@@ -9,7 +9,7 @@ import warnings
 import ee
 
 from geocodekit import _files, _tool
-from geocodekit.gee import _run
+from geocodekit.gee import _gate, _run
 
 # How often a download looks at its share done, reporting it when it moved; and how often it reports it at least,
 # which also tells GeoEngine the run is alive.
@@ -21,58 +21,29 @@ STALLED_SECONDS = 10 * 60
 # How often an export is asked about: its share done moves on the tool row about as often.
 POLL_SECONDS = 3
 GEOTIFF = (".tif", ".tiff")
-# What prepareForExport takes to set a grid; given none, the image's own is used.
-GRID = ("crs", "crs_transform", "shape", "scale")
-# The grid Earth Engine gives a computed image with none of its own, as a reducer's: 1° in EPSG:4326.
-NO_GRID = [1, 0, 0, 0, 1, 0]
 CODE = re.compile(r"^[A-Z-]+:\d+$")
 
 
-def without_region(grid):
-    if "region" in grid:
-        # Earth Engine's own exports take one, so the agent may give it out of habit.
-        raise ValueError(
-            "gee.save, gee.download and gee.to_drive take no region; clip the image first with image.clip(region)."
-        )
-
-
 def prepared(image, grid):
-    image, grid = measured(image, grid)
+    image, grid = _gate.checked(image, grid)
     if "crs_transform" in grid and "shape" in grid:
         # A window of its own: with a region too, Earth Engine would stretch the region to the shape instead.
         return image.gd.prepareForExport(**grid)
     return image.gd.prepareForExport(region=image.geometry(), **grid)
 
 
-def measured(image, grid):
-    """The image with only the bands kept, and the grid given or else that of its finest band."""
-    _run.geedim()
-    without_region(grid)
-    # As the signature the agent is shown has it: an argument given as None is not given.
-    grid = {key: value for key, value in grid.items() if value is not None}
-    if "bands" in grid:
-        # Before the grid is measured: the finest of the bands kept, not of the image.
-        image = image.select(grid["bands"])
-        grid = {key: value for key, value in grid.items() if key != "bands"}
-    found = ee.Dictionary({"unbounded": image.geometry().isUnbounded(), "grid": image.gd.projection()}).getInfo()
-    if found["unbounded"]:
-        raise ValueError("The image has no bounds, like any composite; clip it first with image.clip(region).")
-    if not any(key in grid for key in GRID):
-        own = found["grid"]
-        if own.get("crs") == "EPSG:4326" and own["transform"] == NO_GRID:
-            raise ValueError(
-                "The image has no grid of its own, as after median() or mosaic(); give one, such as "
-                'crs="EPSG:32651", scale=10, or composite with gee.composite.'
-            )
-        grid = {"crs": own.get("crs") or own["wkt"], "crs_transform": own["transform"], **grid}
-    return image, grid
-
-
 def download(image, path, **grid):
-    """Downloads an ee.Image to the GeoTIFF at path, relative to the session's directory: numbered ("ndvi_1.tif") when
-    that file exists, and in the session's directory itself when its folder does not. The image is downloaded within its
-    bounds, so clip it first, on its own grid unless crs, crs_transform, shape or scale give another; geedim's other
-    prepareForExport arguments, such as dtype or bands, apply too. Returns the path it saved to."""
+    """Downloads an ee.Image to a GeoTIFF, and returns the path it saved to.
+
+    Args:
+        image: the image, clipped first, since it is downloaded within its bounds.
+        path: the file, relative to the session's directory.
+        **grid: crs, crs_transform, shape or scale give the image another grid than its own; geedim's other
+            prepareForExport arguments, such as bands, dtype, resampling or scale_offset, apply too.
+
+    Returns:
+        The path of the file, which differs from "path" when a file is already there or its folder is not.
+    """
     target, notes = destination(path)
     folder, name = os.path.split(target)
     with _tool.stage("Preparing %s" % name):
@@ -84,8 +55,8 @@ def download(image, path, **grid):
     try:
         with _tool.stage("Downloading %s" % name, 0):
             with reporting(), warnings.catch_warnings():
-                # geedim looks every image up among the public datasets for its bands' descriptions: an asset of a
-                # task is not one, which only leaves the descriptions out.
+                # geedim looks every image up among the public datasets for its bands' descriptions: an asset of
+                # the user's is not one, which only leaves the descriptions out.
                 warnings.filterwarnings("ignore", "Couldn't find STAC entry", RuntimeWarning)
                 # In tiles of 8 MB rather than geedim's 4, so fewer requests, each with its own overhead; no larger,
                 # or a mid-sized image has too few tiles to fill the requests geedim makes at once.
@@ -120,7 +91,7 @@ def download(image, path, **grid):
             ready.crs if CODE.match(ready.crs) else "a projection without an EPSG code",
             figure(abs(profile["transform"].a)),
             unit,
-            "%.1f MB" % (os.path.getsize(saved) / 2**20),
+            _run.size(os.path.getsize(saved) / 2**20),
             time.monotonic() - started,
         )
     )
@@ -130,9 +101,15 @@ def download(image, path, **grid):
 
 
 def to_drive(image, name, folder="GeoCode", **grid):
-    """Exports an ee.Image to the user's Google Drive as the GeoTIFF name in folder, waiting for the export. The image
-    is exported within its bounds, so clip it first, on its own grid unless crs, crs_transform, shape or scale give
-    another; geedim's other prepareForExport arguments, such as dtype or bands, apply too."""
+    """Exports an ee.Image to the user's Google Drive as a GeoTIFF, and waits for the export.
+
+    Args:
+        image: the image, clipped first, since it is exported within its bounds.
+        name: the file's name in the folder.
+        folder: the Drive folder it goes to.
+        **grid: crs, crs_transform, shape or scale give the image another grid than its own; geedim's other
+            prepareForExport arguments, such as bands, dtype, resampling or scale_offset, apply too.
+    """
     stem, extension = os.path.splitext(name)
     if extension.lower() in GEOTIFF:
         # Earth Engine adds .tif itself.
@@ -144,14 +121,15 @@ def to_drive(image, name, folder="GeoCode", **grid):
         task = ready.gd.toGoogleCloud(name, type="drive", folder=folder, wait=False, description=label, maxPixels=1e13)
         print("Exporting %s to Google Drive; waiting for it." % name)
         started = time.monotonic()
-        error = failure(task.operation_name)
+        error, used = waited(task.operation_name)
     if error is not None:
         raise RuntimeError("Exporting %s to Google Drive failed: %s" % (name, error))
-    print("Exported %s to the Google Drive folder %s after %d s." % (name, folder, time.monotonic() - started))
+    print("Exported %s to the Google Drive folder %s after %d s%s." % (name, folder, time.monotonic() - started, used))
 
 
-def failure(operation):
-    """Waits for an export: why it failed, or None when it succeeded."""
+def waited(operation):
+    """Waits for an export: why it failed, or None when it succeeded; and ", using ..." the compute Earth Engine says
+    it took, or nothing when it says none."""
     done = 0
     while True:
         status = ee.data.getOperation(operation)
@@ -162,9 +140,13 @@ def failure(operation):
         done = max(done, metadata.get("progress", 0))
         _tool.update(progress=done)
         time.sleep(POLL_SECONDS)
+    # To one decimal under ten; an upload's, a small fraction of a second, comes to none.
+    seconds = metadata.get("batchEecuUsageSeconds") or 0
+    seconds = round(seconds, 0 if seconds >= 10 else 1)
+    used = ", using %s EECU-seconds" % figure(seconds) if seconds else ""
     if metadata.get("state") == "SUCCEEDED":
-        return None
-    return (status.get("error") or {}).get("message") or metadata.get("state", "an unknown error")
+        return None, used
+    return (status.get("error") or {}).get("message") or metadata.get("state", "an unknown error"), used
 
 
 def destination(path):

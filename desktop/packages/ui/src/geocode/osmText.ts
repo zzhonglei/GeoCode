@@ -101,6 +101,8 @@ export type OsmText = {
   /** Objects a download by id did not get, as no server made progress for `minutes`, or none could be reached. */
   undownloaded: (ids: string, minutes: number | undefined) => string;
   serverStopped: string;
+  /** Of a result, or of what one lacks, that the row cannot read. */
+  unread: string;
   empty: (tags: string) => string;
   emptyTheme: (theme: string) => string;
   emptyObjects: string;
@@ -214,6 +216,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
         ? `${ids} could not be downloaded: OpenStreetMap’s public servers cannot be reached, or are all too busy.`
         : `${ids} could not be downloaded: OpenStreetMap’s public servers made no progress for ${minutes} minutes, and may be too busy.`,
     serverStopped: 'The server stopped early, so the data may be incomplete.',
+    unread: 'Part of this result cannot be shown here, so it may be incomplete.',
     empty: (tags) => `There is no ${tags} here, so no file was written.`,
     emptyTheme: (theme) => `Nothing of the theme “${theme}” is here, so no file was written.`,
     emptyObjects: 'OSM has none of these objects, so no file was written.',
@@ -321,6 +324,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
         ? `${ids} 没能下载：OpenStreetMap 的公共服务器连不上，或者都太忙。`
         : `${ids} 没能下载：OpenStreetMap 的公共服务器 ${minutes} 分钟没有进展，可能太忙。`,
     serverStopped: '服务器中途停下了，数据可能不全。',
+    unread: '这个结果有一部分无法显示，内容可能不全。',
     empty: (tags) => `这个范围里没有 ${tags} 的要素，没有写文件。`,
     emptyTheme: (theme) => `这个范围里没有${theme}，没有写文件。`,
     emptyObjects: 'OSM 里没有这些对象，没有写文件。',
@@ -427,6 +431,7 @@ const TEXT: { en: OsmText } & Partial<Record<Locale, OsmText>> = {
         ? `${ids} 無法下載：OpenStreetMap 的公共伺服器連不上，或者都太忙。`
         : `${ids} 無法下載：OpenStreetMap 的公共伺服器 ${minutes} 分鐘沒有進展，可能太忙。`,
     serverStopped: '伺服器中途停下了，資料可能不完整。',
+    unread: '這個結果有一部分無法顯示，內容可能不完整。',
     empty: (tags) => `這個範圍裡沒有 ${tags} 的圖徵，沒有寫入檔案。`,
     emptyTheme: (theme) => `這個範圍裡沒有${theme}，沒有寫入檔案。`,
     emptyObjects: 'OSM 裡沒有這些物件，沒有寫入檔案。',

@@ -1,32 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
+import { GEO_TOOL_ACTIONS, geoTrayLabel } from '@openchamber/ui/geocode/geoTools';
 import { geoPermissionLabel } from './geo-permissions.js';
 
-const geocode = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'ui', 'src', 'geocode');
-const source = (file) => fs.readFileSync(path.join(geocode, file), 'utf8');
-
-const names = (text, pattern) => [...text.match(pattern)[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
-
+// Guards against the server's notifications of a request naming it otherwise than the tray and the in-app toast do, or
+// naming the algorithm or the folder of a run or a download, which only its card explains.
 describe('GeoCode: geo permission notifications', () => {
-  // Guards against the copy drifting from the interface's, whose titles the tray and the in-app toast show.
-  it("name every geo tool's request as the tray does", () => {
-    const tools = source('geoTools.ts');
-    const titles = tools + source('osmText.ts');
-    const actions = names(tools, /GEO_TOOL_ACTIONS = \[([^\]]*)\]/);
-    const inApp = new Set(names(tools, /const IN_APP\b[^=]*= new Set\(\[([^\]]*)\]\)/));
-    expect(actions.length).toBeGreaterThan(0);
-    for (const action of actions) {
-      expect(titles, action).toContain(`'${geoPermissionLabel(action, [])}'`);
-      // A run or a download names neither the algorithm nor the folder; the others name what they are about.
-      expect(geoPermissionLabel(action, ['about']).endsWith(': about'), action).toBe(!inApp.has(action));
+  it('name every request as the tray does', () => {
+    for (const action of [...GEO_TOOL_ACTIONS, 'playwright_browser_click']) {
+      for (const resources of [[], ['about']]) {
+        expect(geoPermissionLabel(action, resources), action).toBe(geoTrayLabel(action, resources));
+      }
     }
-  });
-
-  // Guards against the copy of the browser's label drifting from the interface's.
-  it("name the browser's request as the tray does", () => {
-    expect(source('browser.ts')).toContain(`'${geoPermissionLabel('playwright_browser_click', [])}'`);
   });
 });

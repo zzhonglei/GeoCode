@@ -1,6 +1,7 @@
 """What GeoEngine runs for readgeodata: one read of one dataset, its request as JSON on standard input, answered with
 one line on standard output that starts with the marker the request names."""
 
+import array
 import faulthandler
 import json
 import math
@@ -451,6 +452,30 @@ def sample_of(feature, kinds, position):
     return {"position": position, "attributes": attributes, "geometry": geometry_facts(feature.GetGeometryRef())}
 
 
+def cut_off(layer):
+    """The FIDs of a Shapefile's features whose geometry its .shp ends before, as one copied in part does. GDAL counts
+    them, gives the extent the header declares, and reads them without geometry, as QGIS and GeoPandas then do; only an
+    error on standard error says so."""
+    files = {}
+    for file in layer.GetDataset().GetFileList() or []:
+        stem, extension = os.path.splitext(os.path.basename(file))
+        # Not of one in a .zip, which GDAL does not open cut short.
+        if stem == layer.GetName() and os.path.isfile(file):
+            files[extension.lower()] = file
+    if ".shp" not in files or ".shx" not in files:
+        return frozenset()
+    size = os.path.getsize(files[".shp"])
+    with open(files[".shx"], "rb") as index:
+        index.seek(100)
+        content = index.read()
+    # Each record's offset and length in 16-bit words, big-endian; its length leaves out its header of 8 bytes.
+    words = array.array("i", content[: len(content) // 8 * 8])
+    if sys.byteorder == "little":
+        words.byteswap()
+    records = zip(words[::2], words[1::2])
+    return frozenset(fid for fid, (at, length) in enumerate(records) if length and 2 * (at + length) + 8 > size)
+
+
 def sequential(layer, kinds, offset, limit):
     layer.ResetReading()
     if offset > 1:
@@ -475,6 +500,8 @@ def read_vector():
     limit = request.get("limit") or 3
     # A layer that declares no single geometry type is surveyed feature by feature, and sampled by type.
     census = ogr.GT_Flatten(layer.GetGeomType()) == ogr.wkbUnknown
+    lost = cut_off(layer) if shapefile(layer) else frozenset()
+    cut = 0
     groups = {}
     if not census:
         layer.SetIgnoredFields(["OGR_GEOMETRY"])
@@ -492,6 +519,7 @@ def read_vector():
             groups[name] = {"count": 0, "stats": [Stat(entry["role"]) for entry in kinds], "fids": [], "types": set()}
         group = groups[name]
         group["count"] += 1
+        cut += feature.GetFID() in lost
         if kind is not None:
             group["types"].add(kind)
         if census and offset <= group["count"] < offset + limit:
@@ -523,13 +551,17 @@ def read_vector():
         for into, stat in zip(merged["stats"], group["stats"]):
             into.merge(stat)
     # GDAL fails to move past the last feature rather than reading none.
-    samples = sequential(layer, kinds, offset, limit) if offset <= merged["count"] else []
+    samples = []
+    if offset <= merged["count"]:
+        # As an exception, a geometry cut off would end the read rather than leave its feature without one.
+        with ogr.ExceptionMgr(useExceptions=not cut):
+            samples = sequential(layer, kinds, offset, limit)
     placed = not census or geometry is not None
-    vector_done(layer, kinds, encoding, geometry, [("all", merged, samples)], offset, limit, placed)
+    vector_done(layer, kinds, encoding, geometry, [("all", merged, samples)], offset, limit, placed, cut)
 
 
 # placed: false for a surveyed layer in which no feature has a geometry, whose extent GDAL gives as zeros.
-def vector_done(layer, kinds, encoding, geometry, sections, offset, limit, placed):
+def vector_done(layer, kinds, encoding, geometry, sections, offset, limit, placed, cut=0):
     count = sum(group["count"] for _, group, _ in sections)
     extent = None
     if count and placed and ogr.GT_Flatten(layer.GetGeomType()) != ogr.wkbNone:
@@ -549,6 +581,7 @@ def vector_done(layer, kinds, encoding, geometry, sections, offset, limit, place
             extent=extent,
             lonlat=lonlat(layer.GetSpatialRef(), extent),
             encoding=encoding,
+            cut=cut,
             offset=offset,
             limit=limit,
             groups=[

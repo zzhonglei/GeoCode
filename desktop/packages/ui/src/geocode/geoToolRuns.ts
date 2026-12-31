@@ -9,8 +9,7 @@ import type { Part, ToolPart } from '@/lib/opencode/model';
 import { readSessionNotice } from '@/lib/opencode/session-notices';
 import { useUIStore } from '@/stores/useUIStore';
 
-import type { GeoTool } from './geoTools';
-import { isOsmTool } from './osmView';
+import { isGeoTool, type GeoTool } from './geoTools';
 
 /** Calls of one geo tool with nothing shown between them, which the conversation shows as one row. */
 type GeoToolRun = {
@@ -53,12 +52,8 @@ export const isMergedGeoTool = (toolName: string) => MERGED.has(toolName);
 
 export const isMergedGeoPart = (part: Part): part is ToolPart => part.type === 'tool' && isMergedGeoTool(part.tool);
 
-/**
- * Whether a tool's calls show as a geo tool's own rows: runs of merged calls, or a QGIS or Earth Engine run or an OSM
- * call each.
- */
-export const hasGeoRow = (toolName: string) =>
-  isMergedGeoTool(toolName) || toolName === 'qgisrun' || toolName === 'geerun' || isOsmTool(toolName);
+/** Whether a tool's calls show as a geo tool's own rows: runs of merged calls, or each call of any other geo tool. */
+export const hasGeoRow = (toolName: string) => isGeoTool(toolName);
 
 /** Whether a part shows in the conversation, and so parts the calls on either side of it. */
 const shows = (part: Part, showReasoningTraces: boolean) => {

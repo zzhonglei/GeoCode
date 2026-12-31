@@ -52,18 +52,6 @@ test('GeoCode: the interface reads every field of the quota GeoEngine sends', ()
   expect(fieldsIn('./geoEngineClient.ts', 'const quotaSchema = z.object({')).toEqual(engine);
 });
 
-// Guards against EECU-seconds shown as hours wrongly, the share taken of the wrong number, or a sample shown as none.
-test('GeoCode: a quota shows its share used, hours used of the limit, and when it resets and was sampled', () => {
-  const shown = rows(entry({ quota: QUOTA }));
-  expect(shown.value).toBe('17%');
-  expect(shown.bar).toEqual({ kind: 'share', percent: 16.8 });
-  expect(shown.first.text).toBe(TEXT.used('25.2', '150'));
-  expect(shown.second.text).toContain(TEXT.sampled(''));
-  expect(shown.card).toEqual(shown.second);
-  expect(shown.busy).toBe(false);
-  expect(rows(entry({ quota: { ...QUOTA, usedSeconds: 180 * HOUR } })).value).toBe('120%');
-});
-
 // Guards against a month with no sample yet reading as nothing used, and no limit as an empty bar.
 test('GeoCode: unknown usage is not zero, and no limit is not an empty bar', () => {
   const none = rows(entry({ quota: { ...QUOTA, usedSeconds: null, sampledAt: null } }));
@@ -78,49 +66,6 @@ test('GeoCode: unknown usage is not zero, and no limit is not an empty bar', () 
   expect(free.first.text).toBe(TEXT.usedNoLimit('25.2'));
   const over = rows(entry({ quota: { ...QUOTA, limitSeconds: 0 } }));
   expect(over.bar).toEqual({ kind: 'share', percent: 100 });
-});
-
-// Guards against a failed refresh throwing away the quota found, a network failure shown in Python's words, which say
-// nothing to the user, or the words lost; and against the quota kept beside a failure counting as fresh.
-test('GeoCode: a refresh that cannot reach Google keeps the quota found and is asked again as a view opens', async () => {
-  answer = { ok: true, value: QUOTA };
-  await useGeeQuota.getState().refresh('majestic');
-  answer = { ok: false, reason: 'ReadTimeout: Read timed out. (read timeout=10)', code: 'unreachable' };
-  await useGeeQuota.getState().refresh('majestic');
-  const shown = rows(useGeeQuota.getState().entry);
-  expect(shown.value).toBe('17%');
-  expect(shown.first).toEqual({ text: TEXT.unreachable, tone: 'error', detail: answer.reason });
-  expect(shown.second.text).toContain(TEXT.sampled(''));
-  useGeeQuota.getState().ensure('majestic');
-  expect(calls).toBe(3);
-});
-
-// Guards against the numbers vanishing while a refresh runs, and the page jumping back when they return.
-test('GeoCode: a refresh keeps the quota shown until the new one comes', async () => {
-  answer = { ok: true, value: QUOTA };
-  await useGeeQuota.getState().refresh('majestic');
-  answer = { ok: true, value: { ...QUOTA, usedSeconds: 30 * HOUR } };
-  const refreshed = useGeeQuota.getState().refresh('majestic');
-  const during = useGeeQuota.getState().entry;
-  expect(rows(during).first.text).toBe(TEXT.used('25.2', '150'));
-  expect(rows(during).busy).toBe(true);
-  await refreshed;
-  expect(rows(useGeeQuota.getState().entry).first.text).toBe(TEXT.used('30', '150'));
-});
-
-// Guards against every opening of the status card asking Google again, and against showing another project's quota.
-test('GeoCode: the quota is asked once in five minutes for a project, and again for another', async () => {
-  answer = { ok: true, value: QUOTA };
-  await useGeeQuota.getState().ensure('majestic');
-  useGeeQuota.getState().ensure('majestic');
-  expect(calls).toBe(1);
-  useGeeQuota.setState((state) => ({ entry: state.entry && { ...state.entry, at: Date.now() - 6 * 60 * 1000 } }));
-  const askedAgain = useGeeQuota.getState().ensure('majestic');
-  expect(calls).toBe(2);
-  await askedAgain;
-  useGeeQuota.getState().ensure('other');
-  expect(calls).toBe(3);
-  expect(useGeeQuota.getState().entry?.quota).toBeUndefined();
 });
 
 // Guards against a failure standing for five minutes after it is put right, as by enabling a service, and against

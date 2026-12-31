@@ -22,7 +22,7 @@ const runMetadata = z.object({
   log: z.string().catch(''),
   /** Present once requests have waited a while for Earth Engine, and as long as they wait. */
   waitingSince: z.number().optional().catch(undefined),
-  /** Set once the script itself began, past starting Python and reading the task. */
+  /** Set once the script itself began, past starting Python and reading the project's assets. */
   begun: z.literal(true).optional().catch(undefined),
   outcome,
 });
@@ -31,7 +31,6 @@ const runMetadata = z.object({
 const noticeMetadata = z.object({
   source: z.literal('geerun'),
   callID: z.string(),
-  task: z.string(),
   state: z.string(),
   outcome,
   started: z.number().optional().catch(undefined),
@@ -45,9 +44,9 @@ const TRACEBACK = 'Traceback (most recent call last):';
  * The notification's answer: its text without the opening tag and the closing one. The opening tag is rebuilt from
  * what the kernel wrote it with, as the description in it may span lines and hold quotes.
  */
-const noticeAnswer = (notice: SyntheticMessage, { task, state }: z.infer<typeof noticeMetadata>) =>
+const noticeAnswer = (notice: SyntheticMessage, { state }: z.infer<typeof noticeMetadata>) =>
   notice.text.slice(
-    `<background-result kind="geerun" task="${task}" state="${state}" description="${notice.description}">\n`.length,
+    `<background-result kind="geerun" state="${state}" description="${notice.description}">\n`.length,
     -'\n</background-result>'.length,
   );
 
@@ -115,10 +114,15 @@ export const geeRunView = (part: ToolPart, notice: SyntheticMessage | undefined,
   // A run in the background that failed outright, or that a restart stopped, has no outcome: its notice says why.
   const ending = answer === undefined ? undefined : result === undefined ? answer : endingOf(answer);
   const good = result === 'finished';
+  // A run's ending says how it ended, then lists what it saved meanwhile, which was saved however it ended: of a run
+  // that ended badly, only the first line is the failure's.
+  const ended = (ending ? linesOf(ending, good ? 'success' : 'error', true) : []).map(
+    (line, index): Line => (good || result === undefined || index === 0 ? line : { ...line, tone: 'plain' }),
+  );
 
   const lines: Line[] = [
     ...logLines(endNotice?.log ?? metadata?.log ?? ''),
-    ...(ending ? linesOf(ending, good ? 'success' : 'error', true) : []),
+    ...ended,
     ...(error === undefined ? [] : failureLines(error, start, end)),
   ];
   return {

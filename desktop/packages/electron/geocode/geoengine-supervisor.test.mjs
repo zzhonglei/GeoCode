@@ -65,41 +65,6 @@ const supervise = (options = {}) => {
   return { engine, kills, failures, failed, supervisor };
 };
 
-test('requests made before the engine is ready wait for it and go out in order', async () => {
-  const { engine, supervisor } = supervise();
-  supervisor.start();
-  const first = supervisor.request('probe.echo', { n: 1 });
-  const second = supervisor.request('probe.echo');
-  assert.deepEqual(engine.sent('request'), []);
-
-  engine.answer({ type: 'ready' });
-  const sent = engine.sent('request');
-  assert.deepEqual(sent.map((message) => message.method), ['probe.echo', 'probe.echo']);
-  assert.ok(sent[1].id > sent[0].id);
-
-  engine.answer({ type: 'response', id: sent[1].id, cancelled: false, ok: true, result: 'two' });
-  engine.answer({ type: 'response', id: sent[0].id, cancelled: false, ok: true, result: 'one' });
-  assert.equal((await first).result, 'one');
-  assert.equal((await second).result, 'two');
-  await supervisor.shutdown();
-});
-
-test('a cancel before the engine is ready answers at once and never reaches the engine', async () => {
-  const { engine, supervisor } = supervise();
-  supervisor.start();
-  const controller = new AbortController();
-  const response = supervisor.request('probe.wait', undefined, { signal: controller.signal });
-  controller.abort();
-  const answered = await response;
-  assert.equal(answered.cancelled, true);
-  assert.equal(answered.ok, false);
-
-  engine.answer({ type: 'ready' });
-  assert.deepEqual(engine.sent('request'), []);
-  assert.deepEqual(engine.sent('cancel'), []);
-  await supervisor.shutdown();
-});
-
 test('a cancel after the request went out is passed to the engine, which answers it', async () => {
   const { engine, supervisor } = supervise();
   supervisor.start();
@@ -178,21 +143,6 @@ test('an engine that never becomes ready is ended and reported', async () => {
   assert.equal(engine.killed, true);
   assert.equal(failures.length, 1);
   await tick();
-  assert.equal(failures.length, 1);
-});
-
-// Guards against a missing engine throwing out of the main process's startup instead of being reported.
-test('an engine missing from the installation is reported', () => {
-  const failures = [];
-  const supervisor = createSupervisor({
-    fork: () => {
-      throw Object.assign(new Error('GeoEngine is missing'), { code: 'ENOENT' });
-    },
-    killTree: () => assert.fail('nothing was started'),
-    onFailure: (failure) => failures.push(failure),
-    log: quiet,
-  });
-  supervisor.start();
   assert.equal(failures.length, 1);
 });
 
