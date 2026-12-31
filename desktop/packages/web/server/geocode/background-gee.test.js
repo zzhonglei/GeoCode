@@ -27,7 +27,7 @@ const kernel = async (url, init) => {
   }
   if (String(url).includes('/api/experimental/job')) {
     return json([
-      { kind: 'shell', sessionID: 'ses_gee', status: 'running', command: 'geerun task_1: NDVI composite', time: { started: 1 } },
+      { kind: 'shell', sessionID: 'ses_gee', status: 'running', command: 'geerun NDVI composite', time: { started: 1 } },
       { kind: 'shell', sessionID: 'ses_gee', status: 'running', command: 'make', time: { started: 1 } },
     ]);
   }
@@ -79,7 +79,7 @@ describe('GeoCode: a goal and a background Earth Engine run', () => {
     const session = 'ses_goal';
     const user = { id: 'msg_u1', sessionID: session, type: 'user', text: 'Export the NDVI composite', time: { created: 5 } };
     const reply = { id: 'msg_a1', sessionID: session, type: 'assistant', agent: 'geoagent', model: { providerID: 'deepseek', id: 'deepseek-flash' }, content: [{ type: 'text', text: 'The export runs in the background.' }], finish: 'stop', tokens: { input: 100, output: 50, reasoning: 0, cache: { read: 0, write: 0 } }, time: { created: 10, completed: 20 } };
-    const run = { id: 'job_gee', kind: 'shell', sessionID: session, status: 'running', time: { started: 2 }, command: 'geerun task_1: NDVI composite' };
+    const run = { id: 'job_gee', kind: 'shell', sessionID: session, status: 'running', time: { started: 2 }, command: 'geerun NDVI composite' };
     let jobReads = 0;
     const scoped = (data) => Response.json({ location: { directory: '/repo' }, data });
     vi.stubGlobal('fetch', vi.fn(async (input) => {

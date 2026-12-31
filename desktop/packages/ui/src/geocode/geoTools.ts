@@ -33,7 +33,7 @@ export const GEO_TOOLS = [
 
 export type GeoTool = (typeof GEO_TOOLS)[number];
 
-type GeoAction = (typeof GEO_TOOL_ACTIONS)[number];
+export type GeoAction = (typeof GEO_TOOL_ACTIONS)[number];
 
 /** The tools whose calls show as rows of their own merged ones. */
 type MergedTool = 'qgisdoc' | 'readgeodata';
@@ -362,6 +362,9 @@ export const excerptOf = (script: string) => {
   return { shown: lines.slice(0, end).join('\n'), rest: lines.length - end };
 };
 
+/** A finished download that wrote its file; one refused as too large, or that got nothing, names none. */
+const downloaded = z.object({ result: z.object({ path: z.string() }) });
+
 /**
  * What a settled turn's folded activity says its finished geo calls did, a phrase each kind; runs are counted, as the
  * status over the composer counts them.
@@ -374,6 +377,7 @@ export const geoActivity = (messages: readonly ChatMessageEntry[], locale: Local
       if (part.type !== 'tool' || part.state.status !== 'completed') continue;
       // A refused qgisrun ran nothing. Read here, not with qgisRun.ts, which imports this file.
       if (part.tool === 'qgisrun' && part.state.metadata?.outcome === 'refused') continue;
+      if ((part.tool === 'osmgetobjects' || part.tool === 'osmgetfeatures') && !downloaded.safeParse(part.state.metadata).success) continue;
       // Each call once, keyed as upstream's summary keys it.
       const key = `${message.info.id}:${part.callID || part.id}`;
       if (seen.has(key)) continue;
@@ -431,13 +435,22 @@ export const geoSavePatterns = (action: string, save: readonly string[]): string
   return save.map((pattern) => (pattern === '/*' ? pattern : pattern.replace(/\/\*$/, '')));
 };
 
-const IN_APP: ReadonlySet<string> = new Set(['qgisrun', 'geerun', 'osmgetobjects', 'osmgetfeatures']);
-
 /**
- * A run or a download is approved on its card, which shows what it will do, where it writes and its warnings; the tray
- * can only deny it or open it.
+ * Where a call of each tool may be approved. A run or a download is approved on its card alone, which shows what it
+ * will do, where it writes and its warnings; the tray can only deny it or open it.
  */
-export const reviewInApp = (action: string) => IN_APP.has(action);
+const APPROVED_IN = {
+  qgisdoc: 'tray',
+  readgeodata: 'tray',
+  qgisrun: 'card',
+  geerun: 'card',
+  osmsearch: 'tray',
+  osmprobe: 'tray',
+  osmgetobjects: 'card',
+  osmgetfeatures: 'card',
+} as const satisfies Record<GeoTool, 'card' | 'tray'>;
+
+export const reviewInApp = (action: string) => isGeoTool(action) && APPROVED_IN[action] === 'card';
 
 /** Whether the tray offers "always allow": not for the browser, which asks once a project until the app quits. */
 export const offersAlways = (action: string) => !isBrowserAction(action);

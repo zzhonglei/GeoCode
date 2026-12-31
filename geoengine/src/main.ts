@@ -48,7 +48,7 @@ const fiber = Effect.runFork(
     Engine.run(transport, [
       Environment.capability(places),
       Qgis.capability,
-      Gee.capability,
+      Gee.capability(path.join(cache, "gee")),
       Osm.capability(locks),
       Geodata.capability(),
       Preview.capability(path.join(cache, "preview")),

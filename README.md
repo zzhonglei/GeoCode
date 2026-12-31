@@ -26,7 +26,7 @@ GeoCode 建在两个开源项目之上:
 | [`docs/geoengine/PYTHON.md`](docs/geoengine/PYTHON.md) | 内置的 Python 环境:分发与安装、两层、更新、与用户环境的隔离,GeoAgent 怎样使用 |
 | [`docs/geoengine/GEOCODEKIT.md`](docs/geoengine/GEOCODEKIT.md) | GeoCode 的 Python 包 `geocodekit`:子包的结构、公开的接口、函数的约定与分发 |
 | [`docs/geoengine/QGIS.md`](docs/geoengine/QGIS.md) | QGIS 能力域:查阅与执行算法 |
-| [`docs/geoengine/GEE.md`](docs/geoengine/GEE.md) | Google Earth Engine 能力域:运行 GEE 脚本,在任务里保存与沿用结果 |
+| [`docs/geoengine/GEE.md`](docs/geoengine/GEE.md) | Google Earth Engine 能力域:运行 GEE 脚本,先便宜地观察、再全量计算,按项目保存与沿用结果 |
 | [`docs/geoengine/OSM.md`](docs/geoengine/OSM.md) | OpenStreetMap 能力域:按名字检索、查看区域里的标签与数量、下载干净的矢量数据 |
 
 开发文档:

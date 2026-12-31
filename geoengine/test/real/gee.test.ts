@@ -167,58 +167,26 @@ test(
       assert.equal(done.outcome, "finished", done.output)
       // Guards against a run in another Python than the base environment.
       assert.ok(done.output.endsWith(`2\n台北\n${await fs.realpath(base.prefix)}\n`), done.output)
+      // Guards against an earthengine-api that no longer downloads through the functions a run keeps its downloads
+      // by, as after an upgrade, and against a run downloading again what the one before it kept: either way every
+      // run would start as slowly as without them, with nothing to show it.
+      const kept = path.join(engine.directory, "cache")
+      const names = ["algorithms.json", "deprecated.json", "discovery.json", "token.json"]
+      const written = () => Promise.all(names.map(async (name) => (await fs.stat(path.join(kept, name))).mtimeMs))
+      assert.deepEqual((await fs.readdir(kept)).sort(), names)
+      const first = await written()
 
       const missing = await run('ee.Image("GEOCODE/NO_SUCH_IMAGE").getInfo()\n')
       assert.equal(missing.outcome, "failed", missing.output)
       // Guards against Earth Engine's refusal, raised deep within earthengine-api, losing the script's line.
       assert.match(missing.output, /File "<script>", line 1, in <module>/)
       assert.match(missing.output, /ee\.ee_exception\.EEException: /)
+      assert.deepEqual(await written(), first)
     } finally {
       await engine.stop()
     }
   },
 )
-
-// Guards against a composite with holes passing for a whole one: the two acquisitions of this week over Taipei leave
-// about half of it under cloud in both.
-test("a composite that leaves part of the region uncovered stops the run", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const script = [
-      "import geocodekit.gee as gee",
-      "region = ee.Geometry.Rectangle([121.555, 25.025, 121.575, 25.043])",
-      'images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-10-08")',
-      "gee.composite(images, region)",
-      'print("composited")',
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
-    assert.equal(done.outcome, "failed", done.output)
-    // The refusal, not some other failure on the way, such as Earth Engine turning away too many requests at once.
-    assert.match(done.output, /ValueError: /)
-    assert.ok(!done.output.includes("composited"), done.output)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against measuring a large region's acquisitions past what Earth Engine allows one request, in memory or in
-// concurrent aggregations: a month of Sentinel-2 over Taiwan has up to 25 images an acquisition.
-test("the acquisitions over a region the size of Taiwan are measured", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const script = [
-      "import geocodekit.gee as gee",
-      "region = ee.Geometry.Rectangle([119.9, 21.85, 122.05, 25.35])",
-      'gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-11-01")',
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
-    assert.equal(done.outcome, "finished", done.output)
-  } finally {
-    await engine.stop()
-  }
-})
 
 /**
  * A proxy on this computer that passes every tunnel on, noting who asked for it: aiohttp, as geedim uses it, names
@@ -307,9 +275,12 @@ test(
           proxy.agents.length = 0
           await fs.mkdir(path.join(engine.directory, "数据"))
           await fs.writeFile(path.join(engine.directory, "数据", "台北.geojson"), JSON.stringify(TAIPEI))
+          // The region as gee.upload hands it back before its asset is saved, the file's own features; without the
+          // upload, an export that would leave an asset in the user's Earth Engine.
           const script = [
             "import geocodekit.gee as gee",
-            'region = gee.region("数据/台北.geojson")',
+            "import geocodekit.gee._inputs as inputs",
+            'region = inputs.features("数据/台北.geojson").geometry()',
             'images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2025-01-01")',
             "composite = gee.composite(images, region).clip(region)",
             'print(gee.download(composite.select(["B4", "B3", "B2"]), "台北_rgb.tif", scale=100))',

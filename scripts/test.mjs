@@ -88,11 +88,15 @@ const electronSteps = () => {
 const UNIT = ['engine', 'python', 'qgis', 'gee', 'osm', 'preview', 'geodata', 'basemap', 'browser']
 export const unitDomain = (file) => /^geoengine\/test\/unit\/([^/]+)\//.exec(file)?.[1] ?? 'engine'
 
-// One file after another: some tests start processes and check that they were ended.
+// Four files at once, as GitHub's machines have three cores; but the file whose tests tell an idle process from a busy
+// one by fractions of a second has the machine to itself.
 // Given no file, node would look for tests itself and run the real ones.
+const TIMED = 'geoengine/test/unit/runtime.test.ts'
 const geoengineSteps = (domains = UNIT) => {
   const files = walk('geoengine/test/unit', /\.test\.ts$/).filter((file) => domains.includes(unitDomain(file)))
-  return files.length ? [step('geoengine', 'node', 'node', ['--test', '--test-concurrency=1'], files)] : []
+  return [files.filter((file) => file === TIMED), files.filter((file) => file !== TIMED)]
+    .filter((group) => group.length)
+    .map((group) => step('geoengine', 'node', 'node', ['--test', '--test-concurrency=4'], group))
 }
 
 const realSteps = (domain) => () => [

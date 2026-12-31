@@ -62,7 +62,7 @@ const RENDER_PAGE_MAX_SUMMARY_LENGTH = 500;
 const RENDER_PAGE_MAX_ANSWER_DATA_LENGTH = 16_000;
 
 const LOCAL_IMAGE_RE = /(["'`])((?:file:\/\/|\/(?!\/)|[A-Za-z]:[\\/])(?:(?!\1)[^<>\n])*?\.(?:png|jpe?g|gif|webp))\1|url\(\s*((?:file:\/\/|\/(?!\/)|[A-Za-z]:[\\/])[^"'`<>()\s]*?\.(?:png|jpe?g|gif|webp))\s*\)/gi;
-export const RENDER_PAGE_IMAGE_BUDGET_BYTES = 60 * 1024 * 1024; // GeoCode: room for one image as large as inspect-image.ts lets through
+export const RENDER_PAGE_IMAGE_BUDGET_BYTES = 60 * 1024 * 1024; // GeoCode: room for one map drawn at print resolution; a page's images are inlined whole, and two of 45 MiB took the window past 1 GB
 
 export const renderPageImageSources = (html: string) => {
   const sources = new Set<string>();
@@ -96,7 +96,7 @@ export const fitRenderPageImages = async (html: string, inspect: (source: string
 const NOT_SHOWN_REASONS = {
   'too-heavy': 'past the page budget',
   missing: 'file not found',
-  error: 'not a readable PNG, JPEG, GIF or WebP of at most 50 MB',
+  error: 'not a readable PNG, JPEG, GIF or WebP of at most 200 MB',
 };
 const toMegabytes = (bytes: number) => Math.round(bytes / (1024 * 1024) * 10) / 10;
 

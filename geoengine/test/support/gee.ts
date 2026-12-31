@@ -7,18 +7,18 @@ import { start as engineStart, pythonReady, type Response } from "./engine.ts"
 
 /**
  * A file in the stubs' "flags" folder that makes them behave as the named environment does: "adc" has no credentials of
- * Earth Engine's own but Google Cloud's default ones; the "export-" flags say how an export goes (see the stub's
- * `export`).
+ * Earth Engine's own but Google Cloud's default ones; "signed-in-again" has credentials of another sign-in;
+ * "disabled-since" refuses a computation, as of a project whose API was disabled after Earth Engine was last
+ * initialized with it; "export-fails" fails an export as it runs.
  */
 export type Flag =
   | "signed-out"
   | "adc"
+  | "signed-in-again"
   | "revoked"
+  | "disabled-since"
   | "offline-refresh"
-  | "export-refused"
   | "export-fails"
-  | "export-running"
-  | "export-slow"
 
 /**
  * Stand in for earthengine-api and what the check imports with it, so the real scripts run without a network: a
@@ -78,21 +78,42 @@ class RefreshError(Exception):
     pass
 `,
   "google/oauth2/__init__.py": "",
-  "google/oauth2/credentials.py": `import flags
+  "google/oauth2/credentials.py": `import datetime
+import os
+
+import flags
 from google.auth import exceptions
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
 
 class Credentials:
     def __init__(self, token, **arguments):
+        self.token = token
+        self.expiry = None
         self.refresh_token = arguments.get("refresh_token")
 
+    @property
+    def valid(self):
+        return self.token is not None and now() < self.expiry
+
     def refresh(self, request):
+        """Gives an access token for an hour, as Google does, and records in "refreshes" that it was asked."""
         if flags.raised("revoked"):
             raise exceptions.RefreshError("invalid_grant: Token has been expired or revoked.", {"error": "invalid_grant"})
         if flags.raised("offline-refresh"):
             raise exceptions.TransportError("HTTPSConnectionPool(host='oauth2.googleapis.com', port=443): Max retries exceeded")
+        with open(os.path.join(flags.FOLDER, "refreshes"), "a") as record:
+            record.write("%s\\n" % self.refresh_token)
+        self.token = "access token of %s" % self.refresh_token
+        self.expiry = now() + datetime.timedelta(hours=1)
 `,
   "googleapiclient/__init__.py": "",
+  "googleapiclient/discovery.py": `def _retrieve_discovery_doc(url, http, *rest, **options):
+    return "{}"
+`,
   "googleapiclient/errors.py": `class HttpError(Exception):
     def __init__(self, status, reasons, message):
         Exception.__init__(self, message)
@@ -101,6 +122,9 @@ class Credentials:
 `,
   "ee/ee_exception.py": `class EEException(Exception):
     pass
+`,
+  "ee/deprecation.py": `def _FetchDataCatalogStac():
+    return {}
 `,
   "ee/oauth.py": `import http.server
 import os
@@ -112,7 +136,7 @@ import flags
 def get_credentials_arguments():
     if flags.raised("signed-out") or flags.raised("adc"):
         raise IOError("no credentials file")
-    return {"refresh_token": "token"}
+    return {"refresh_token": "another token" if flags.raised("signed-in-again") else "token"}
 
 
 def _obtain_and_write_token(code, verifier, scopes, redirect_uri):
@@ -189,7 +213,17 @@ def _store():
         return json.load(source)
 
 
+def getAlgorithms():
+    return {}
+
+
 def listAssets(params):
+    # The file stands for a project refused after the check passed, as with credentials revoked since: the check
+    # does not run in the session's folder.
+    if os.path.exists("refuse"):
+        import ee
+
+        ee.refuse(403, ["USER_PROJECT_DENIED"], "Caller does not have required permission to use project")
     return {"assets": [asset for asset in _store()["assets"] if asset["name"].rsplit("/", 1)[0] == params["parent"]]}
 
 
@@ -232,26 +266,22 @@ def deleteAsset(path):
 
 
 def export(element, description, path, kind):
-    """Starts an export, which as the flags say is refused at once, fails, stays running, finishes on the first look
-    at it, or finishes as it starts."""
-    if flags.raised("export-refused"):
-        raise EEException("Image.load: Image asset 'projects/majestic/assets/none' not found.")
+    """Starts an export, which finishes as it starts, or fails when the flag says so."""
     store = _store()
+    failed = flags.raised("export-fails")
     number = len(store["operations"])
-    state = "FAILED" if flags.raised("export-fails") else "RUNNING" if flags.raised("export-running") or flags.raised("export-slow") else "SUCCEEDED"
     created = "2026-10-08T10:%02d:00Z" % number
     operation = {
         "name": "projects/majestic/operations/OP%d" % number,
-        "metadata": {"description": description, "state": state, "createTime": created, "updateTime": created, "progress": 0.5},
-        "done": state in ("FAILED", "SUCCEEDED"),
+        "metadata": {"description": description, "state": "FAILED" if failed else "SUCCEEDED", "createTime": created, "updateTime": created, "progress": 0.5},
+        "done": True,
         "path": path,
         "kind": kind,
         "properties": element.properties,
-        "finishes": flags.raised("export-slow"),
     }
-    if state == "FAILED":
+    if failed:
         operation["error"] = {"message": "User memory limit exceeded."}
-    if state == "SUCCEEDED":
+    else:
         _saved(store, operation)
     store["operations"].append(operation)
     _write(store)
@@ -259,37 +289,13 @@ def export(element, description, path, kind):
 
 
 def getOperation(name):
-    store = _store()
-    operation = next(operation for operation in store["operations"] if operation["name"] == name)
-    found = json.loads(json.dumps(operation))
-    if operation["finishes"]:
-        operation.update(done=True, finishes=False)
-        operation["metadata"]["state"] = "SUCCEEDED"
-        _saved(store, operation)
-        _write(store)
-    return found
-
-
-def cancelOperation(name):
-    store = _store()
-    for operation in store["operations"]:
-        if operation["name"] == name:
-            operation["metadata"]["state"] = "CANCELLED"
-            operation["done"] = True
-    _write(store)
+    return next(operation for operation in _store()["operations"] if operation["name"] == name)
 `,
   "ee/serializer.py": `import json
 
 
 def toJSON(element):
-    """A computation as Earth Engine serializes one: an asset's path stands for reading that asset. A path also set as
-    one of its properties is a value of its own that the load refers to, as Earth Engine keeps a string used twice."""
-    if element.graph.startswith("projects/"):
-        path = {"constantValue": element.graph}
-        shared = element.graph in element.properties.values()
-        load = {"functionName": "Image.load", "arguments": {"id": {"valueReference": "1"} if shared else path}}
-        values = {"0": {"functionInvocationValue": load}, **({"1": path} if shared else {})}
-        return json.dumps({"result": "0", "values": values})
+    """A computation as Earth Engine serializes one, the text standing for its graph."""
     return json.dumps({"result": "0", "values": {"0": {"constantValue": element.graph}}})
 `,
   "ee/batch.py": `from ee import data
@@ -316,8 +322,7 @@ class Export:
             assert overwrite
             return Task(collection, description, assetId, "TABLE")
 `,
-  "ee/__init__.py": `import os
-
+  "ee/__init__.py": `import flags
 import requests
 from googleapiclient import errors
 
@@ -375,8 +380,7 @@ def Initialize(credentials=None, project=None):
         import google.auth
 
         credentials = google.auth.default()[0]
-    # The file stands for a project refused after the check passed; the check does not run in the session's folder.
-    if project == "refused" or os.path.exists("refuse"):
+    if project == "refused":
         refuse(403, ["USER_PROJECT_DENIED"], "Caller does not have required permission to use project %s" % project)
     if project == "absent":
         refuse(400, ["USER_PROJECT_DENIED"], "Project 'projects/absent' not found or deleted.")
@@ -400,6 +404,8 @@ class Number:
 
     def getInfo(self):
         wait(0)
+        if flags.raised("disabled-since"):
+            refuse(403, ["SERVICE_DISABLED"], "Google Earth Engine API has not been used in project majestic before")
         return self.value
 `,
 }
@@ -421,8 +427,16 @@ const stubbedPython = async (directory: string, raised: readonly Flag[] = []) =>
 
 export const raise = (directory: string, flag: Flag) => fs.writeFile(path.join(directory, "stubs", "flags", flag), "")
 
-export const lower = (directory: string, flag: Flag) =>
-  fs.rm(path.join(directory, "stubs", "flags", flag), { force: true })
+/** The name of the folder in GeoCode's of the project a test's runs work in, which is the engine's directory. */
+export const SPACE = "p-0123456789abcdef"
+
+/** A project's directory under `directory`, with the name of its folder in GeoCode's when it has run before. */
+export const project = async (directory: string, name: string, folder?: string) => {
+  const root = path.join(directory, name)
+  await fs.mkdir(path.join(root, ".geocode"), { recursive: true })
+  if (folder) await fs.writeFile(path.join(root, ".geocode", "gee.json"), JSON.stringify({ folder }))
+  return root
+}
 
 interface Base {
   readonly python: string
@@ -439,16 +453,14 @@ export const start = async (gee?: unknown, flags: readonly Flag[] = [], later?: 
     "gee",
     async (directory) => {
       python = base?.python ?? (await stubbedPython(directory, flags))
-      return [pythonReady(python, base?.version ?? "3.13.17", later), Gee.capability]
+      await project(directory, ".", SPACE)
+      return [pythonReady(python, base?.version ?? "3.13.17", later), Gee.capability(path.join(directory, "cache"))]
     },
     gee === undefined ? undefined : { gee },
   )
-  /** A run in a task with nothing saved yet, unless the test names one. */
+  /** A run in the project that is the engine's directory, unless the test names another. */
   const send = (params: Record<string, unknown>, method = "gee.run") =>
-    engine.send(
-      method,
-      method === "gee.run" ? { task: { name: "test-20261008", new: false, started: true }, ...params } : params,
-    )
+    engine.send(method, method === "gee.run" ? { project: engine.directory, ...params } : params)
   return {
     ...engine,
     python,
@@ -468,5 +480,6 @@ export const result = (response: Response) => {
     durationMs: number
     exit?: string
     space?: unknown
+    saved?: unknown
   }
 }
