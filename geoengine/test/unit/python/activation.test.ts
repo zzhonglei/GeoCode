@@ -4,20 +4,19 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
-import { python3 } from "../../support/common.ts"
 import { start } from "../../support/engine.ts"
-import { bundle, settle, sitePackages, temporary } from "../../support/python.ts"
+import { bundle, settle, sitePackages, temporary, unbundled } from "../../support/python.ts"
 
 test(
   "the working environment's pip takes every package the base has at every start as a constraint",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     // In a home with a space and a Chinese character, as many users' are.
     const directory = path.join(await temporary(), "Lei Zhong 张三")
     try {
       await fs.mkdir(directory)
       const where = Environment.layout(path.join(directory, "data"))
-      const bundled = await bundle(directory, "one")
+      const bundled = await bundle(directory, "one", { pip: true })
       await settle(directory, bundled)
       // Guards against a constraint list kept anywhere but in what the base has installed at this start.
       const info = path.join(sitePackages(where), "Fakegeo-1.2.3.dist-info")
@@ -49,7 +48,7 @@ test(
 
 test(
   "once the environment is ready, python.activation gives what GeoAgent's shell needs to run it",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     const where = Environment.layout(path.join(directory, "data"))

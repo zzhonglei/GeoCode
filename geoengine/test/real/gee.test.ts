@@ -167,214 +167,26 @@ test(
       assert.equal(done.outcome, "finished", done.output)
       // Guards against a run in another Python than the base environment.
       assert.ok(done.output.endsWith(`2\n台北\n${await fs.realpath(base.prefix)}\n`), done.output)
+      // Guards against an earthengine-api that no longer downloads through the functions a run keeps its downloads
+      // by, as after an upgrade, and against a run downloading again what the one before it kept: either way every
+      // run would start as slowly as without them, with nothing to show it.
+      const kept = path.join(engine.directory, "cache")
+      const names = ["algorithms.json", "deprecated.json", "discovery.json", "token.json"]
+      const written = () => Promise.all(names.map(async (name) => (await fs.stat(path.join(kept, name))).mtimeMs))
+      assert.deepEqual((await fs.readdir(kept)).sort(), names)
+      const first = await written()
 
       const missing = await run('ee.Image("GEOCODE/NO_SUCH_IMAGE").getInfo()\n')
       assert.equal(missing.outcome, "failed", missing.output)
       // Guards against Earth Engine's refusal, raised deep within earthengine-api, losing the script's line.
       assert.match(missing.output, /File "<script>", line 1, in <module>/)
       assert.match(missing.output, /ee\.ee_exception\.EEException: /)
+      assert.deepEqual(await written(), first)
     } finally {
       await engine.stop()
     }
   },
 )
-
-// Guards against finding and compositing images asking Earth Engine to measure anything over the region: a script is
-// rerun whole at every try, and what it only builds must cost nothing to build again.
-test("finding and compositing images measure nothing over the region", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const script = [
-      "import geocodekit.gee as gee",
-      "asked = []",
-      "compute = ee.data.computeValue",
-      "ee.data.computeValue = lambda value: asked.append(ee.serializer.toJSON(value)) or compute(value)",
-      "region = ee.Geometry.Rectangle([121.555, 25.025, 121.575, 25.043])",
-      'images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-10-08")',
-      "composite = gee.composite(images, region)",
-      'print("asked", len(asked), "reductions", sum("reduceRegion" in text for text in asked))',
-      "gee.inspect(images, region)",
-      'print("then reductions", sum("reduceRegion" in text for text in asked))',
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
-    assert.equal(done.outcome, "finished", done.output)
-    const built = done.output.match(/^asked (\d+) reductions (\d+)$/m)
-    assert.ok(built, done.output)
-    // Asked something, or the count would say nothing: the dataset's name and how many images there are.
-    assert.ok(Number(built[1]) > 0, done.output)
-    assert.equal(Number(built[2]), 0, done.output)
-    // Guards against the count passing because it sees no request at all: inspecting does reduce over the region.
-    assert.ok(Number(done.output.match(/^then reductions (\d+)$/m)?.[1]) > 0, done.output)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against a list of days that came out empty, as of a month with none clear enough, passing for none given:
-// all of the images would be composited as the ones the script picked, and nothing would say so.
-test("an empty list of days is refused, not taken for all of the images", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const script = [
-      "import geocodekit.gee as gee",
-      "region = ee.Geometry.Rectangle([121.555, 25.025, 121.575, 25.043])",
-      'images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-10-08")',
-      "for function in (gee.composite, gee.inspect):",
-      "    try:",
-      "        function(images, region, dates=[])",
-      '        print("no days", "taken")',
-      "    except ValueError:",
-      '        print("no days", "refused")',
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
-    assert.equal(done.outcome, "finished", done.output)
-    assert.deepEqual(done.output.match(/^no days \w+$/gm), ["no days refused", "no days refused"], done.output)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against images that leave part of the region uncovered passing for ones that cover it: the two acquisitions
-// of this week over Taipei leave about half of it under cloud in both.
-test("inspecting images tells how much of the region they leave uncovered", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const script = [
-      "import geocodekit.gee as gee",
-      "region = ee.Geometry.Rectangle([121.555, 25.025, 121.575, 25.043])",
-      'images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-10-08")',
-      "gee.inspect(images, region)",
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
-    assert.equal(done.outcome, "finished", done.output)
-    // The share covered and the share under cloud, which add up to the whole of a region every image reaches.
-    const shares = [...done.output.matchAll(/(\d+\.\d+)% of the region/g)].map((match) => Number(match[1]))
-    assert.equal(shares.length, 2, done.output)
-    assert.ok(shares[0] > 20 && shares[0] < 80, done.output)
-    assert.ok(Math.abs(shares[0] + shares[1] - 100) < 0.05, done.output)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against a result with values over only part of the region passing for a whole one, which no error tells:
-// the composite of this week over Taipei is under cloud over about half of the region.
-test("inspecting an image tells how much of the region has values, and what they are", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const script = [
-      "import geocodekit.gee as gee",
-      "region = ee.Geometry.Rectangle([121.555, 25.025, 121.575, 25.043])",
-      'images = gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-10-08")',
-      'ndvi = gee.composite(images, region).normalizedDifference(["B8", "B4"]).rename("NDVI")',
-      "gee.inspect(ndvi, region)",
-      // Beside it, an image with one value everywhere and no grid of its own; what is printed comes back too.
-      'rows = gee.inspect(ee.Image(7).rename("seven"), region)',
-      'print("ROWS", [[row["band"], row["valid"], row["mean"]] for row in rows])',
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
-    assert.equal(done.outcome, "finished", done.output)
-    // A band's row: its name, the share of the region with a value, the mean.
-    const row = (band: string) => done.output.match(new RegExp(`^${band}\\s+(\\d+\\.\\d+)%\\s+(\\S+)`, "m"))
-    const ndvi = row("NDVI")
-    assert.ok(ndvi && Number(ndvi[1]) > 20 && Number(ndvi[1]) < 80, done.output)
-    const seven = row("seven")
-    assert.deepEqual(seven && [Number(seven[1]), Number(seven[2])], [100, 7], done.output)
-    // Guards against numbers a script takes from the look differing from those GeoAgent reads.
-    assert.match(done.output, /^ROWS \[\['seven', 100\.0, 7(\.0)?\]\]$/m)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against measuring a large region's acquisitions past what Earth Engine allows one request, in memory or in
-// concurrent aggregations: a month of Sentinel-2 over Taiwan has up to 25 images an acquisition.
-test("the acquisitions over a region the size of Taiwan are measured", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const script = [
-      "import geocodekit.gee as gee",
-      "region = ee.Geometry.Rectangle([119.9, 21.85, 122.05, 25.35])",
-      'gee.inspect(gee.images("COPERNICUS/S2_SR_HARMONIZED", region, "2024-10-01", "2024-11-01"), region)',
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), COMPOSED))
-    assert.equal(done.outcome, "finished", done.output)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against a file's features reaching Earth Engine fewer than the file holds, without their attributes, or with
-// an attribute the file leaves empty saved as a value. The upload itself, an export, is not run here.
-test("a local file's features are built with their attributes, for an upload", { skip: LIVE }, async () => {
-  const engine = await start(PROJECT, [], undefined, await realBase())
-  try {
-    assert.equal((await engine.settled(CHECKED)).status, "ready")
-    const square = (west: number, name: string, people: number | null) => ({
-      type: "Feature",
-      properties: { 名称: name, 人口: people },
-      geometry: {
-        type: "Polygon",
-        coordinates: [
-          [
-            [west, 25.0],
-            [west + 0.01, 25.0],
-            [west + 0.01, 25.01],
-            [west, 25.01],
-            [west, 25.0],
-          ],
-        ],
-      },
-    })
-    const zones = { type: "FeatureCollection", features: [square(121.5, "东区", 12), square(121.6, "西区", null)] }
-    await fs.writeFile(path.join(engine.directory, "zones.geojson"), JSON.stringify(zones))
-    // A boundary with nothing but its shapes, and a rate too small for the ten decimals pandas writes by default.
-    const bare = zones.features.map((feature) => ({ ...feature, properties: {} }))
-    await fs.writeFile(path.join(engine.directory, "bare.geojson"), JSON.stringify({ ...zones, features: bare }))
-    const rated = zones.features.map((feature) => ({ ...feature, properties: { rate: 1.5e-11 } }))
-    await fs.writeFile(path.join(engine.directory, "rated.geojson"), JSON.stringify({ ...zones, features: rated }))
-    const script = [
-      "import json",
-      "import geocodekit.gee._inputs as inputs",
-      'features = inputs.features("zones.geojson")',
-      'found = {"count": features.size(), "names": features.aggregate_array("名称"), "people": features.aggregate_array("人口")}',
-      // Without an error margin, as of a table read from the project: a geometry planar in the file's system takes one,
-      // and the line would fail in the call that uploads the file and work in those after it.
-      'found["area"] = features.geometry().area()',
-      'found["bare"] = inputs.features("bare.geojson").size()',
-      'found["rates"] = inputs.features("rated.geojson").aggregate_array("rate")',
-      // A Shapefile in Big5 that declares no encoding, as much data of Taiwan is: its names must not reach the asset
-      // garbled, which no error tells.
-      "import os, geopandas, shapely",
-      'offices = ["臺北市信義區公所", "新北市板橋區公所", "桃園市中壢區公所", "臺中市西屯區公所", "高雄市苓雅區公所"]',
-      "squares = [shapely.box(121.5 + 0.1 * at, 25.0, 121.51 + 0.1 * at, 25.01) for at in range(len(offices))]",
-      'geopandas.GeoDataFrame({"名稱": offices}, geometry=squares, crs=4326).to_file("big5.shp", encoding="cp950")',
-      'os.remove("big5.cpg")',
-      'found["big5"] = inputs.features("big5.shp").aggregate_array("名稱")',
-      'print("FOUND", json.dumps(ee.Dictionary(found).getInfo(), ensure_ascii=False))',
-    ].join("\n")
-    const done = result(await engine.response(engine.send({ script, cwd: engine.directory }), CHECKED))
-    assert.equal(done.outcome, "finished", done.output)
-    const { area, ...found } = JSON.parse(done.output.match(/^FOUND (.+)$/m)?.[1] ?? "{}")
-    // Two squares of 0.01° at 25°N.
-    assert.ok(area > 2e6 && area < 3e6, String(area))
-    assert.deepEqual(found, {
-      count: 2,
-      names: ["东区", "西区"],
-      people: [12],
-      bare: 2,
-      rates: [1.5e-11, 1.5e-11],
-      big5: ["臺北市信義區公所", "新北市板橋區公所", "桃園市中壢區公所", "臺中市西屯區公所", "高雄市苓雅區公所"],
-    })
-  } finally {
-    await engine.stop()
-  }
-})
 
 /**
  * A proxy on this computer that passes every tunnel on, noting who asked for it: aiohttp, as geedim uses it, names

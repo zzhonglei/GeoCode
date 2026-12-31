@@ -91,7 +91,7 @@ def download(image, path, **grid):
             ready.crs if CODE.match(ready.crs) else "a projection without an EPSG code",
             figure(abs(profile["transform"].a)),
             unit,
-            "%.1f MB" % (os.path.getsize(saved) / 2**20),
+            _run.size(os.path.getsize(saved) / 2**20),
             time.monotonic() - started,
         )
     )

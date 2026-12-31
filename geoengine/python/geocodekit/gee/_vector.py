@@ -6,37 +6,48 @@ MODERN_AXIS = 6378137.0
 # The longest edge of a geometry sent in lon/lat, in the file's units (degrees or not): one straight there strays well
 # under a meter from the file's.
 STEP = {False: 5000.0, True: 0.05}
+# The formats taken, by GDAL's drivers: a file of one layer each. Data in another is the agent's to prepare first, with
+# the tools it has for local data.
+FORMATS = ("ESRI Shapefile", "GeoJSON")
 
 
-def opened(path, layer):
-    """A local vector file's features, and how the file is named in what is printed of it."""
+def opened(path):
+    """A local vector file's features, and the file's name for what is printed of it."""
     import geopandas
 
     file = os.path.abspath(os.path.expanduser(path))
-    # A File Geodatabase is a folder.
     if not os.path.exists(file):
         raise FileNotFoundError("There is no file %s." % file)
     name = os.path.basename(file)
-    if layer is None:
-        layers = list(geopandas.list_layers(file)["name"])
-        if len(layers) > 1:
-            raise ValueError(
-                '%s has %d layers: %s. Name one with layer="...".' % (name, len(layers), ", ".join(layers))
+    driver, called, encoding = identified(file)
+    # A folder and an archive too, which GDAL may read as Shapefiles, or not at all while geopandas does: of several
+    # files in one, a single one would be read, and which is not told.
+    folder = os.path.isdir(file)
+    if folder or driver not in FORMATS:
+        other = driver is not None and driver not in FORMATS
+        raise ValueError(
+            "gee.upload takes a Shapefile or a GeoJSON file, and %s is %s.%s"
+            % (
+                name,
+                called if other else "a folder" if folder else "neither",
+                " Convert it first, to GeoJSON, which keeps attribute names whole." if other else "",
             )
+        )
     # A Shapefile's attributes become the asset's properties: read in the encoding GeoCode's other readers find.
-    encoding = shapefile_encoding(file)
-    frame = geopandas.read_file(file, layer=layer, **({"encoding": encoding} if encoding else {}))
+    frame = geopandas.read_file(file, **({"encoding": encoding} if encoding else {}))
     if frame.crs is None:
         raise ValueError(
             "%s has no coordinate system. Assign the one its coordinates are in with QGIS's"
             " native:assignprojection, then read the output." % name
         )
-    return frame, name if layer is None else "%s, layer %s" % (name, layer)
+    return frame, name
 
 
-def shapefile_encoding(file):
-    """The encoding to read a Shapefile's text in where the one it declares does not hold, or it declares none, as
-    readgeodata and the preview find it; None for a Shapefile read as it declares, and for any other file."""
+def identified(file):
+    """What GDAL opens the file as, by its driver's short name and its long one; and the encoding to read a
+    Shapefile's text in where the one it declares does not hold, or it declares none, as readgeodata and the preview
+    find it, None for a Shapefile read as it declares and for any other file. Nothing of a file GDAL does not open as
+    vector data."""
     from osgeo import gdal, ogr
 
     from geocodekit import _encoding, _opening
@@ -47,12 +58,12 @@ def shapefile_encoding(file):
             options = _opening.untouched(file, gdal.OF_VECTOR)
             dataset = gdal.OpenEx(file, gdal.OF_VECTOR | gdal.OF_READONLY, open_options=options)
         except RuntimeError:
-            # Not a vector file GDAL opens: reading it says so.
-            return None
-        if dataset.GetDriver().ShortName != "ESRI Shapefile":
-            return None
+            return None, None, None
+        driver = dataset.GetDriver()
+        if driver.ShortName != "ESRI Shapefile":
+            return driver.ShortName, driver.LongName, None
         facts = _encoding.detected(dataset.GetLayer(0))
-        return facts["name"] if facts["source"] == "detected" else None
+        return driver.ShortName, driver.LongName, facts["name"] if facts["source"] == "detected" else None
 
 
 class Placing:
