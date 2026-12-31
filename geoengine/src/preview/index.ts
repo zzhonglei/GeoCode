@@ -185,6 +185,8 @@ export const capability = (pyramids: string, launch: Launch = READER): Engine.Ca
         const worker = yield* runtime
           .worker({
             ...launch(python),
+            // The readers do no linear algebra, but on Windows OpenBLAS commits gigabytes to each for its threads.
+            env: { OPENBLAS_NUM_THREADS: "1" },
             idle: IDLE,
             onFrame: (header, bytes) => {
               const answer = decodeAnswer(header)
