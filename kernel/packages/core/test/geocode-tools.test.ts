@@ -269,6 +269,24 @@ describe("GeoCode: readgeodata", () => {
     }),
   )
 
+  // Guards against GeoAgent being told of a preview it is not shown: neither it nor the app says the image is missing.
+  it.effect("hands a preview to the model as an image beside its description", () =>
+    Effect.gen(function* () {
+      reset()
+      // One pixel: the kernel decodes every image a tool returns, and drops one it cannot.
+      const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      answer = () => result({ text: "dem.tif: raster preview, GeoTIFF", image: png })
+      const preview = yield* executeTool(yield* Tool.Service, read({ path: "dem.tif", preview: true, bands: [1] }))
+      expect(preview).toMatchObject({
+        status: "completed",
+        content: [
+          { type: "text", text: "dem.tif: raster preview, GeoTIFF" },
+          { type: "file", uri: `data:image/png;base64,${png}`, mime: "image/png" },
+        ],
+      })
+    }),
+  )
+
   // Guards against a dataset outside the project being read without the user seeing it, where the rules allow it.
   it.effect("asks about a directory outside the project where the rules allow it, unless it was always allowed", () =>
     Effect.gen(function* () {
@@ -757,30 +775,41 @@ describe("GeoCode: qgisrun", () => {
     }),
   )
 
-  // Guards against stopping a run for the silence of QGIS starting, which reports nothing until the algorithm begins.
+  // Guards against a run QGIS hangs in going on for good, as nothing else bounds a run; and against stopping one for the
+  // silence of QGIS starting, which reports nothing until the algorithm begins. Side by side, as both wait in real time.
   it.live(
-    "counts the silence from when the algorithm begins, not while QGIS starts",
+    "stops a run QGIS goes quiet in, counting from when the algorithm begins, not while QGIS starts",
     () =>
       Effect.gen(function* () {
         reset()
-        const encoder = new TextEncoder()
-        engine({
-          run: () =>
-            new ReadableStream({
-              start: (controller) => {
-                setTimeout(() => {
-                  controller.enqueue(encoder.encode(`${progress({ begun: true })}\n`))
-                  controller.enqueue(encoder.encode(`${result({ ending: "Finished in 12 s." }).join("\n")}\n`))
-                  controller.close()
-                }, 11500)
-              },
-            }),
+        const encode = (...lines: string[]) => new TextEncoder().encode(lines.join("\n") + "\n")
+        const streams = [
+          new ReadableStream({
+            start: (controller) =>
+              controller.enqueue(encode(progress({ begun: true }), progress({ level: "info", text: "half way" }))),
+          }),
+          new ReadableStream({
+            start: (controller) => {
+              setTimeout(() => {
+                controller.enqueue(encode(progress({ begun: true }), ...result({ ending: "Finished in 12 s." })))
+                controller.close()
+              }, 11500)
+            },
+          }),
+        ]
+        engine({ run: () => streams.shift()! })
+        const registry = yield* Tool.Service
+        const run = executeTool(registry, runs({ algorithm: "native:buffer", parameters: {}, timeout: 10 }))
+        const ran = yield* Effect.all([run, run], { concurrency: "unbounded" })
+        const ended = (outcome: string) => ran.find((each) => each.metadata?.outcome === outcome)
+        expect(ended("timeout")).toMatchObject({
+          status: "completed",
+          content: [{ text: expect.stringContaining("\nhalf way\n") }],
         })
-        const ran = yield* executeTool(
-          yield* Tool.Service,
-          runs({ algorithm: "native:buffer", parameters: {}, timeout: 10 }),
-        )
-        expect(ran).toMatchObject({ status: "completed", metadata: { outcome: "finished" } })
+        expect(ended("finished")).toMatchObject({ status: "completed" })
+        // Guards against leaving QGIS running after giving up on it.
+        for (let turn = 0; turn < 100 && !aborted.includes("qgis.run"); turn++) yield* Effect.sleep("10 millis")
+        expect(aborted).toContain("qgis.run")
       }),
     20000,
   )
