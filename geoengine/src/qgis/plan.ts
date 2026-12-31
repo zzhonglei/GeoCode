@@ -727,7 +727,8 @@ function tableOf(slot: Slot) {
 
 /**
  * The first group a pattern of `VALUE`'s alternatives captured, its value with the escapes read, and where it sits;
- * by its own offsets, never by searching.
+ * by its own offsets, never by searching. A backslash before anything but a quote or another is kept, which QGIS would
+ * drop: it is one of a Windows path written plainly.
  */
 function captured(pattern: RegExp, text: string) {
   const match = pattern.exec(text)
@@ -735,7 +736,7 @@ function captured(pattern: RegExp, text: string) {
   const at = group === undefined ? undefined : match?.indices?.[group]
   if (group === undefined || !at) return undefined
   const raw = match![group]!
-  return { group, value: group === 3 ? raw : raw.replace(/\\(.)/g, "$1"), start: at[0], end: at[1] }
+  return { group, value: group === 3 ? raw : raw.replace(/\\(['"\\])/g, "$1"), start: at[0], end: at[1] }
 }
 
 /** Text for inside a quoted value, as QGIS reads it back. */
