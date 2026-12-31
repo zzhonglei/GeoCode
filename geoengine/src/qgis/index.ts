@@ -494,12 +494,16 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       if (located.kind === "refused") {
         return yield* new Engine.Failure({ code: "invalid-params", message: located.text })
       }
+      // Before the names held are read: from there to holding its own, no other run may come between.
+      const unmade = yield* seen(() => Plan.unmade(located.slots))
       // Else what it adds is lost with the other's file, written over, or removed if that run fails.
       const running = new Set(
         [...reservations].flatMap(([key, lapses]) => (lapses === Number.POSITIVE_INFINITY ? [key] : [])),
       )
-      const contested = Plan.contested(located.slots, running)
+      const contested = Plan.contested(located.slots, running, unmade)
       if (contested !== undefined) {
+        // Its names are let go, or it would be numbered past them when run again.
+        for (const key of Plan.claims(located.slots)) if (!running.has(key)) reservations.delete(key)
         return yield* new Engine.Failure({ code: "taken", message: Plan.beingWritten(contested) })
       }
       // Asked before it holds its names: refused after, it would let go of the other run's.
@@ -516,6 +520,16 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         if (cwd !== undefined && !(yield* Effect.promise(() => isDirectory(cwd)))) {
           return yield* new Engine.Failure({ code: "invalid-params", message: `${cwd} is not a directory` })
         }
+        const { tables } = Plan.survey(located.slots)
+        if (tables.length) {
+          const request = { layers: [], tables: tables.map((slot) => slot.file) }
+          const held = yield* inspectData(runtime, current, request, context.signal)
+          const replaced = Plan.replaced(tables, held.tables)
+          if (replaced !== undefined) {
+            return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(replaced) })
+          }
+        }
+        // After the tables, which take a process of QGIS's Python to list.
         const over = yield* seen(() => Plan.taken(located.slots))
         if (over !== undefined) return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(over) })
         // What is there before it runs, which a run that does not finish leaves alone; asked before folders are made.
@@ -725,7 +739,7 @@ function readCoordinateSystems(
   })
 }
 
-/** Surveys the data a run names before the user is asked, with QGIS's GDAL. */
+/** Surveys the data a run names, with QGIS's GDAL. */
 function inspectData(
   runtime: Runtime.Interface,
   install: Installs.Install,

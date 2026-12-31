@@ -344,9 +344,13 @@ test("a table added to a GeoPackage that has it takes the first free table name"
 // over the file, or removes it on failing.
 test("a table is not added to a GeoPackage another run is writing", () => {
   const adding = located({ algorithm: "native:buffer", parameters: { OUTPUT: "ogr:dbname='/w/DB.gpkg' table=\"t\"" } })
-  assert.equal(Plan.contested(adding.slots, new Set(["/w/db.gpkg"])), "/w/DB.gpkg")
-  // Another table of it is no such run.
-  assert.equal(Plan.contested(adding.slots, new Set(["/w/db.gpkg|other", "/w/other.gpkg"])), undefined)
+  const contested = (running: string[], unmade: string[] = []) =>
+    Plan.contested(adding.slots, new Set(running), new Set(unmade))
+  assert.equal(contested(["/w/db.gpkg"]), "/w/DB.gpkg")
+  // Another run can add a table of its own, once the file is there.
+  assert.equal(contested(["/w/db.gpkg|other", "/w/other.gpkg"]), undefined)
+  assert.equal(contested(["/w/db.gpkg|other"], ["/w/DB.gpkg"]), "/w/DB.gpkg")
+  assert.equal(contested(["/w/other.gpkg|other"], ["/w/DB.gpkg"]), undefined)
 })
 
 // Guards against two runs writing one output, both told as done with what one of them wrote gone: a name is held for an

@@ -125,10 +125,46 @@ test("a checked run holds the new names of its outputs until it ends", { skip: !
   }
 })
 
-// Guards against a table a run added being lost with both runs told as done: another run, planned while the GeoPackage
-// was not there yet, writes the whole of it over.
+// Guards against a table QGIS replaces with the run told as done: it was numbered before the user was asked, and
+// another program, or a run once the hold on the name lapsed, added a table of that name meanwhile.
 test(
-  "of a run writing a GeoPackage whole and one adding a table to it, the second to start is refused",
+  "a run is refused when its GeoPackage was given a table of the same name since it was planned",
+  { skip: !darwin },
+  async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-qgis-"))
+    try {
+      const at = (name: string) => path.join(directory, name)
+      const held = (tables: string[]) => mark({ layers: [["point"]], tables: [tables] })
+      const inspect = `if [ -e '${at("added")}' ]; then ${held(["Roads"])}; else ${held(["rivers"])}; fi`
+      const run = `touch '${at("ran")}'; ${mark({ type: "result", ok: true, outputs: {} })}`
+      const engine = await start(await fakeApp(directory, { python: fake(READY, run, mark(CATALOG), inspect) }))
+      await fs.writeFile(at("city.gpkg"), "")
+      try {
+        assert.equal((await engine.settled()).status, "ready")
+        const parameters = { INPUT: "in.geojson", OUTPUT: "ogr:dbname='city.gpkg' table=\"roads\"" }
+        const files = [at("in.geojson"), at("city.gpkg")]
+        const prepared = await engine.request({ algorithm: "native:buffer", parameters, files }, 10000, "qgis.prepare")
+        assert.ok(prepared.ok, JSON.stringify(prepared))
+        const planned = (prepared.result as { plan: { parameters: object } }).plan.parameters
+        await fs.writeFile(at("added"), "")
+        const refused = await engine.request({ algorithm: "native:buffer", parameters: planned })
+        assert.ok(!refused.ok && refused.error.code === "taken", JSON.stringify(refused))
+        await assert.rejects(fs.access(at("ran")))
+        await fs.rm(at("added"))
+        assert.ok((await engine.request({ algorithm: "native:buffer", parameters: planned })).ok)
+      } finally {
+        await engine.stop()
+      }
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  },
+)
+
+// Guards against a table a run added being lost with both runs told as done: another run, planned while the GeoPackage
+// was not there yet, writes the whole of it over, or makes it anew to add a table of its own.
+test(
+  "of two runs making one GeoPackage, whole or by adding a table to it, the second to start is refused",
   { skip: !darwin },
   async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-qgis-"))
@@ -157,9 +193,11 @@ test(
         }
         const whole = await plan("new.gpkg")
         const adding = await plan("ogr:dbname='new.gpkg' table=\"added\"")
+        const another = await plan("ogr:dbname='new.gpkg' table=\"another\"")
         for (const [first, second] of [
           [adding, whole],
           [whole, adding],
+          [adding, another],
         ]) {
           const running = engine.send({ algorithm: "native:buffer", parameters: first })
           await until(() => there("started"), 10000, "the first run")
@@ -168,6 +206,8 @@ test(
           await fs.rm(at("started"))
           assert.ok((await engine.response(running)).ok)
         }
+        // Run again, as the refusal says to, it gets the name it had.
+        assert.deepEqual(await plan("ogr:dbname='new.gpkg' table=\"another\""), another)
       } finally {
         await engine.stop()
       }

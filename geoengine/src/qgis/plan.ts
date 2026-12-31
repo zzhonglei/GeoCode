@@ -368,8 +368,8 @@ export const discard = async (found: readonly Slot[], before: ReadonlySet<string
 
 /**
  * The first output something is there for now, as numbering finds it: the run was numbered before the user was asked,
- * and another program may have saved there meanwhile. A table added to a GeoPackage is not looked for, which only QGIS
- * lists.
+ * and another program may have saved there meanwhile. A table added to a GeoPackage is left to `replaced`, as only QGIS
+ * lists what one holds.
  */
 export const taken = async (found: readonly Slot[]) => {
   for (const file of outputFiles(found)) if (await occupied(file, new Set())) return file
@@ -377,9 +377,30 @@ export const taken = async (found: readonly Slot[]) => {
   return undefined
 }
 
-/** The GeoPackage an output adds a table to while another run writes the whole of it, given the names those hold. */
-export const contested = (found: readonly Slot[], running: ReadonlySet<string>) =>
-  databases(found).find((slot) => running.has(slot.file.toLowerCase()))?.file
+/** The first of the tables outputs add that its GeoPackage has by now, which QGIS would replace, given what each holds. */
+export const replaced = (tables: readonly Slot[], held: Inspect.Inspection["tables"]) => {
+  const slot = tables.find((slot, index) =>
+    (held[index] ?? []).some((name) => name.toLowerCase() === tableOf(slot).name.toLowerCase()),
+  )
+  return slot && `${slot.file} (table ${tableOf(slot).name})`
+}
+
+/** The GeoPackages outputs add tables to that are not there yet. */
+export const unmade = async (found: readonly Slot[]) => {
+  const files = databases(found).map((slot) => slot.file)
+  const there = await Promise.all(files.map(exists))
+  return new Set(files.filter((_, index) => !there[index]))
+}
+
+/**
+ * The GeoPackage an output adds a table to while another run writes the whole of it, or adds one to it before it is
+ * there: QGIS, having found no file, makes a new one over the other run's. Given the names those runs hold and the
+ * GeoPackages not there yet.
+ */
+export const contested = (found: readonly Slot[], running: ReadonlySet<string>, unmade: ReadonlySet<string>) =>
+  databases(found).find(
+    ({ file }) => running.has(file.toLowerCase()) || (unmade.has(file) && holds(running, file.toLowerCase())),
+  )?.file
 
 /**
  * The first output another run is writing, given the names those hold: that run adds a table to the GeoPackage this one
