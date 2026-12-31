@@ -93,7 +93,10 @@ const Log: React.FC<{ lines: readonly Line[] }> = ({ lines }) => {
       {lines.map((line, index) => {
         const icon = line.icon ? ICONS[line.tone] : undefined;
         return (
-          <div key={index} className={cn('min-w-0 overflow-hidden text-ellipsis whitespace-pre', TONES[line.tone])}>
+          <div
+            key={index}
+            className={cn('min-w-0', line.wrap ? 'whitespace-pre-wrap break-all' : 'overflow-hidden text-ellipsis whitespace-pre', TONES[line.tone])}
+          >
             {icon ? <Icon name={icon} className="me-1.5 inline-block size-3.5 align-[-0.125rem]" /> : null}
             {line.text}
           </div>
