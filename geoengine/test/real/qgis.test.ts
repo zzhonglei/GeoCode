@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -299,10 +298,14 @@ for (const app of apps) {
           OUTPUT: output,
         },
       })
+      // Until GDAL has begun the file it builds the spatial index in, which a stopped run would leave behind too.
+      const beside = async () => (await fs.readdir(engine.directory)).filter((name) => name.startsWith("points.gpkg"))
       await until(
-        () => engine.sent.some((message) => message.type === "progress" && message.id === id) && existsSync(output),
+        async () =>
+          engine.sent.some((message) => message.type === "progress" && message.id === id) &&
+          (await beside()).some((name) => name.includes(".tmp_rtree_")),
         60000,
-        "progress and the output begun",
+        "progress and the output's index begun",
       )
       const task = engine.sent.findLast((message) => message.type === "task" && message.event === "start")
       engine.deliver({ type: "cancel", id })
@@ -311,8 +314,7 @@ for (const app of apps) {
       assert.ok(task?.type === "task")
       await until(() => !alive(task.pid), 5000, "QGIS to end")
       // Guards against a stopped run leaving its half-written GeoPackage, with its journals, to pass for a result.
-      const left = (await fs.readdir(engine.directory)).filter((name) => name.startsWith("points.gpkg"))
-      assert.deepEqual(left, [])
+      assert.deepEqual(await beside(), [])
     } finally {
       await engine.stop()
     }

@@ -8,6 +8,8 @@ export type Line = {
   readonly text: string;
   readonly tone: Tone;
   readonly icon: boolean;
+  /** Shown whole, over several rows where it must be. */
+  readonly wrap?: boolean;
 };
 
 /** The kernel's words for a tool it interrupted. */

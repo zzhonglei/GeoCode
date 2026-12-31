@@ -850,16 +850,18 @@ function execute(
           if (pending.stdout) line(pending.stdout, "stdout")
           if (pending.stderr) line(pending.stderr, "stderr")
           const details = { stderr, output: noise }
-          if (result.reason === "abort") {
-            // A stop can land after QGIS reported success, while it closes down; what it wrote is then whole.
-            if (!outcome?.ok) yield* Effect.promise(() => Plan.discard(slots, before))
-            return yield* new Engine.Failure({ code: "cancelled", message: "the run was cancelled", details })
-          }
+          // Even if it was stopped after that, while QGIS closed down: what it wrote is whole.
           if (outcome?.ok) {
             const outputs = (outcome.outputs ?? {}) as Record<string, unknown>
             return { ending: Plan.finished(result.durationMs, outputs) }
           }
           const left = yield* Effect.promise(() => Plan.discard(slots, before))
+          if (result.reason === "abort") {
+            // Read only when the app quits under the run: a stop of the user's the kernel answers itself, at once.
+            const ending = Plan.quit(result.durationMs, left)
+            const message = "the run was cancelled"
+            return yield* new Engine.Failure({ code: "cancelled", message, details: { ...details, ending } })
+          }
           if (!outcome) {
             const ending = result.signal ? `signal ${result.signal}` : `code ${result.code}`
             const message = `QGIS's Python exited with ${ending} before reporting a result`

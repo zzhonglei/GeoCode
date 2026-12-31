@@ -71,6 +71,8 @@ const endingLines = (outcome: string, ending: string): Line[] => {
         text: line.replace(/^- /, ''),
         tone: 'warning',
         icon: index === 0,
+        // Paths, whose end tells which file or table to look at.
+        wrap: true,
       }),
     ),
   ];

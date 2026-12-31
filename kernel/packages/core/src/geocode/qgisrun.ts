@@ -112,6 +112,17 @@ const decodeProgress = Schema.decodeUnknownExit(
 // As desktop/packages/ui/src/geocode/qgisRun.ts reads them.
 type Outcome = "finished" | "failed" | "timeout" | "stopped" | "crashed" | "refused"
 
+/** The failures in which GeoEngine says how the run ended. Cancelled is by the app's quitting: see `ran` for a user's. */
+const ENDED: Readonly<Record<string, Outcome | undefined>> = {
+  "algorithm-failed": "failed",
+  crashed: "crashed",
+  cancelled: "stopped",
+}
+
+/** An output that adds a table to a GeoPackage is told by its connection, which names the table, not by its file. */
+const addsTable = (output: Plan["outputs"][number]) =>
+  typeof output.value === "string" && output.value.startsWith("ogr:")
+
 interface Message {
   readonly level: string
   readonly text: string
@@ -298,7 +309,7 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
       if (ran === "quiet" || ran === "stopped") {
         const kept = plan.outputs.flatMap((output) => {
           if (output.folder) return begun ? output.files.map((folder) => `- ${folder}`) : []
-          return typeof output.value === "string" && output.value.startsWith("ogr:") ? [`- ${output.value}`] : []
+          return addsTable(output) ? [`- ${output.value}`] : []
         })
         const why = ran === "quiet" ? `, with no message from QGIS for the last ${limit()} s` : " by the user"
         return answer(
@@ -319,13 +330,14 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
       const failure = Exit.findErrorOption(ran)
       if (failure._tag === "None") return yield* Effect.failCause(ran.cause)
       const ending = decodeEnding(failure.value.details)
-      if ((failure.value.code === "algorithm-failed" || failure.value.code === "crashed") && Exit.isSuccess(ending)) {
-        return answer(failure.value.code === "crashed" ? "crashed" : "failed", ending.value.ending)
-      }
+      const outcome = ENDED[failure.value.code]
+      if (outcome && Exit.isSuccess(ending)) return answer(outcome, ending.value.ending)
       if (!begun) return yield* failed(failure.value)
-      // GeoEngine ended under the run, as when the app quits: what became of its outputs nobody can tell.
+      // GeoEngine ended under the run: what became of its outputs nobody can tell.
       yield* Effect.logWarning("qgisrun lost its run", { code: failure.value.code, message: failure.value.message })
-      const outputs = plan.outputs.flatMap((output) => (output.files.length ? output.files : [String(output.value)]))
+      const outputs = plan.outputs.flatMap((output) =>
+        output.files.length && !addsTable(output) ? output.files : [String(output.value)],
+      )
       return answer(
         "crashed",
         [GeoEngine.UNAVAILABLE, "These outputs may be incomplete:", ...outputs.map((output) => `- ${output}`)].join(

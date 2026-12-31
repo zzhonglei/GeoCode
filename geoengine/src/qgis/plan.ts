@@ -331,12 +331,20 @@ export const discard = async (found: readonly Slot[], before: ReadonlySet<string
   const files = outputFiles(found)
   const folders = outputFolders(found)
   const tables = databases(found)
-  // One that cannot be removed is reported as still there.
+  // GDAL builds a large layer's spatial index in a file of its own beside the GeoPackage, there until it is whole.
+  const indexes = await Promise.all(
+    files.map(async (file) => {
+      const beside = await entries(path.dirname(file)).catch(() => [])
+      return beside.filter((entry) => entry.startsWith(`${file}.tmp_rtree_`))
+    }),
+  )
+  // One that cannot be removed is reported as still there. Tried again for half a second: Windows lets go of a file
+  // only a moment after the process that had it open has ended.
+  const removal = { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }
   await Promise.all(
-    files
-      .flatMap(made)
+    [...files.flatMap(made), ...indexes.flat()]
       .filter((file) => !before.has(file))
-      .map((file) => fsp.rm(file, { recursive: true, force: true }).catch(() => {})),
+      .map((file) => fsp.rm(file, removal).catch(() => {})),
   )
   // Only an empty folder can be removed so, whoever writes into it at that moment.
   await Promise.all(folders.filter((folder) => !before.has(folder)).map((folder) => fsp.rmdir(folder).catch(() => {})))
@@ -442,6 +450,9 @@ export const named = (algorithm: Catalog.Algorithm, error: string) =>
 
 export const crashed = (ms: number, left: readonly string[]) =>
   [`QGIS exited unexpectedly after ${seconds(ms)}.`, ...incomplete(left)].join("\n")
+
+export const quit = (ms: number, left: readonly string[]) =>
+  [`Stopped after ${seconds(ms)} because GeoCode quit.`, ...incomplete(left)].join("\n")
 
 /**
  * As the kernel writes the durations of its own answers (kernel/packages/core/src/geocode/answer.ts) and the interface

@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from osgeo import gdal
 
+from geocodekit import _opening
 from geocodekit.preview import _describe, _pyramid, _raster, _source
 
 THREADS = 4
@@ -256,9 +257,11 @@ def main():
         def cancelled():
             return number in unwanted
 
+        wal = None
         try:
             if cancelled():
                 raise _source.Cancelled()
+            wal = _opening.wal_reader(opening["path"])
             if request["do"] == "describe":
                 write({"id": number, "result": reader.describe(cancelled)})
             elif request["do"] == "tile":
@@ -287,6 +290,8 @@ def main():
             traceback.print_exc()
             write({"id": number, "error": {"code": "failed", "message": "%s: %s" % (type(error).__name__, error)}})
         finally:
+            if wal is not None:
+                wal.close()
             asked.discard(number)
             unwanted.discard(number)
 

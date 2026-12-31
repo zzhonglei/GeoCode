@@ -19,3 +19,22 @@ def untouched(target, flags, file=None, drivers=None):
     if driver == "GPKG" and not os.path.exists(file + "-wal"):
         return ["IMMUTABLE=YES"]
     return []
+
+
+def wal_reader(path):
+    """A connection that keeps the -wal beside a GeoPackage as it is while the file is read: hold it until every
+    dataset of the file is closed. None where there is none. GDAL, closing even a dataset opened read-only, merges the
+    -wal into the file unless another connection reads it; one a crashed program left can belong to a file replaced
+    since, and merging it ruins the new one."""
+    if not os.path.exists(path + "-wal"):
+        return None
+    import sqlite3
+    from pathlib import Path
+
+    try:
+        reader = sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)
+        reader.execute("SELECT 1 FROM sqlite_master").fetchone()
+        return reader
+    # As in a folder that cannot be written, where GDAL cannot merge it either.
+    except sqlite3.OperationalError:
+        return None
