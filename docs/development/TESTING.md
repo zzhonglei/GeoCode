@@ -29,7 +29,7 @@ node scripts/test.mjs --list changed     # 只列出要运行什么以及原因,
 |---|---|---|
 | `kernel` | 内核各包中 GeoCode 的测试:GeoCode 自己的测试文件整份运行,上游测试文件中只运行名称含 `GeoCode:` 的用例 | 无 |
 | `ui`、`web`、`electron` | 桌面端这三个包 `geocode/` 目录下的测试 | 无 |
-| `geoengine` | GeoEngine 的单元测试;`geoengine/<能力域>` 只运行 `engine`(引擎本身)、`python`、`qgis`、`gee`、`osm`、`preview`、`geodata`、`basemap` 或 `browser` 目录下的测试 | `PATH` 中的 `python3`(Windows 上是 `python`),没有时相关的用例跳过 |
+| `geoengine` | GeoEngine 的单元测试;`geoengine/<能力域>` 只运行 `engine`(引擎本身)、`python`、`qgis`、`gee`、`osm`、`preview`、`geodata`、`basemap` 或 `browser` 目录下的测试 | `PATH` 中的 `python3`(Windows 上是 `python`),没有时相关的用例跳过,在 GitHub 上则失败 |
 | `qgis` | 在本机的每一套 QGIS 上运行 | macOS 上的 QGIS |
 | `gee` | 在真实的 Earth Engine 上运行 | `GEOENGINE_GEE_PROJECT=<项目 ID>`、已登录 Earth Engine、装好的内置环境 |
 | `osm` | 在装好的内置环境上运行 OSM 下载,服务是本机的假服务 | 装好的内置环境 |
@@ -150,7 +150,7 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另外检查 GE
 
 真实软件的套件、打包版的检查与写入检测不在其中,因为运行器上没有 QGIS、Earth Engine 的账号和装好的内置环境。这些检查按 `CONVENTIONS.md` 第 5.2 节,由维护者在本机补充运行。
 
-四个任务都通过,PR 才能合并。套件没有运行(退出码 3)也算失败,因为这些套件在运行器上本应全部运行。检查通过也不等于在 Windows 上验证过:GeoEngine 中以 shell 脚本模拟外部程序的测试在 Windows 上会跳过(第 6 节),执行外部程序的那部分在 Windows 上仍然没有测试。
+四个任务都通过,PR 才能合并。套件没有运行(退出码 3)也算失败,因为这些套件在运行器上本应全部运行。检查通过也不等于在 Windows 上验证过:GeoEngine 中以 shell 脚本模拟外部程序的测试在 Windows 上会跳过(第 6 节),内置环境的安装与 QGIS 的运行在 Windows 上仍然没有测试。
 
 在 GitHub 的 Actions 页面手动运行时,可以只选一个平台,只运行指定的测试,写法与 `scripts/test.mjs` 的参数相同,这时不做类型检查与 lint。在 macOS 上无法测试的改动,可以这样在 Windows 上反复运行一个测试文件:
 

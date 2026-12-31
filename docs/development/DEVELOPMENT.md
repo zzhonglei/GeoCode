@@ -159,7 +159,7 @@ GeoCode 有自己的版本号,与两个上游的版本号无关:它只写在 `de
 
 | 部分 | 命令 |
 |---|---|
-| `kernel/` | 在包目录中运行 `bun run typecheck`,整棵树则在 `kernel/` 中运行 `bun turbo typecheck`;格式化使用 `kernel/node_modules/.bin/prettier`,不用 `bunx prettier`,因为它会拉取别的版本 |
+| `kernel/` | 在包目录中运行 `bun run typecheck`,整棵树则在 `kernel/` 中运行 `bun turbo typecheck`;没有 lint,因为上游的 lint 依赖没有导入的脚本;格式化使用 `kernel/node_modules/.bin/prettier`,不用 `bunx prettier`,因为它会拉取别的版本 |
 | `desktop/` | 在 `desktop/` 中运行 `bun run type-check` 与 `bun run lint`,再在仓库根目录运行 `node scripts/own-anti-slop.mjs`。主进程的 JS 只检查语法,不做类型检查 |
 | `geoengine/` | 在 `geoengine/` 中运行 `bun run typecheck` 与 `bun run lint`;格式化使用它自己目录下的 prettier |
 
