@@ -25,12 +25,16 @@ export const alive = (pid: number) => {
   }
 }
 
-/** A real interpreter of this computer's, to stand in for GeoCode's own; none skips the tests that need one. */
+/**
+ * A real interpreter of this computer's, to stand in for GeoCode's own. Without one the tests that need it are skipped,
+ * but on GitHub fail: its checks would pass with a third of GeoEngine's tests not run.
+ */
 export const python3 = (() => {
   const name = process.platform === "win32" ? "python" : "python3"
   try {
     return execFileSync(name, ["-c", "import sys; print(sys.executable)"], { encoding: "utf-8" }).trim() || undefined
-  } catch {
+  } catch (error) {
+    if (process.env.CI) throw error
     return
   }
 })()
