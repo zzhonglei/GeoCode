@@ -222,7 +222,10 @@ describe("OSM searches", { concurrency: 4 }, () => {
     { skip: !python3 },
     async () => {
       const services = await serve({ nominatim, photon, wikidata, overpass })
-      const engine = await start(python3!, services.services)
+      // Getting ready to ask takes long, as it does on Windows: that comes before a request's turn, not after it.
+      const slow =
+        "import time, urllib.request as r; r.build_opener = lambda b=r.build_opener, wait=time.sleep: wait(1) or b()"
+      const engine = await start(python3!, services.services, {}, [slow])
       try {
         // Two searches at once, each asking Nominatim twice: the services' limits count the app's calls together.
         const calls = [engine.send("search", { name: "國立臺北大學" }), engine.send("search", { name: "臺北大學" })]

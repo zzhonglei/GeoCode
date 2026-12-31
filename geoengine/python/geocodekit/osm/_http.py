@@ -122,6 +122,9 @@ def start(request):
     pause = request["pause"]
     held = request["held"]
     held_pause = request["heldPause"]
+    # Else the first request makes it, after taking its turn at Nominatim: on Windows that can take so long that the next
+    # call's request arrives within a second of it.
+    urllib.request.install_opener(urllib.request.build_opener())
     _sticky = request["overpass"] % len(services["overpass"])
     _steady = time.monotonic()
     for index, left in enumerate(request["paused"]):

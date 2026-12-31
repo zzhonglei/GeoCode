@@ -158,10 +158,18 @@ export const serve = async (handlers: Handlers) => {
 process.env.NO_PROXY = process.env.no_proxy = "127.0.0.1,localhost"
 
 /** An engine with the OSM module asking the fake services, run by `python`, or by an interpreter that is not there. */
-export const start = async (python: string | undefined, services: Osm.Services, timing: Partial<Osm.Timing> = {}) => {
+/** `startup`: a line of Python its interpreter runs as it starts. */
+export const start = async (
+  python: string | undefined,
+  services: Osm.Services,
+  timing: Partial<Osm.Timing> = {},
+  startup: readonly string[] = [],
+) => {
   const engine = await engineStart("osm", async (directory) => [
     pythonReady(
-      python ? await pythonWith(path.join(directory, "python"), python, [SOURCE]) : path.join(directory, "no-python"),
+      python
+        ? await pythonWith(path.join(directory, "python"), python, [SOURCE, ...startup])
+        : path.join(directory, "no-python"),
       "3.13",
     ),
     Osm.capability(path.join(directory, "locks"), services, { ...Osm.TIMING, ...timing }),
