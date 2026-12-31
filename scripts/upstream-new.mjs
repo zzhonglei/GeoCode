@@ -27,10 +27,10 @@ const LISTS = {
       ],
     },
     {
-      title: 'Settings search items',
-      what: 'One of a closed feature goes in CLOSED_SEARCH_ITEMS (ui/src/geocode/settings.ts).',
-      within: /^packages\/ui\/src\/lib\/settings\/search/,
-      find: [/^id: ['"]/, /\bid: ['"][\w.-]+['"]/],
+      title: 'Settings search items and keywords',
+      what: 'One of a closed feature goes in CLOSED_SEARCH_ITEMS or CLOSED_KEYWORDS (ui/src/geocode/settings.ts).',
+      within: /^packages\/ui\/src\/lib\/settings\/(search|metadata)/,
+      find: [/\bid: ['"][\w.-]+['"]/, /\bkeywords: \[/],
     },
     {
       title: 'Sentences that name upstream',
