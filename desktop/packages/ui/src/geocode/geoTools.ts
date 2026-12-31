@@ -362,6 +362,9 @@ export const excerptOf = (script: string) => {
   return { shown: lines.slice(0, end).join('\n'), rest: lines.length - end };
 };
 
+/** A finished download that wrote its file; one refused as too large, or that got nothing, names none. */
+const downloaded = z.object({ result: z.object({ path: z.string() }) });
+
 /**
  * What a settled turn's folded activity says its finished geo calls did, a phrase each kind; runs are counted, as the
  * status over the composer counts them.
@@ -374,6 +377,7 @@ export const geoActivity = (messages: readonly ChatMessageEntry[], locale: Local
       if (part.type !== 'tool' || part.state.status !== 'completed') continue;
       // A refused qgisrun ran nothing. Read here, not with qgisRun.ts, which imports this file.
       if (part.tool === 'qgisrun' && part.state.metadata?.outcome === 'refused') continue;
+      if ((part.tool === 'osmgetobjects' || part.tool === 'osmgetfeatures') && !downloaded.safeParse(part.state.metadata).success) continue;
       // Each call once, keyed as upstream's summary keys it.
       const key = `${message.info.id}:${part.callID || part.id}`;
       if (seen.has(key)) continue;
