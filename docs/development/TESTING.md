@@ -39,7 +39,7 @@ node scripts/test.mjs --list changed     # 只列出要运行什么以及原因,
 | `geodata` | 在装好的内置环境上运行 `readgeodata` 的读取,读取测试自己生成的数据 | 装好的内置环境 |
 | `scripts` | `scripts/` 下各脚本自己的测试,以及 GeoCode 改过的上游 lint 规则的测试 | 无(写入检测的测试只在 macOS 上运行) |
 
-GeoEngine 的单元测试中,有一部分验证暂停、重试、每秒一次请求这类与时间有关的行为,会真实地等待这些时间。为了不让等待累加,运行器同时运行四个测试文件,OSM 的用例在文件之内也同时运行,所以各用例使用自己的假服务、引擎与临时目录,互不共用。只有 `runtime.test.ts` 单独运行,因为它靠几分之一秒的差别分辨空闲与忙碌的进程。
+GeoEngine 的单元测试会同时运行,所以各用例使用自己的假服务、引擎与临时目录,互不共用。
 
 测试要放在运行器能找到的位置:
 
@@ -127,7 +127,7 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另外检查 GE
 
 ### 等待与时间
 
-产品代码中没有为测试缩短等待的开关,所以测试中需要等待时,要等待代码给出的 promise 或事件,或者使用测试框架的假时钟;验证与时间本身相关的行为(如 GeoEngine 的暂停与重试)时,则真实地等待。OSM 的时限是一个例外:`geoengine/src/osm/index.ts` 的 `TIMING` 作为参数传入,测试传入较短的值,否则一个用例就要等上几分钟。`desktop/` 中 GeoCode 的测试不做真实的等待,由 `own-anti-slop.mjs` 检查。
+产品代码中没有为测试缩短等待的开关,所以测试中需要等待时,要等待代码给出的 promise 或事件,或者使用测试框架的假时钟;验证与时间本身相关的行为(如 GeoEngine 的暂停与重试)时,则真实地等待。只有 OSM 的时限长达几分钟,作为参数传入(`geoengine/src/osm/index.ts` 的 `TIMING`)。`desktop/` 中 GeoCode 的测试不做真实的等待,由 `own-anti-slop.mjs` 检查。
 
 测试中同步写入的「迟到」输出其实并不迟,要先 `await` 一轮 `setImmediate` 再写入;两条管道之间没有先后顺序,`geoengine/` 的测试中跨管道的顺序依靠 `sleep` 拉开。等待某个状态出现时,要从发出请求之前记下的位置往后查找,而不是只看最后一个状态,因为 CI 的机器速度快,状态可能在请求得到答复之前就已经走完了。
 
@@ -147,8 +147,8 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另外检查 GE
 
 每个 PR(草稿除外)以及每次推送到 `main`,GitHub 都会在 macOS 与 Windows 上各运行一遍 `.github/workflows/ci.yml`,这两个平台都是 GeoCode 发布的平台。每个平台有两个同时进行的任务:
 
-- `check`:安装三个目录的依赖,运行类型检查、lint、`own-anti-slop.mjs`,以及 `kernel`、`ui`、`web`、`electron`、`scripts` 五个套件。其中一项失败时,后面的照样运行,一次就能看到全部问题。
-- `geoengine`:只安装 `geoengine/` 的依赖,运行它的单元测试。这些测试会真实地等待时间(第 3 节),所以单独成为一个任务,其余的检查不必排在它后面。
+- `check`:安装三个目录的依赖,运行类型检查、lint、`own-anti-slop.mjs`,以及 `kernel`、`ui`、`web`、`electron`、`scripts` 五个套件。
+- `geoengine`:只安装 `geoengine/` 的依赖,运行它的单元测试。这些测试会真实地等待时间(第 9 节),所以单独成为一个任务,其余的检查不必排在它后面。
 
 只改了文档的推送不会触发检查,因为这样的改动 `changed` 也不会挑选任何套件(第 2 节),`docs/PATHS.md` 除外。PR 则不论改了什么都会运行检查。
 

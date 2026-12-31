@@ -163,7 +163,7 @@ GeoCode 有自己的版本号,与两个上游的版本号无关:它只写在 `de
 | `desktop/` | 在 `desktop/` 中运行 `bun run type-check` 与 `bun run lint`,再在仓库根目录运行 `node scripts/own-anti-slop.mjs`。主进程的 JS 只检查语法,不做类型检查 |
 | `geoengine/` | 在 `geoengine/` 中运行 `bun run typecheck` 与 `bun run lint`;格式化使用它自己目录下的 prettier |
 
-`own-anti-slop.mjs` 只检查 `desktop/` 中 GeoCode 自己的文件,也就是原味分支 `chamber-upstream` 上没有的文件,尚未加入 git 的文件也包括在内。对上游文件打的补丁不在检查范围内,交给审查:上游的文件本身并不完全遵守这套规则,而上游文件又不做无关的清理,检查它们只会报出无法修改的问题。脚本要求 `desktop/` 已安装依赖、本地有 `chamber-upstream` 分支,缺少时拒绝运行(退出码 2);克隆或 fork 来的仓库没有这个本地分支,需要先取得一份:`git fetch https://github.com/zzhonglei/GeoCode.git chamber-upstream:chamber-upstream`。确实需要保留的违规,写进脚本的例外清单,并注明原因与处数。`geoengine/` 的 lint 只检查错误,不检查写法;`kernel/` 只有类型检查。
+`own-anti-slop.mjs` 只检查 `desktop/` 中 GeoCode 自己的文件,也就是原味分支 `chamber-upstream` 上没有的文件,尚未加入 git 的文件也包括在内。对上游文件打的补丁不在检查范围内,交给审查:上游的文件本身并不完全遵守这套规则,而上游文件又不做无关的清理,检查它们只会报出无法修改的问题。脚本要求 `desktop/` 已安装依赖、本地有 `chamber-upstream` 分支,缺少时拒绝运行(退出码 2);克隆或 fork 来的仓库没有这个本地分支,需要先取得一份:`git fetch https://github.com/zzhonglei/GeoCode.git chamber-upstream:chamber-upstream`。确实需要保留的违规,写进脚本的例外清单,并注明原因与处数。`kernel/` 与 `geoengine/` 没有对应的检查。
 
 `node scripts/dead-code.mjs <文件…>` 列出文件中没有被调用的函数与默认导入,可以在改完代码后作为参考。它只分析单个文件,所以导出给其他文件使用的函数也会被报出,具名导入则不检查。
 
