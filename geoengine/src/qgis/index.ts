@@ -472,7 +472,7 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       const tables = new Map(survey.tables.map((slot, index) => [slot.file, inspection.tables[index] ?? null]))
       const numbered = yield* numbering.withPermit(
         Effect.gen(function* () {
-          const numbered = yield* Effect.promise(() => Plan.number(slots, tables, reserved()))
+          const numbered = yield* seen(() => Plan.number(slots, tables, reserved()))
           for (const key of numbered.claimed) reservations.set(key, Date.now() + RESERVATION_MS)
           return numbered
         }),
@@ -494,6 +494,19 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       if (located.kind === "refused") {
         return yield* new Engine.Failure({ code: "invalid-params", message: located.text })
       }
+      // Else what it adds is lost with the other's file, written over, or removed if that run fails.
+      const running = new Set(
+        [...reservations].flatMap(([key, lapses]) => (lapses === Number.POSITIVE_INFINITY ? [key] : [])),
+      )
+      const contested = Plan.contested(located.slots, running)
+      if (contested !== undefined) {
+        return yield* new Engine.Failure({ code: "taken", message: Plan.beingWritten(contested) })
+      }
+      // Asked before it holds its names: refused after, it would let go of the other run's.
+      const overtaken = Plan.overtaken(located.slots, running)
+      if (overtaken !== undefined) {
+        return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(overtaken) })
+      }
       // The names it holds are kept while it runs, however long, and let go however it ends, refused here included.
       const claims = Plan.claims(located.slots)
       for (const key of claims) reservations.set(key, Number.POSITIVE_INFINITY)
@@ -503,10 +516,10 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         if (cwd !== undefined && !(yield* Effect.promise(() => isDirectory(cwd)))) {
           return yield* new Engine.Failure({ code: "invalid-params", message: `${cwd} is not a directory` })
         }
-        const over = yield* Effect.promise(() => Plan.taken(located.slots))
+        const over = yield* seen(() => Plan.taken(located.slots))
         if (over !== undefined) return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(over) })
         // What is there before it runs, which a run that does not finish leaves alone; asked before folders are made.
-        const before = yield* Effect.promise(() => Plan.present(located.slots))
+        const before = yield* seen(() => Plan.present(located.slots))
         yield* Effect.promise(() => Plan.folders(located.slots))
         return yield* execute(runtime, current, params, located.algorithm, located.slots, before, context)
       }).pipe(
@@ -853,6 +866,17 @@ function execute(
         }),
       ),
     )
+}
+
+/** Looks at where a run writes: a place that cannot be looked at refuses the run. */
+function seen<A>(look: () => Promise<A>) {
+  return Effect.tryPromise({ try: look, catch: (error) => error }).pipe(
+    Effect.catch((error) =>
+      error instanceof Plan.Unseen
+        ? Effect.fail(new Engine.Failure({ code: "unseen", message: error.message, details: String(error.cause) }))
+        : Effect.die(error),
+    ),
+  )
 }
 
 function tail(text: string) {

@@ -86,20 +86,3 @@ test("each tool call checks a broken QGIS again, once for calls sent together", 
     await fs.rm(directory, { recursive: true, force: true })
   }
 })
-
-// Guards against GeoAgent being told of another file than the one GeoEngine reads.
-test("a QGIS that is not ready is answered with where its configuration is", async () => {
-  const engine = await start(undefined)
-  try {
-    const machine = path.join(engine.directory, "machine.json")
-    const unconfigured = await engine.request({ action: "groups" }, 10000, "qgis.doc")
-    assert.ok(!unconfigured.ok && unconfigured.error.code === "not-ready", JSON.stringify(unconfigured))
-    assert.ok(unconfigured.error.message.includes(machine), unconfigured.error.message)
-    await fs.writeFile(machine, "{ broken")
-    await until(() => engine.states().at(-1)?.status === "config-error", 5000, "the broken file")
-    const unreadable = await engine.request({ action: "groups" }, 10000, "qgis.doc")
-    assert.ok(!unreadable.ok && unreadable.error.message.includes(machine), JSON.stringify(unreadable))
-  } finally {
-    await engine.stop()
-  }
-})

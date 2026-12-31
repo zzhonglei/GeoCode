@@ -1,7 +1,6 @@
 export * as GeeRunTool from "./geerun.js"
 
 import { ToolFailure } from "@opencode/ai/effect"
-import type { Context } from "@opencode/plugin/effect/plugin"
 import { Identifier } from "@opencode/schema/identifier"
 import type { Tool } from "@opencode/schema/tool"
 import { Deferred, Effect, Exit, Schema } from "effect"
@@ -24,13 +23,6 @@ export const name = "geerun"
 export const description = DESCRIPTION
 
 export const Input = Schema.Struct({
-  task: Schema.optionalKey(Schema.String).annotate({
-    description: 'ID of an existing task to continue. Use this or "new_task", not both.',
-  }),
-  new_task: Schema.optionalKey(Schema.String).annotate({
-    description:
-      'ID of a new task to create, from its purpose and today\'s date, such as taipei-ndvi-20261008 (letters, digits, "_" or "-", at most 30). Use this or "task", not both.',
-  }),
   script: Schema.optionalKey(Schema.String).annotate({
     description: 'Python code to run. Use this or "path", not both.',
   }),
@@ -43,15 +35,9 @@ export const Input = Schema.Struct({
   }),
   background: Schema.optionalKey(Schema.Boolean).annotate({
     description:
-      "Run the script in the background and return once it starts, for scripts that take minutes, such as an export or a year of images. You will be notified with its answer when it ends. DO NOT sleep or poll for it.",
+      "Run the script in the background and return once it starts, for scripts that take minutes, such as one that saves an asset. You will be notified with its answer when it ends. DO NOT sleep or poll for it.",
   }),
 })
-
-/**
- * Earth Engine's rule for asset names, shortened as GeoEngine's is: an export's description names task and asset. The
- * same rule is NAME in geoengine/src/gee/library.ts, and NAME and LABEL in geoengine/python/geocodekit/gee/_run.py.
- */
-const TASK_NAME = /^[A-Za-z0-9_-]{1,30}$/
 
 const Asset = Schema.Struct({
   name: Schema.String,
@@ -62,14 +48,15 @@ const Asset = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
 })
 
+/** What the project has saved, as GeoEngine read it before the script began. */
 const Space = Schema.Struct({
   assets: Schema.Array(Asset),
   /** Assets beyond those listed. */
   more: Schema.Number,
-  others: Schema.Array(Schema.Struct({ name: Schema.String, assets: Schema.Number, updated: Schema.String })),
-  /** Other tasks in all. */
-  tasks: Schema.Number,
 })
+
+/** What was saved to the project while the run went on, as GeoEngine read it once the script ended. */
+const Saved = Schema.Array(Schema.Struct({ name: Schema.String, type: Schema.String }))
 
 const Ran = Schema.Struct({
   outcome: Schema.Literals(["finished", "failed", "crashed", "idle"]),
@@ -77,15 +64,19 @@ const Ran = Schema.Struct({
   truncated: Schema.Boolean,
   durationMs: Schema.Number,
   python: Schema.Struct({ version: Schema.String }),
-  /** Missing when the run ended before the task was read; read on its own, so a bad one loses only the header. */
+  /**
+   * Missing when the run ended before the project's assets were read; read on its own, so a bad one loses only the
+   * header.
+   */
   space: Schema.optionalKey(Schema.Unknown),
+  /** Missing when nothing was saved meanwhile; read on its own, so a bad one loses only the list. */
+  saved: Schema.optionalKey(Schema.Unknown),
   exit: Schema.optionalKey(Schema.String),
   idleSeconds: Schema.optionalKey(Schema.Number),
 })
 const decodeRan = Schema.decodeUnknownExit(Ran)
 const decodeSpace = Schema.decodeUnknownExit(Space)
-const decodeStarted = Schema.decodeUnknownExit(Schema.Array(Schema.String))
-const decodeMissing = Schema.decodeUnknownExit(Schema.Struct({ latest: Schema.Array(Schema.String) }))
+const decodeSaved = Schema.decodeUnknownExit(Saved)
 
 /** What GeoAgent reads when the script did not run; an environment that is not ready comes with what to do about it. */
 const failureMessage = (failure: GeoEngine.Failure) => {
@@ -96,16 +87,6 @@ const failureMessage = (failure: GeoEngine.Failure) => {
   // Its error is for the log, as an initialization's is.
   if (failure.code === "space-failed")
     return "GeoCode could not read its folder of Earth Engine assets, so the script did not run."
-  if (failure.code === "task-taken")
-    return `${failure.message}, so the script did not run. Continue it with "task", or give "new_task" another ID.`
-  if (failure.code === "task-missing") {
-    const found = decodeMissing(failure.details)
-    const latest = Exit.isSuccess(found) && found.value.latest.length ? found.value.latest : undefined
-    const others = latest ? `the latest tasks are ${latest.join(", ")}` : "there are no tasks yet"
-    return `${failure.message}, so the script did not run; ${others}. Start a task with "new_task", or check the ID.`
-  }
-  if (failure.code === "task-busy")
-    return `${failure.message}, perhaps in another conversation, so the script did not run. Run it again after that call ends.`
   return "Google Earth Engine is not available right now; restarting GeoCode may fix it."
 }
 
@@ -123,10 +104,13 @@ const minute = (time: string) => {
 
 const flat = (text: string) => text.replace(/\s+/g, " ").trim()
 
-/** One asset of the task, with what GeoCode wrote of it when it was saved. */
+/** An asset's type as the answer names it: "image collection" for IMAGE_COLLECTION. */
+const kind = (type: string) => type.toLowerCase().replace("_", " ")
+
+/** One asset of the project, with what GeoCode wrote of it when it was saved. */
 const assetLine = (asset: typeof Asset.Type) => {
   const facts = [
-    asset.type.toLowerCase().replace("_", " "),
+    kind(asset.type),
     asset.bands?.length ? `bands ${asset.bands.map(flat).join(", ")}` : "",
     asset.saved ? `saved ${minute(asset.saved)}` : "",
   ].filter(Boolean)
@@ -137,49 +121,46 @@ const assetLine = (asset: typeof Asset.Type) => {
 const pythonLine = (python: (typeof Ran.Type)["python"]) => `Python ${python.version}.`
 
 /** What the answer starts with, within the header's share of the kernel's bounds. */
-const header = (python: string, task: { readonly name: string; readonly new: boolean }, space: typeof Space.Type) => {
+const header = (python: string, space: typeof Space.Type) => {
   const held = space.assets.length + space.more
-  const opening = task.new
-    ? `Task ${task.name} (new): nothing saved yet.`
-    : `Task ${task.name}: ${held ? plural(held, "asset") : "nothing saved yet"}.`
-  const counted = space.tasks > space.others.length ? ` (${space.tasks} in all, the latest ${space.others.length})` : ""
-  const others = space.others.length
-    ? [
-        `Other tasks in GeoCode${counted}:`,
-        ...space.others.map(
-          (other) => `- ${other.name} (${plural(other.assets, "asset")}, updated ${minute(other.updated)})`,
-        ),
-      ]
-    : []
-  const assets = fitting(space.assets.map(assetLine), [python, opening, ...others])
-  const hidden = space.more + space.assets.length - assets.length
-  return [python, opening, ...assets, ...(hidden ? [`- and ${plural(hidden, "more asset")}`] : []), ...others].join(
-    "\n",
-  )
+  if (!held) return [python, "Assets saved in this project: none yet."].join("\n")
+  const opening = `Assets saved in this project (${held}):`
+  const assets = fitting(space.assets.map(assetLine), [python, opening])
+  const hidden = held - assets.length
+  return [python, opening, ...assets, ...(hidden ? [`- and ${plural(hidden, "more asset")}`] : [])].join("\n")
 }
 
 /** The header from what GeoEngine read before the script began. */
-const headerOf = (
-  python: (typeof Ran.Type)["python"],
-  task: { readonly name: string; readonly new: boolean },
-  raw: unknown,
-) =>
+const headerOf = (python: (typeof Ran.Type)["python"], raw: unknown) =>
   Effect.gen(function* () {
     if (raw === undefined) return pythonLine(python)
     const space = decodeSpace(raw)
-    if (Exit.isSuccess(space)) return header(pythonLine(python), task, space.value)
+    if (Exit.isSuccess(space)) return header(pythonLine(python), space.value)
     yield* Effect.logWarning("geerun header unreadable", { cause: space.cause })
     return pythonLine(python)
+  })
+
+/**
+ * What was saved while the run went on, for the end of the answer; nothing when nothing was. "During", not "by": a
+ * save another run of the project put in the background may end meanwhile, and the folder does not tell whose it is.
+ */
+const savedOf = (raw: unknown) =>
+  Effect.gen(function* () {
+    if (raw === undefined) return []
+    const saved = decodeSaved(raw)
+    if (Exit.isFailure(saved)) {
+      yield* Effect.logWarning("geerun saved assets unreadable", { cause: saved.cause })
+      return []
+    }
+    if (!saved.value.length) return []
+    return ["Assets saved during this run:", ...saved.value.map((asset) => `- ${asset.name} (${kind(asset.type)})`)]
   })
 
 /** The most of the kernel's bounds on an answer the header takes, leaving the rest to what the script printed. */
 const HEADER_LINES = 200
 const HEADER_BYTES = ToolOutput.MAX_BYTES / 2
 
-/**
- * The asset lines that fit beside the header's other lines, which GeoEngine keeps short: the other tasks matter more
- * than the last of a long list of assets.
- */
+/** The asset lines that fit beside the header's other lines. */
 const fitting = (lines: readonly string[], others: readonly string[]) => {
   const size = (line: string) => Buffer.byteLength(line, "utf-8") + 1
   // Room kept for the line counting the assets left out.
@@ -230,8 +211,8 @@ const Status = Schema.Struct({
 type Status = typeof Status.Type
 
 /**
- * `begun`: the script itself began, past the lock and the task's checks. `waiting`: how long the oldest request has
- * waited for Earth Engine.
+ * `begun`: the script itself began, past initializing Earth Engine and reading the project's assets. `waiting`: how
+ * long the oldest request has waited for Earth Engine.
  */
 const decodeProgress = Schema.decodeUnknownExit(
   Schema.Union([
@@ -264,13 +245,13 @@ const WAIT_SHOWN_MS = 1000
 
 type Recovery = Extract<Job.Recovery, { kind: "geerun" }>
 
-const backgroundAnswer = (task: string) =>
-  `Task ${task} is running in the background. When the run ends, you will be notified with what the script printed and how it ended, and resumed. DO NOT sleep, poll, or run task ${task} again before then; if nothing else is left to do, end your response.`
+const BACKGROUND =
+  "The script is running in the background. When it ends, you will be notified with what it printed and how it ended, and resumed. DO NOT sleep, poll, or run it again before then; other geerun calls can run meanwhile. If nothing else is left to do, end your response."
 
 const RESTARTED =
-  "The run was stopped because GeoCode restarted. Assets its exports already saved, or still save, stay in the task."
+  "The run was stopped because GeoCode restarted. Assets its exports already saved, or still save, stay in the project."
 
-export const STOPPED = "The user stopped the run. Assets its exports already saved, or still save, stay in the task."
+export const STOPPED = "The user stopped the run. Assets its exports already saved, or still save, stay in the project."
 
 /**
  * What the script printed, kept as a finished run's answer keeps it, then the stop. A background command's stop gives
@@ -310,12 +291,9 @@ export const notification = (
   description: recovery.description,
   // As upstream's background work reports, which the base prompt describes. The interface rebuilds this opening tag
   // from the fields below to take the answer out: change it there too.
-  text: BackgroundResult.render(
-    `kind="geerun" task="${recovery.task}" state="${state}" description="${recovery.description}"`,
-    text,
-  ),
+  text: BackgroundResult.render(`kind="geerun" state="${state}" description="${recovery.description}"`, text),
   // For the tool row of the call, which a run in the background left running: what it shows once the run ends.
-  metadata: { ...final, source: name, task: recovery.task, state, callID: recovery.callID },
+  metadata: { ...final, source: name, state, callID: recovery.callID },
 })
 
 /** After a restart, as the kernel does for a shell: tells of a background run, stopped by the restart if unfinished. */
@@ -348,38 +326,22 @@ export const make = (
   permission: Permission.Interface,
   access: FileAccess.Interface,
   location: Location.Interface,
-  storage: Context["storage"],
   jobs: Job.Interface,
   bus: Pick<Bus.Interface, "publish">,
   runs: GeeRunJob.Interface,
 ) => {
-  /**
-   * Once the run got past the task's checks, which its header says, the task exists in this conversation, whether or
-   * not its script worked. Read again: another call may have started a task meanwhile.
-   */
-  const remember = Effect.fnUntraced(function* (task: { readonly name: string; readonly new: boolean }, key: string) {
-    if (!task.new) return
-    const now = decodeStarted(yield* storage.get(key))
-    const known = Exit.isSuccess(now) ? now.value : []
-    if (!known.includes(task.name)) yield* storage.set(key, [...known, task.name])
-  })
-
   /** The run's answer, and its body alone for a run in the background, whose header went with the call's answer. */
-  const answer = Effect.fnUntraced(function* (
-    result: unknown,
-    task: { readonly name: string; readonly new: boolean },
-    key: string,
-    label: string,
-    since: number,
-  ) {
+  const answer = Effect.fnUntraced(function* (result: unknown, label: string, since: number) {
     const decoded = decodeRan(result)
     if (Exit.isFailure(decoded)) {
       return yield* failed(new GeoEngine.Failure({ code: "unreadable", message: String(decoded.cause) }))
     }
     const ran = decoded.value
-    if (ran.space !== undefined) yield* remember(task, key)
-    const head = yield* headerOf(ran.python, task, ran.space)
-    const used = { lines: head.split("\n").length, bytes: Buffer.byteLength(head, "utf-8") }
+    const head = yield* headerOf(ran.python, ran.space)
+    // How the run ended, then what was saved meanwhile, in one paragraph: the last one, which the tool row shows.
+    const end = [ending(ran), ...(yield* savedOf(ran.saved))].join("\n")
+    const around = `${head}\n${end}`
+    const used = { lines: around.split("\n").length, bytes: Buffer.byteLength(around, "utf-8") }
     const printed = ran.output.trimEnd()
     const whole = GeoAnswer.lastPart(printed, used)
     // Only output that does not fit loses its repeated lines, and loses them before it loses its start.
@@ -388,7 +350,7 @@ export const make = (
     const body = [
       ...(truncated ? [GeoAnswer.CUT] : []),
       ...(output.text ? [output.text] : truncated ? [] : ["(The script printed nothing.)"]),
-      ending(ran),
+      end,
     ].join("\n\n")
     return {
       content: `${head}\n\n${body}`,
@@ -397,7 +359,6 @@ export const make = (
       // long it took and what the script printed, as it did while the run went on.
       metadata: {
         description: label,
-        task: task.name,
         outcome: ran.outcome,
         truncated,
         started: since,
@@ -417,29 +378,6 @@ export const make = (
         if ((input.script === undefined) === (input.path === undefined)) {
           return yield* new ToolFailure({ message: 'Give exactly one of "script" and "path".' })
         }
-        if ((input.task === undefined) === (input.new_task === undefined)) {
-          return yield* new ToolFailure({
-            message: 'Give exactly one of "task", to continue a task, and "new_task", to start one.',
-          })
-        }
-        const taskName = input.new_task ?? input.task ?? ""
-        if (!TASK_NAME.test(taskName)) {
-          return yield* new ToolFailure({
-            message: `"${taskName}" is not a task name: use 1 to 30 letters, digits, "_" or "-", such as taipei-ndvi-20261008.`,
-          })
-        }
-        // The tasks this conversation started: one that has saved nothing has no folder to be known by. Kept in the
-        // kernel's plugin storage, not the project's .geocode/: that is often committed to git, and a conversation
-        // outside any project has none.
-        const key = `geerun/tasks/${context.sessionID}`
-        const read = decodeStarted(yield* storage.get(key))
-        const started = Exit.isSuccess(read) ? read.value : []
-        if (input.new_task !== undefined && started.includes(taskName)) {
-          return yield* new ToolFailure({
-            message: `The task ${taskName} was already started in this conversation. Continue it with "task", or give "new_task" another ID.`,
-          })
-        }
-        const task = { name: taskName, new: input.new_task !== undefined, started: started.includes(taskName) }
         const target = input.path === undefined ? undefined : yield* access.resolve({ path: input.path, kind: "file" })
         const file = target?.absolute
         // Checked before asking, so the user is never asked about a run that cannot start. A file outside the project
@@ -458,7 +396,6 @@ export const make = (
           save: ["*"],
           metadata: {
             description: input.description,
-            task: task.name,
             ...(file === undefined ? { script: input.script } : { path: file }),
           },
           sessionID: context.sessionID,
@@ -467,7 +404,11 @@ export const make = (
         })
         const params = {
           cwd: location.directory,
-          task,
+          // The directory of the project the conversation works in, and its git directory when it is a repository:
+          // GeoEngine keeps what the run saves in a folder of its own for each project, and which folder that is, in
+          // the project's directory, where the repository is told to leave the file alone.
+          project: location.project.canonical,
+          ...(location.vcs?.type === "git" ? { repository: location.vcs.store } : {}),
           ...(file === undefined ? { script: input.script } : { file }),
         }
         // As the shell tool runs a command: a kernel job, waited for unless it is or is moved to the background.
@@ -495,7 +436,6 @@ export const make = (
         let returned = false
         const state = () => ({
           description: input.description,
-          task: task.name,
           started: since,
           statuses: [...statuses],
           log,
@@ -570,7 +510,7 @@ export const make = (
             () => Effect.interrupt,
           ),
           Effect.catch(failed),
-          Effect.flatMap((result) => answer(result, task, key, input.description, since)),
+          Effect.flatMap((result) => answer(result, input.description, since)),
           Effect.onExit((exit) => Deferred.done(settled, exit)),
           // What a run in the background is told of with: once the script began, the call's answer had its header.
           Effect.map((answered) => (headed ? answered.body : answered.content)),
@@ -578,18 +518,16 @@ export const make = (
         const recovery = {
           kind: "geerun" as const,
           sessionID: context.sessionID,
-          task: task.name,
           description: input.description,
           // A plugin's context.tool.call would give its own id here; shell.ts takes CodeModeTool.Parent first for that.
           // No plugin calls geerun so: the kernel loads only the managed config's.
           callID: context.id,
         }
         const job = yield* jobs.start({
-          // A fresh ID: one of the task's name would join a run of the task under way, past GeoEngine's lock.
           id: "job_" + Identifier.ascending(),
           type: name,
           title: input.description,
-          metadata: { sessionID: context.sessionID, task: task.name },
+          metadata: { sessionID: context.sessionID },
           recovery,
           run,
         })
@@ -610,8 +548,7 @@ export const make = (
           yield* jobs.cancel(job.id).pipe(Effect.ignore)
           const metadata = { ...state(), outcome: "stopped" as const }
           if (began === undefined) return { content: saidStopped(log), metadata }
-          if (began.space !== undefined) yield* remember(task, key)
-          const head = yield* headerOf(began.python, task, began.space)
+          const head = yield* headerOf(began.python, began.space)
           return { content: `${head}\n\n${saidStopped(log)}`, metadata }
         }
         if (waited?.type === "begun" || waited?.type === "backgrounded") {
@@ -628,10 +565,9 @@ export const make = (
           // Whole, or a stop just as the script begins would leave the run with no one to tell of it.
           yield* Effect.uninterruptible(runs.background(job.id, recovery, final, location))
           // The header now, as GeoEngine read it before the script began, rather than with the notification.
-          if (began === undefined) return { content: backgroundAnswer(task.name), metadata: state() }
-          if (began.space !== undefined) yield* remember(task, key)
-          const head = yield* headerOf(began.python, task, began.space)
-          return { content: `${head}\n\n${backgroundAnswer(task.name)}`, metadata: state() }
+          if (began === undefined) return { content: BACKGROUND, metadata: state() }
+          const head = yield* headerOf(began.python, began.space)
+          return { content: `${head}\n\n${BACKGROUND}`, metadata: state() }
         }
         if (waited?.info.status === "cancelled") return yield* new ToolFailure({ message: "The run was cancelled." })
         return yield* Deferred.await(settled)

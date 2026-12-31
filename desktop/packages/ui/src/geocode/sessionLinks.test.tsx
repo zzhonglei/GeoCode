@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Streamdown } from 'streamdown';
 
-import { sessionLinkText } from '@/components/chat/composer/sessionReferences';
+import { sessionLinkText, sessionMessageReference, sessionReference } from '@/components/chat/composer/sessionReferences';
 import { getMarkdownProcessingOptions } from '@/components/chat/markdown/streamdownPlugins';
 import { findSessionLinks } from '@/lib/sessionLinks';
 
@@ -39,4 +39,16 @@ test('GeoCode: a reply links a session under either name, and no other link unde
   const mention = sessionLinkText('ses_roads');
   expect(linksIn(`See ${mention} and ${OLDER}`)).toEqual([mention, OLDER]);
   expect(linksIn(`[roads](${mention}) and [elsewhere](geocode://elsewhere)`)).toEqual([mention, null]);
+});
+
+// Guards against a mention of another session telling the model of OpenChamber, or of a tool by upstream's name.
+test('GeoCode: what a session mention tells the model names GeoCode and its tool', () => {
+  const session = { id: 'ses_1', title: 'Roads' };
+  const message: Parameters<typeof sessionMessageReference>[1] = {
+    info: { id: 'msg_1', role: 'system' },
+    parts: [{ id: 'prt_1', sessionID: 'ses_1', messageID: 'msg_1', type: 'text', text: 'Done.' }],
+  };
+  const texts = [sessionReference(session).contextText, sessionMessageReference(session, message)?.contextText ?? ''].join('\n');
+  expect(/openchamber|opencode/i.test(texts)).toBe(false);
+  expect(texts).toContain('the geocode tool');
 });
