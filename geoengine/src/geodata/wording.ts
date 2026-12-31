@@ -227,6 +227,11 @@ function vectorText(
         "A shapefile does not record whether a feature has one part or several, so QGIS reads every feature as multipart.",
       )
   }
+  if (report.cut) {
+    lines.push(
+      `The .shp file is cut short, as a partly copied one is: the geometry of ${report.cut} of the ${plural(report.count, "feature")} is not in it. QGIS and GeoPandas read those features without geometry.`,
+    )
+  }
   if (!table) {
     lines.push(crsLine(report.crs, report.extent, report.driver))
     lines.push(...extentLines(report.crs, report.extent, report.lonlat))

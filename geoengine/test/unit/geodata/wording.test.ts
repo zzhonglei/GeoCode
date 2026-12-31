@@ -25,6 +25,7 @@ const vector = (fields: Partial<Reading.Vector>): Reading.Vector => ({
   extent: [73.498962, 3.832541, 135.087387, 53.558498],
   lonlat: null,
   encoding: null,
+  cut: 0,
   offset: 1,
   limit: 3,
   groups: [],
