@@ -231,7 +231,13 @@ test(
       await fs.mkdir(path.join(stubs, "osgeo"), { recursive: true })
       await fs.writeFile(path.join(stubs, "osgeo", "__init__.py"), "")
       await fs.writeFile(path.join(stubs, "osgeo", "gdal.py"), "")
-      await fs.writeFile(path.join(stubs, "osgeo", "_gdal.py"), "given = {}\nSetConfigOption = given.__setitem__\n")
+      const binding = [
+        "given = {}",
+        "registered = []",
+        "SetConfigOption = given.__setitem__",
+        "AllRegister = lambda: registered.append(dict(given))",
+      ]
+      await fs.writeFile(path.join(stubs, "osgeo", "_gdal.py"), binding.join("\n"))
       const run = (base: string) =>
         JSON.parse(
           execFileSync(
@@ -253,7 +259,8 @@ test(
                 "from osgeo import _gdal, gdal",
                 'names = ("PROJ_DATA", "PROJ_LIB", "SSL_CERT_FILE", "GDAL_CURL_CA_BUNDLE")',
                 "lost = [os.environ.get(name) for name in names]",
-                'print(json.dumps({"given": _gdal.given, "lost": lost, "shell": startup["shell"](sys.prefix)}))',
+                'shell = startup["shell"](sys.prefix)',
+                'print(json.dumps({"given": _gdal.given, "at": _gdal.registered, "lost": lost, "shell": shell}))',
               ].join("\n"),
             ],
             { encoding: "utf-8", env: { PROJ_DATA: "C:\\the user's", PROJ_LIB: "C:\\the user's" } },
@@ -263,7 +270,8 @@ test(
       const library = path.win32.join(base, "Library")
       const chinese = run(base)
       assert.equal(chinese.given.GDAL_DATA, path.win32.join(library, "share", "gdal"))
-      assert.equal(chinese.given.GDAL_DRIVER_PATH, path.win32.join(library, "lib", "gdalplugins"))
+      // Registered again once they are given: importing the binding alone would leave out every plugin.
+      assert.equal(chinese.at[0]?.GDAL_DRIVER_PATH, path.win32.join(library, "lib", "gdalplugins"))
       assert.deepEqual(chinese.lost, [null, null, null, ""])
       assert.ok(!("PROJ_DATA" in chinese.given) && !("PROJ_DATA" in chinese.shell.set))
       assert.ok(chinese.shell.remove.includes("PROJ_DATA") && chinese.shell.remove.includes("PROJ_LIB"))
