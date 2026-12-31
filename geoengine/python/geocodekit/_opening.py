@@ -15,7 +15,7 @@ def untouched(target, flags, file=None, drivers=None):
     if driver == "GML":
         return ["WRITE_GFS=NO"]
     # SQLite would write a -wal and a -shm beside a GeoPackage in WAL mode. Without a -wal there, the file holds all
-    # of its data; with one, another program has it open, and its changes are read too.
+    # of its data; with one, the changes not merged into the file yet are read too.
     if driver == "GPKG" and not os.path.exists(file + "-wal"):
         return ["IMMUTABLE=YES"]
     return []

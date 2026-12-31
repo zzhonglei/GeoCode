@@ -30,7 +30,7 @@ node scripts/test.mjs --list changed     # 只列出要运行什么以及原因,
 | `kernel` | 内核各包中 GeoCode 的测试:GeoCode 自己的测试文件整份运行,上游测试文件中只运行名称含 `GeoCode:` 的用例 | 无 |
 | `ui`、`web`、`electron` | 桌面端这三个包 `geocode/` 目录下的测试 | 无 |
 | `geoengine` | GeoEngine 的单元测试;`geoengine/<能力域>` 只运行 `engine`(引擎本身)、`python`、`qgis`、`gee`、`osm`、`preview`、`geodata`、`basemap` 或 `browser` 目录下的测试 | `PATH` 中的 `python3`(Windows 上是 `python`),没有时相关的用例跳过,在 GitHub 上则失败 |
-| `qgis` | 在本机的每一套 QGIS 上运行 | macOS 上的 QGIS |
+| `qgis` | 在本机的每一套 QGIS 上运行 | macOS 上的 QGIS;Windows 上另需以 `GEOENGINE_QGIS_APPS` 指明安装目录(第 4 节) |
 | `gee` | 在真实的 Earth Engine 上运行 | `GEOENGINE_GEE_PROJECT=<项目 ID>`、已登录 Earth Engine、装好的内置环境 |
 | `osm` | 在装好的内置环境上运行 OSM 下载,服务是本机的假服务 | 装好的内置环境 |
 | `preview` | 在装好的内置环境上运行预览的读取端,读取测试自己生成的数据 | 装好的内置环境 |
@@ -52,7 +52,7 @@ GeoEngine 的单元测试会同时运行,所以各用例使用自己的假服务
 
 每次运行都有一个新建的临时主目录,运行结束后删除。`HOME`、`TMPDIR`(在 Windows 上还有 `USERPROFILE`、`APPDATA` 等)都指向它;会把测试引向用户自己的目录、账号、仓库或上游应用的变量,应用自己也会去掉的运行时开关,以及密钥与令牌,都会被去掉。完整的清单在 `scripts/test.mjs` 中。
 
-真实软件的测试另外会拿到运行器在替换主目录之前确定的几样东西。内置环境由 `GEOENGINE_DATA` 指向 GeoCode 的数据目录,默认是真实主目录下的那一个,测试不会往其中安装任何东西;如果环境中的启动文件与 `geocodekit` 不是由当前的代码写入的,GEE 的测试会失败并说明原因,这时启动一次开发版即可,而没有装好的环境时,这些用例跳过。Earth Engine 的凭据会复制一份到临时主目录中,随临时主目录一起删除。QGIS 使用 `/Applications` 下的应用包,或 `GEOENGINE_QGIS_APPS` 列出的应用包(以冒号分隔)。
+真实软件的测试另外会拿到运行器在替换主目录之前确定的几样东西。内置环境由 `GEOENGINE_DATA` 指向 GeoCode 的数据目录,默认是真实主目录下的那一个,测试不会往其中安装任何东西;如果环境中的启动文件与 `geocodekit` 不是由当前的代码写入的,GEE 的测试会失败并说明原因,这时启动一次开发版即可,而没有装好的环境时,这些用例跳过。Earth Engine 的凭据会复制一份到临时主目录中,随临时主目录一起删除。QGIS 使用 `/Applications` 下的应用包,或 `GEOENGINE_QGIS_APPS` 列出的安装:macOS 上是应用包,以冒号分隔;Windows 上是安装目录(如 `C:\Program Files\QGIS 3.44.16`),以分号分隔,不设时不运行。
 
 隔离只作用于环境变量。直接写入绝对路径、或不看 `HOME` 而直接向系统询问主目录的程序,隔离拦不住,打包版的检查也是如此:真实的 QGIS 在 macOS 上会按它的默认位置写入自己的配置(`~/Library/Application Support/QGIS`),应用的偏好设置也照样写进用户的 `~/Library/Preferences`(`PATHS.md` 第 5 节)。其他产品的目录由写入检测把关。
 
@@ -150,7 +150,7 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另外检查 GE
 
 真实软件的套件、打包版的检查与写入检测不在其中,因为运行器上没有 QGIS、Earth Engine 的账号和装好的内置环境。这些检查按 `CONVENTIONS.md` 第 5.2 节,由维护者在本机补充运行。
 
-四个任务都通过,PR 才能合并。套件没有运行(退出码 3)也算失败,因为这些套件在运行器上本应全部运行。检查通过也不等于在 Windows 上验证过:GeoEngine 中以 shell 脚本模拟外部程序的测试在 Windows 上会跳过(第 6 节),内置环境的安装与 QGIS 的运行在 Windows 上仍然没有测试。
+四个任务都通过,PR 才能合并。套件没有运行(退出码 3)也算失败,因为这些套件在运行器上本应全部运行。检查通过也不等于在 Windows 上验证过:GeoEngine 中以 shell 脚本模拟外部程序的测试在 Windows 上会跳过(第 6 节),内置环境的安装、真实的 QGIS 与打包版的检查也不在其中,涉及它们的改动要另外在 Windows 上运行。
 
 在 GitHub 的 Actions 页面手动运行时,可以只选一个平台,只运行指定的测试,写法与 `scripts/test.mjs` 的参数相同,这时不做类型检查与 lint。在 macOS 上无法测试的改动,可以这样在 Windows 上反复运行一个测试文件:
 

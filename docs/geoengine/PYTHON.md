@@ -36,11 +36,15 @@ GeoEngine 写进 `base` 的文件不算在标识里:禁止装包的标记、设�
 
 环境自己的变量,即 conda 激活环境时会设的那些,由环境自己设。GeoEngine 在 `base` 里放一个启动文件,这套环境的 Python 每次启动都先执行它,不论由谁、以什么方式启动。它按解释器自己所在的位置算出 GDAL 与 PROJ 的数据、驱动插件与投影数据库的位置,覆盖用户环境里的同名变量,并且不读用户主目录下的 GDAL 配置文件,那里的选项能关掉驱动、改掉行为。环境里的 Python 因此不必由运行它的一方设变量,也就不会漏设。PROJ 按需联网下载网格:不开的话,需要网格的转换(如椭球高与海拔高之间)不报错,却退回误差可达几十米的近似转换。
 
+Windows 上安装路径含非 ASCII 字符时(如中文用户名),这些变量要换一种给法:GDAL 把系统代码页的变量当成 UTF-8,路径因此全部读错,而找不到投影数据库时,写出的坐标系是错的或没有,却不报错。这时投影数据库不用变量指定,PROJ 会从自己的动态库所在处找到它;GDAL 的数据与插件的位置,在脚本第一次导入 GDAL 时经它的 Python 接口给出;证书也不指定,各个库都用 Windows 自己的。
+
+Windows 上 openpyxl 默认不经 lxml 读写:同一个进程关闭过 GeoPackage 之后,lxml 与 SpatiaLite 共用的 libxml2 已被清理,再写工作簿就会崩溃。
+
 GeoEngine 运行这套环境的 Python 时,以隔离模式启动,不读 `PYTHON` 开头的变量,也不加载用户目录里的包,环境变量也只取任务的白名单(`GEOENGINE.md` 第 2.3 节)。代理照全应用的规则(`ENVIRONMENT.md`),由启动文件整理,环境里各个库本来不一致的做法因此统一。
 
 ### 2.5 GeoAgent 的 shell 在这套环境里
 
-GeoAgent 的 shell 由内核激活这套环境,像激活一个 conda 环境:GeoCode 的工具做不了的事,GeoAgent 照它本来的习惯敲 `python`、`pip`、`gdalinfo`,用到的就是这套环境。激活挂在上游内核创建 shell 进程之前的钩子上,所以凡是经内核的 shell 服务启动的命令都被激活,包括用户在对话里直接执行的命令。激活不只是把环境的目录排到 `PATH` 最前,还要设 GDAL 与 PROJ 的变量:GDAL 的命令行工具不经过 Python,启动文件管不到它们,只去掉用户的变量,`base` 里的程序又找不到自己的驱动插件。激活要的变量只由启动文件算出:GeoEngine 在环境就绪时向它问一次,内核再向 GeoEngine 取,shell 里的命令与 GeoEngine 里的 Python 因此用同一套变量。环境就绪之前,或内核问不到 GeoEngine 时,命令照用户的环境运行。
+GeoAgent 的 shell 由内核激活这套环境,像激活一个 conda 环境:GeoCode 的工具做不了的事,GeoAgent 照它本来的习惯敲 `python`、`pip`、`gdalinfo`,用到的就是这套环境。激活挂在上游内核创建 shell 进程之前的钩子上,所以凡是经内核的 shell 服务启动的命令都被激活,包括用户在对话里直接执行的命令。激活不只是把环境的目录排到 `PATH` 最前,还要设 GDAL 与 PROJ 的变量:GDAL 的命令行工具不经过 Python,启动文件管不到它们,只去掉用户的变量,`base` 里的程序又找不到自己的驱动插件。激活要的变量只由启动文件算出:GeoEngine 在环境就绪时向它问一次,内核再向 GeoEngine 取,shell 里的命令与 GeoEngine 里的 Python 因此用同一套变量;经 Python 接口给 GDAL 的那些(第 2.4 节)除外,它们到不了命令行工具。环境就绪之前,或内核问不到 GeoEngine 时,命令照用户的环境运行。
 
 模型从环境提示与 shell 的说明里得知 `python`、`pip` 与 GDAL 的命令属于这套环境,不必先摸索,也不会以为要自己装 GDAL;装包的界限不告诉它,交给 pip 的拒绝。
 
@@ -57,4 +61,5 @@ GeoAgent 的 shell 由内核激活这套环境,像激活一个 conda 环境:GeoC
 - 激活与 conda 的激活一样,把 `base` 的全部程序排在前面:环境里带的其他命令行程序(如 PostgreSQL 的 `psql`)会遮住用户装的同名程序。
 - 环境里去掉了 C 的头文件与静态库,可写环境只能装现成的二进制包(wheel),要现场编译的包装不上。
 - 约束只对 pip 的正常安装有效。`--force-reinstall`、`--ignore-installed` 与用户自己装的 uv 能绕过它,后果只到可写环境,`base` 的标记同样挡住它们。
+- Windows 上安装路径含非 ASCII 字符时,shell 里的 GDAL 命令用不了插件提供的格式(如 netCDF、Parquet):它们读不到插件的位置,又没有 Python 接口可以给。投影与其余格式不受影响,用 Python 读写则都可以。
 - 只用 conda-forge 一个频道;再加 PyPI 的包,要同样是纯 Python、依赖都在 conda-forge 上的。

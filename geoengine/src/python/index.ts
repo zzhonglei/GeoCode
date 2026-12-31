@@ -100,7 +100,7 @@ def _variables():
         "GDAL_DRIVER_PATH": os.path.join(library, "lib", "gdalplugins"),
         "PROJ_DATA": os.path.join(library, "share", "proj"),
         # As conda's activation turns it on without the grids installed: a transformation that needs one fetches what
-        # it uses, kept beside the base environment rather than in the user's folders.
+        # it uses, kept beside the base environment where that path is read right.
         "PROJ_NETWORK": "ON",
         "PROJ_USER_WRITABLE_DIRECTORY": os.path.join(os.path.dirname(base), "proj"),
         # A file that is never there, read in place of the user's ~/.gdal/gdalrc.

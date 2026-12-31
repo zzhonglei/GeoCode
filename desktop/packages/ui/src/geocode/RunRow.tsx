@@ -70,7 +70,7 @@ const Elapsed: React.FC<{ start: number; end: number | undefined }> = ({ start, 
 };
 
 /**
- * A run's lines, one each, following the end as they arrive unless the user has scrolled up; the run ends with the
+ * A run's lines, following the end as they arrive unless the user has scrolled up; the run ends with the
  * lines that say how it ended, so those are followed to as well. Spaces are kept, as a table or a traceback aligns by
  * them.
  */
