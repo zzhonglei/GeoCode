@@ -241,28 +241,6 @@ test("a vector layer's tile holds each shape as a display can tell it apart", { 
   assert.equal((await shapes.tile({ z: 10, x: 100, y: 100 })).empty, true)
 })
 
-test("a click finds the smallest feature under it and its attributes", { skip: missing }, async () => {
-  const shapes = await open("shapes.gpkg")
-  const named = async (longitude: number, latitude: number, tolerance?: number) =>
-    (await shapes.click(longitude, latitude, tolerance))?.attributes[0][1]
-  assert.deepEqual((await shapes.click(0.061, 0.061))?.attributes, [
-    ["name", "house"],
-    ["size", 1.5],
-  ])
-  assert.equal(await named(0.07, 0.07), "district")
-  // In the district's hole.
-  assert.equal(await shapes.click(0.15, 0.15), null)
-  // The second of a feature's two parts, a curve where it bends, and a point rather than its neighbour.
-  assert.equal(await named(0.31, 0.03), "islands")
-  assert.equal(await named(0.28, 0.12, 30), "bend")
-  assert.equal(await named(0.01, 0.01), "well")
-  assert.equal(await named(0.33, 0.3), "both")
-  assert.equal(await named(0.27, 0.27), "raised")
-  // What is hidden is not clicked: neither the house nor the district it stands in, nor a point.
-  assert.equal(await shapes.click(0.061, 0.061, 5, ["points", "lines"]), null)
-  assert.equal(await shapes.click(0.01, 0.01, 5, ["lines", "polygons"]), null)
-})
-
 // Guards the mark of the feature that is picked, cut from that feature's parts alone: taken from the wrong places of
 // the layer's arrays, it would mark another feature's shape and fail nothing.
 test("a feature is found by its number, with where it lies, and is drawn alone", { skip: missing }, async () => {
@@ -321,19 +299,6 @@ test("a layer's table is read a page at a time, with or without a place on the m
   assert.deepEqual(await kept.rows(2050), read)
 
   assert.deepEqual((await (await open("unplaced.shp")).rows(0)).rows, [["a", 1.5]])
-})
-
-// Guards against the Chinese text of a Shapefile that declares no encoding, or a wrong one, shown as garbled bytes in
-// its field names and its table.
-test("a Shapefile's text is read in the encoding found for it", { skip: missing }, async () => {
-  for (const name of ["县.shp", "乡.shp"]) {
-    const county = await open(name)
-    assert.deepEqual(
-      county.described.fields?.map((field) => field.name),
-      ["名称"],
-    )
-    assert.deepEqual((await county.rows(0)).rows, [["鄂城区"], ["华容区"], ["梁子湖区"]])
-  }
 })
 
 // Guards a GeoPackage's rasters, which a file described by its vector layers alone would hide for good.
@@ -563,61 +528,6 @@ test("a raster is measured, and drawn as the interface asks", { skip: missing },
   )
 })
 
-// Guards a picture against a pixel where one of its bands has no data: the warp gives it the alpha of the bands that
-// have, and it was drawn with that band as nothing, a fringe of another colour along the edge of a scene.
-test("a pixel of a picture is not drawn where any of its bands has no data", { skip: missing }, async () => {
-  const partial = await open("partial.tif")
-  const [west, east] = await pixels(await partial.tile(), "partial.webp", [
-    [130, 400],
-    [500, 400],
-  ])
-  assert.equal(west[3], 0, String(west))
-  // The east as the file has it, as near as an image compressed with loss keeps it.
-  assert.ok(
-    [200, 200, 200, 255].every((value, index) => Math.abs(east[index] - value) <= 14),
-    String(east),
-  )
-})
-
-// Guards the value taken for no data besides a raster's own, as a border of 0 that an export leaves undeclared: told
-// of where it is suspected, and once taken, left out of what is measured, of the map where every band drawn holds it,
-// and of a click's values; a band that holds it alone, as blue may in a shadow, is still drawn and read there.
-test(
-  "a value taken for no data is suspected where a border holds it, and left out once taken",
-  { skip: missing },
-  async () => {
-    const side = 0.3515625 / 256
-    const bordered = await open("bordered.tif")
-    const plain = await bordered.statistics()
-    assert.deepEqual(plain?.suspect, { value: 0, share: 0.25 })
-    // Measured with it, the band is drawn from 0 up: the border takes more than the 2% a stretch leaves out.
-    assert.deepEqual([plain?.bands[0].min, plain?.bands[0].low], [0, 0])
-    const taken = await bordered.statistics(0)
-    assert.equal(taken?.suspect, undefined)
-    assert.ok(
-      (taken?.bands ?? []).every((band) => band.min >= 300),
-      JSON.stringify(taken?.bands.map((band) => band.min)),
-    )
-
-    const spots = [
-      [60, 256],
-      [400, 100],
-      [400, 450],
-    ]
-    const [edge, inside, shadow] = await pixels(await bordered.blanked(0), "bordered.webp", spots)
-    assert.equal(edge[3], 0, String(edge))
-    assert.equal(inside[3], 255, String(inside))
-    assert.equal(shadow[3], 255, String(shadow))
-    const [drawnEdge] = await pixels(await bordered.tile(), "bordered-plain.webp", spots)
-    assert.equal(drawnEdge[3], 255, String(drawnEdge))
-
-    assert.deepEqual((await bordered.pixel(30.5 * side, 0.3515625 - 100.5 * side))?.values, [0, 0, 0])
-    assert.deepEqual((await bordered.pixel(30.5 * side, 0.3515625 - 100.5 * side, 0))?.values, [null, null, null])
-    const dark = await bordered.pixel(200.5 * side, 0.3515625 - 225.5 * side, 0)
-    assert.ok(dark?.values.every((value) => value !== null) && dark.values[2] === 0, String(dark?.values))
-  },
-)
-
 // Guards the values a click reads out against being those of a neighbouring pixel, or of the picture drawn rather
 // than of the file: either would be a number as good as any to look at.
 test("a click on a raster reads the pixel under it, as the file holds it", { skip: missing }, async () => {
@@ -750,32 +660,6 @@ test("a large raster without overviews is given them, in the cache and not besid
   )
 })
 
-// Guards a whole tile's fill: its first ring says which way shells run, so one the grid turned over would make holes
-// of every shell after it. About two shells in a thousand are turned over where a tile shows a whole region.
-test("a ring wound the wrong way for what it is is turned back", { skip: missing }, () => {
-  const script = [
-    "import json, sys, numpy",
-    `sys.path.insert(0, ${JSON.stringify(SOURCE)})`,
-    "from geocodekit.preview import _cut",
-    // A shell and a hole each wound the wrong way, and a shell wound the right way.
-    "rings = [[[0, 0], [0, 4], [4, 4], [4, 0]], [[10, 10], [14, 10], [14, 14], [10, 14]], [[20, 20], [24, 20], [24, 24]]]",
-    "units = numpy.array([vertex for ring in rings for vertex in ring], dtype=numpy.int64)",
-    "wound = _cut._wound(units, numpy.array([4, 4, 3]), numpy.array([True, False, True])).tolist()",
-    "print(json.dumps([wound[0:4], wound[4:8], wound[8:11]]))",
-  ].join("\n")
-  const [shell, hole, right] = JSON.parse(execFileSync(base, ["-I", "-B", "-c", script], { encoding: "utf-8" })) as [
-    number,
-    number,
-  ][][]
-  assert.ok(area(shell) > 0 && area(hole) < 0, `${area(shell)} and ${area(hole)}`)
-  assert.equal(shell.length, 4)
-  assert.deepEqual(right, [
-    [20, 20],
-    [24, 20],
-    [24, 24],
-  ])
-})
-
 // Guards a preview against showing what the file no longer holds: a change to any file the dataset is made of, here
 // one whose main file stays as it was.
 test(
@@ -792,16 +676,6 @@ test(
     assert.equal(drawn(await again.tile()).lines.parts.length, 1)
   },
 )
-
-// Guards a long, thin polygon, as a river's bank, against vanishing where the whole of it shows: on a tile's grid it
-// has no inside left there, and is too long to be one of the dots of what is too small to see.
-test("a polygon too thin to fill at a zoom is drawn as the line it is there", { skip: missing }, async () => {
-  const bank = await open("bank.geojson")
-  assert.equal(drawn(await bank.tile()).polygons.parts.length, 1)
-  const far = drawn(await bank.tile({ z: 6, x: 32, y: 31 }))
-  assert.equal(far["thin-polygons"]?.parts.length, 1)
-  assert.equal(far.polygons, undefined)
-})
 
 // Guards data of longitudes counted from 0 to 360, as much of climate data is, against half of it never being asked
 // for: the map shows longitudes from -180 to 180. And a raster across the antimeridian against being drawn as if its

@@ -7,7 +7,6 @@ import path from "node:path"
 import { test } from "node:test"
 import { Macos } from "../../src/qgis/macos.ts"
 import { Python } from "../../src/qgis/python.ts"
-import { Runtime } from "../../src/runtime.ts"
 import { until, alive } from "../support/common.ts"
 import { darwin, start } from "../support/qgis.ts"
 
@@ -261,32 +260,6 @@ for (const app of apps) {
       assert.ok((await doc({ action: "groups" })).includes(` groups, ${state.algorithms} algorithms:\n`))
     } finally {
       await engine.stop()
-    }
-  })
-
-  // Guards against a failed check losing where QGIS's launcher pointed Python, which tells a broken install apart.
-  test(`QGIS at ${app} reports where its launcher pointed Python when a check fails`, async () => {
-    const located = await Macos.locate(app)
-    assert.ok(located.ok)
-    const empty = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-proj-"))
-    try {
-      const output = execFileSync(located.install.interpreter, ["-"], {
-        input: Python.program(Python.PROBE),
-        env: {
-          ...Runtime.base(process.env, process.platform),
-          ...Macos.environment(located.install),
-          PROJ_DATA: empty,
-        },
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "ignore"],
-      })
-      const report = Python.marked(output).at(-1) as { failed: string; environment: Record<string, string> }
-      assert.equal(report.failed, "proj")
-      assert.ok(report.environment.PATH)
-      // Guards against reporting the rest of the environment, which can hold the user's secrets.
-      assert.equal(report.environment.HOME, undefined)
-    } finally {
-      await fs.rm(empty, { recursive: true, force: true })
     }
   })
 

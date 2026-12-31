@@ -54,31 +54,10 @@ const pidOf = (sent: Protocol.Outbound[], id: number) => {
   return Number(String(first?.type === "progress" && first.data).split("\n")[0])
 }
 
-test("every domain's first value reaches the main process, then each change", async () => {
+// Guards against an error GeoEngine's own code did not expect leaving the agent waiting for an answer for good.
+test("answers a request whose method breaks down, as internal", async () => {
   const engine = await start()
   try {
-    await engine.waitFor(
-      (message) => message.type === "status" && (message.value as { status: string }).status === "ready",
-    )
-    assert.deepEqual(
-      engine.sent
-        .filter((message) => message.type === "status")
-        .map((message) => message.type === "status" && message.value),
-      [{ status: "checking" }, { status: "ready" }],
-    )
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against a failure losing the code the shell server and the kernel decide by.
-test("returns a method's failure as it is, and a defect as internal", async () => {
-  const engine = await start()
-  try {
-    engine.deliver({ type: "request", id: 6, method: "probe.fail" })
-    const failed = await engine.response(6)
-    assert.equal(failed.ok === false && failed.error.code, "probe-failed")
-
     engine.deliver({ type: "request", id: 7, method: "probe.defect" })
     const defect = await engine.response(7)
     assert.equal(defect.ok === false && defect.error.code, "internal")

@@ -8,7 +8,7 @@ import { start } from "./engine.ts"
 
 export const VERSION = "3.13.16"
 
-export const PACKAGES = 4
+const PACKAGES = 4
 
 export const sitePackages = (where: ReturnType<typeof Environment.layout>) =>
   path.join(where.stdlib(VERSION), "site-packages")
@@ -30,16 +30,11 @@ const executable = async (file: string, text: string) => {
 /**
  * A bundle as scripts/stage-python.sh stages one. Its pixi-unpack unpacks through its temporary folder, as the real one
  * does. It and the environment's python3 note each call in a file of its own in `calls`, as the warm-up runs several at
- * once. With `slowWarm`, the python3 counts in `overlap` the warm-up's imports running at once and leaves a file
- * `warmed`; the working environment's python is the real one, so a warm-up through it leaves none. With `gradual`,
- * pixi-unpack lays out the bundle's PACKAGES slowly, as the real one does. The environment holds a file named for the
- * bundle's id, to tell which bundle the base came from, and files of the kinds installing takes away.
+ * once. The working environment is made with an empty pip in place of ensurepip's, which takes most of the seconds an
+ * installation does, unless `pip` asks for the real one. The environment holds a file named for the bundle's id, to
+ * tell which bundle the base came from, and files of the kinds installing takes away.
  */
-export const bundle = async (
-  directory: string,
-  id: string,
-  options: { fails?: boolean; slowWarm?: boolean; gradual?: boolean } = {},
-) => {
+export const bundle = async (directory: string, id: string, options: { fails?: boolean; pip?: boolean } = {}) => {
   const folder = path.join(directory, `bundle-${id}`)
   const tree = path.join(folder, "tree", "python")
   const notes = path.join(directory, "calls")
@@ -52,18 +47,15 @@ export const bundle = async (
     [
       "#!/bin/sh",
       `{ echo "PYTHON $*"; env; echo END; } > "$(mktemp '${notes}/call.XXXXXX')"`,
-      ...(options.slowWarm
-        ? [
-            // The script that describes the environment imports too, but is no warm-up.
-            `case "$*" in *importlib.metadata*) exec '${python3}' "$@" ;; esac`,
-            `case "$*" in *"-c import "*)`,
-            `  mkdir '${path.join(directory, "running")}'.$$; sleep 1`,
-            `  ls -d '${path.join(directory, "running")}'.* | wc -l >> '${path.join(directory, "overlap")}'`,
-            `  '${python3}' "$@"; code=$?; rmdir '${path.join(directory, "running")}'.$$`,
-            `  touch '${path.join(directory, "warmed")}'; exit $code ;;`,
+      ...(options.pip
+        ? []
+        : [
+            // The environment's folder is the last argument.
+            `case "$*" in *"-m venv"*)`,
+            `  '${python3}' "$@" --without-pip || exit; for env; do :; done`,
+            `  printf '' > "$env/bin/pip"; chmod +x "$env/bin/pip"; exit ;;`,
             "esac",
-          ]
-        : []),
+          ]),
       `exec '${python3}' "$@"`,
     ].join("\n") + "\n",
   )
@@ -82,19 +74,7 @@ export const bundle = async (
       options.fails ? `echo "the packages could not be installed" >&2; exit 3` : "",
       "pack=$1; shift",
       "while [ $# -gt 0 ]; do case $1 in --output-directory) out=$2 ;; --env-name) name=$2 ;; esac; shift; done",
-      ...(options.gradual
-        ? [
-            'cache="$TMPDIR/.tmpfake/cache"; mkdir -p "$cache"',
-            `for n in $(seq ${PACKAGES}); do mkdir "$cache/p$n"; touch "$cache/p$n.lock"; sleep 0.4; done`,
-          ]
-        : []),
       'tar -xf "$pack" -C "$TMPDIR" && mv "$TMPDIR/python" "$out/$name" && echo "# activate" > "$out/activate.sh"',
-      ...(options.gradual
-        ? [
-            'rm -rf "$TMPDIR/.tmpfake"; mkdir -p "$out/$name/conda-meta"',
-            `for n in $(seq ${PACKAGES}); do touch "$out/$name/conda-meta/p$n.json"; sleep 0.4; done`,
-          ]
-        : []),
     ].join("\n") + "\n",
   )
   await fs.writeFile(path.join(folder, "python.json"), JSON.stringify({ id, python: VERSION, packages: PACKAGES }))

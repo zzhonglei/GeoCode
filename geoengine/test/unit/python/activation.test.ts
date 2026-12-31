@@ -17,7 +17,7 @@ test(
     try {
       await fs.mkdir(directory)
       const where = Environment.layout(path.join(directory, "data"))
-      const bundled = await bundle(directory, "one")
+      const bundled = await bundle(directory, "one", { pip: true })
       await settle(directory, bundled)
       // Guards against a constraint list kept anywhere but in what the base has installed at this start.
       const info = path.join(sitePackages(where), "Fakegeo-1.2.3.dist-info")

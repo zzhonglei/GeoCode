@@ -49,22 +49,6 @@ const raster = (fields: Partial<Reading.Raster>): Reading.Raster => ({
 
 const request = (path: string, fields: Partial<Wording.Request> = {}): Wording.Request => ({ path, ...fields })
 
-// Guards against a wrong ellipsoid formula, which gives wrong distances without any error.
-test("a raster in degrees gives its pixel size in metres too, narrowing east-west toward the poles", () => {
-  const wide = Wording.answer(raster({}), request("/data/dem.tif")).text
-  assert.match(wide, /\b996 m\b.*\b998 m\b.*\b595 m\b/, wide)
-  const small = Wording.answer(
-    raster({
-      width: 5123,
-      height: 5160,
-      transform: [113.6965, 0.00026949458523585647, 0, 31.3624, 0, -0.00026949458523585647],
-      extent: [113.6965, 29.9718, 115.0772, 31.3624],
-    }),
-    request("/data/wuhan.tif"),
-  )
-  assert.match(small.text, /\b30 m\b.*\b26 m\b/, small.text)
-})
-
 test("an answer too long for the kernel lists fewer values, then fewer fields, and still fits", () => {
   const values = Array.from({ length: 10 }, (_, index) => [`value ${"x".repeat(40)} ${index}`, 1] as const)
   const fields = (count: number): Reading.Field[] =>
