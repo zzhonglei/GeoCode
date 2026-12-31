@@ -789,11 +789,13 @@ describe("GeoCode: qgisrun", () => {
               controller.enqueue(encode(progress({ begun: true }), progress({ level: "info", text: "half way" }))),
           }),
           new ReadableStream({
-            start: (controller) => {
-              setTimeout(() => {
-                controller.enqueue(encode(progress({ begun: true }), ...result({ ending: "Finished in 12 s." })))
-                controller.close()
-              }, 11500)
+            // It ends a moment after it begins: a limit still counting the silence before would stop it in between.
+            start: async (controller) => {
+              await Bun.sleep(10500)
+              controller.enqueue(encode(progress({ begun: true })))
+              await Bun.sleep(1000)
+              controller.enqueue(encode(...result({ ending: "Finished in 12 s." })))
+              controller.close()
             },
           }),
         ]
