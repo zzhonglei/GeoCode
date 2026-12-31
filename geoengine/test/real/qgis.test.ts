@@ -1,23 +1,35 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { test } from "node:test"
 import { Macos } from "../../src/qgis/macos.ts"
 import { until, alive } from "../support/common.ts"
 import { darwin, start } from "../support/qgis.ts"
 
 const realApps = async () => {
-  if (!darwin) return []
   if (process.env.GEOENGINE_QGIS_APPS) {
-    return process.env.GEOENGINE_QGIS_APPS.split(":")
+    return process.env.GEOENGINE_QGIS_APPS.split(path.delimiter)
       .filter(Boolean)
       .map((app) => ({ app, located: true }))
   }
+  if (!darwin) return []
   const names = await fs.readdir("/Applications").catch(() => [] as string[])
   const apps = names.filter((name) => /^QGIS.*\.app$/.test(name)).map((name) => path.join("/Applications", name))
   return Promise.all(apps.map(async (app) => ({ app, located: (await Macos.locate(app)).ok })))
+}
+
+const query = (file: string, sql: string) => {
+  const db = new DatabaseSync(file, { readOnly: true })
+  try {
+    return db
+      .prepare(sql)
+      .all()
+      .map((row) => Object.values(row)[0])
+  } finally {
+    db.close()
+  }
 }
 
 const found = await realApps()
@@ -25,7 +37,8 @@ const apps = found.flatMap((each) => (each.located ? [each.app] : []))
 
 // Guards against these tests reported as passed with none run: on a machine without QGIS, or for a QGIS installed where
 // GeoEngine no longer finds its Python.
-if (found.length === 0) test("a real QGIS", { skip: "no QGIS found on this machine (macOS only)" }, () => {})
+if (found.length === 0)
+  test("a real QGIS", { skip: "no QGIS found (on Windows, GEOENGINE_QGIS_APPS names it)" }, () => {})
 for (const { app } of found.filter((each) => !each.located)) {
   test(`QGIS at ${app}`, { skip: "its Python is not where GeoEngine looks for it" }, () => {})
 }
@@ -35,7 +48,10 @@ for (const app of apps) {
     const engine = await start(app)
     // Guards against a request reaching QGIS's Python changed: quotes and backslashes are escapes in the program it
     // reads, and %, ^, & and ! are what Windows's command interpreter would rewrite on a command line.
-    const data = path.join(engine.directory, String.raw`数据 目录 "%PATH%" ^&! \n 😀`)
+    const data = path.join(
+      engine.directory,
+      darwin ? String.raw`数据 目录 "%PATH%" ^&! \n 😀` : "数据 目录 %PATH% ^&! 😀",
+    )
     try {
       const state = await engine.settled(150000)
       assert.equal(state.status, "ready", JSON.stringify(state))
@@ -63,17 +79,17 @@ for (const app of apps) {
       )
       assert.ok(response.ok, JSON.stringify(response))
       // Guards against attribute text reaching QGIS through a codec other than UTF-8.
-      const value = execFileSync("sqlite3", [output, 'SELECT "名称" FROM "缓冲区"'], { encoding: "utf-8" })
-      assert.equal(value.trim(), "台北")
+      const value = query(output, 'SELECT "名称" FROM "缓冲区"')
+      assert.deepEqual(value, ["台北"])
     } finally {
       await engine.stop()
     }
   })
 
   test(`QGIS at ${app} checks a run as the kernel does, and measures on the WGS 84 ellipsoid`, async () => {
-    const inherited = process.env.TMPDIR
+    const inherited = ["TMPDIR", "TEMP", "TMP"].map((name) => [name, process.env[name]] as const)
     const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-tmp-"))
-    process.env.TMPDIR = temporary
+    for (const [name] of inherited) process.env[name] = temporary
     const engine = await start(app)
     const at = (name: string) => path.join(engine.directory, name)
     const square = (south: number) => ({
@@ -124,12 +140,7 @@ for (const app of apps) {
       assert.ok(plan.algorithm.translations["zh-CN"].name && plan.algorithm.translations["zh-TW"].name)
       assert.notEqual(plan.algorithm.translations["zh-CN"].name, plan.algorithm.name)
       await step("qgis.run", { algorithm: request.algorithm, parameters: plan.parameters })
-      const areas = execFileSync("sqlite3", [at("area_1.gpkg"), 'SELECT "a" FROM "area_1" ORDER BY "south"'], {
-        encoding: "utf-8",
-      })
-        .trim()
-        .split("\n")
-        .map(Number)
+      const areas = query(at("area_1.gpkg"), 'SELECT "a" FROM "area_1" ORDER BY "south"').map(Number)
       // A planar measure gives the two cells one area; on the ellipsoid the one at 60° N is about half.
       assert.ok(Math.abs(areas[0]! / 1.2308e10 - 1) < 0.01, String(areas))
       assert.ok(Math.abs(areas[1]! / areas[0]! - 0.493) < 0.02, String(areas))
@@ -141,10 +152,8 @@ for (const app of apps) {
       const adding = { ...centroids, parameters: { ...centroids.parameters, OUTPUT: `ogr:dbname='${cells}' (geom)` } }
       const added = (await step("qgis.prepare", { ...adding, files: [at("cells.geojson"), cells] })).plan
       await step("qgis.run", { algorithm: adding.algorithm, parameters: added.parameters })
-      const layers = execFileSync("sqlite3", [cells, "SELECT table_name FROM gpkg_contents ORDER BY table_name"], {
-        encoding: "utf-8",
-      })
-      assert.deepEqual(layers.trim().split("\n"), ["cells", "cells_1"])
+      const layers = query(cells, "SELECT table_name FROM gpkg_contents ORDER BY table_name")
+      assert.deepEqual(layers, ["cells", "cells_1"])
 
       // Guards against QGIS renaming the feedback methods the run script overrides, which would drop every message.
       const buffered = await engine.request(
@@ -237,8 +246,10 @@ for (const app of apps) {
       )
     } finally {
       await engine.stop()
-      if (inherited === undefined) delete process.env.TMPDIR
-      else process.env.TMPDIR = inherited
+      for (const [name, value] of inherited) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
       await fs.rm(temporary, { recursive: true, force: true })
     }
   })
