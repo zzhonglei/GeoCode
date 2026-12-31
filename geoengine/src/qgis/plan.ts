@@ -197,6 +197,8 @@ export const number = async (
     if (slot.before.startsWith("ogr:")) {
       const table = tableOf(slot)
       const existing = new Set((tables.get(slot.file) ?? []).map((name) => name.toLowerCase()))
+      // The layer of a run that is to write the whole file, which is not there yet.
+      if (taken.has(slot.file.toLowerCase())) existing.add(layerOf(slot.file).toLowerCase())
       const free = (name: string) => !existing.has(name.toLowerCase()) && !taken.has(tableKey(slot.file, name))
       let chosen = table.name
       for (let count = 1; !free(chosen); count++) chosen = `${table.name}_${count}`
@@ -641,7 +643,10 @@ function renamable(slot: Slot) {
   return slot.parameter.destination && slot.parameter.type !== "folderDestination"
 }
 
-/** All that writing a file makes, so that no two runs share a part, as a grid and a Shapefile of one name do a .prj. */
+/**
+ * All that writing a file makes, so that no two runs share a part, as a grid and a Shapefile of one name do a .prj.
+ * Compared as written: a folder reached by two paths, one through a link, is taken for two.
+ */
 function fileKeys(file: string) {
   return made(file).map((part) => part.toLowerCase())
 }
@@ -653,6 +658,11 @@ function tableKey(file: string, table: string) {
 /** Whether a name is among those held, or a table of the GeoPackage it names is. */
 function holds(held: ReadonlySet<string>, key: string) {
   return held.has(key) || [...held].some((name) => name.startsWith(`${key}|`))
+}
+
+/** What QGIS names a layer it is given no name for: the file's name up to its first dot. */
+function layerOf(file: string) {
+  return path.basename(file).split(".")[0]!
 }
 
 /**
@@ -674,7 +684,7 @@ function tableOf(slot: Slot) {
     }
   }
   return {
-    name: path.parse(slot.file).name,
+    name: layerOf(slot.file),
     // Right after the quote that ends the file.
     renamed: (name: string): Slot => ({
       ...slot,

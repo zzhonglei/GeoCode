@@ -329,6 +329,15 @@ test("a table added to a GeoPackage that has it takes the first free table name"
   assert.deepEqual(numbered.claimed, ["/w/db.gpkg|roads_2"])
   const fresh = await Plan.number(found, new Map([["/w/db.gpkg", null]]), new Set())
   assert.equal(fresh.slots[0]!.after, '\' table="Roads" (geom)')
+  // Guards against a table written over the layer of a run planned before it, which writes the GeoPackage whole: both
+  // are told as done, and that layer is gone.
+  const beside = async (table: string) => {
+    const parameters = { OUTPUT: `ogr:dbname='/w/DB.gpkg' table="${table}" (geom)` }
+    const adding = located({ algorithm: "native:buffer", parameters }).slots
+    return (await Plan.number(adding, new Map([["/w/DB.gpkg", null]]), new Set(["/w/db.gpkg"]))).slots[0]!.after
+  }
+  assert.equal(await beside("db"), '\' table="db_1" (geom)')
+  assert.equal(await beside("roads"), '\' table="roads" (geom)')
 })
 
 // Guards against a table added to a GeoPackage another run is writing whole, which takes the table with it as it writes
@@ -384,6 +393,8 @@ test("an ogr: table is found before or after the file, or is the one QGIS names 
     ["/w/db.gpkg|db_1"],
   ])
   assert.deepEqual(await number("ogr:dbname='/w/db.gpkg'", ["other"]), ["ogr:dbname='/w/db.gpkg'", ["/w/db.gpkg|db"]])
+  const dotted = located({ algorithm: "native:buffer", parameters: { OUTPUT: "ogr:dbname='/w/db.v2.gpkg'" } }).slots
+  assert.deepEqual(Plan.claims(dotted), ["/w/db.v2.gpkg|db"])
 })
 
 // Guards against a quote in a path ending the value it is written in.

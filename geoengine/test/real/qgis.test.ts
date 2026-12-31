@@ -135,6 +135,18 @@ for (const app of apps) {
       assert.ok(Math.abs(areas[0]! / 1.2308e10 - 1) < 0.01, String(areas))
       assert.ok(Math.abs(areas[1]! / areas[0]! - 0.493) < 0.02, String(areas))
 
+      // Guards against a table given no name written over a layer that is there: what QGIS names it only QGIS tells.
+      const centroids = { algorithm: "native:centroids", parameters: { INPUT: at("cells.geojson") } }
+      const cells = at("cells.v2.gpkg")
+      await step("qgis.run", { ...centroids, parameters: { ...centroids.parameters, OUTPUT: cells } })
+      const adding = { ...centroids, parameters: { ...centroids.parameters, OUTPUT: `ogr:dbname='${cells}' (geom)` } }
+      const added = (await step("qgis.prepare", { ...adding, files: [at("cells.geojson"), cells] })).plan
+      await step("qgis.run", { algorithm: adding.algorithm, parameters: added.parameters })
+      const layers = execFileSync("sqlite3", [cells, "SELECT table_name FROM gpkg_contents ORDER BY table_name"], {
+        encoding: "utf-8",
+      })
+      assert.deepEqual(layers.trim().split("\n"), ["cells", "cells_1"])
+
       // Guards against QGIS renaming the feedback methods the run script overrides, which would drop every message.
       const buffered = await engine.request(
         {
