@@ -55,7 +55,7 @@ GeoCode 为内核保留了改由 Node 运行的可能,所以各包 `src/` 中的
 | `app/` | 打包版的检查(`TESTING.md` 第 7 节) |
 | `foreign-writes.sh` | 写入检测(`TESTING.md` 第 8 节) |
 | `own-anti-slop.mjs`、`dead-code.mjs` | 检查用的小工具(第 7 节) |
-| `vendor.sh`、`patch-surface.sh`、`kernel-manifest.txt`、`chamber-manifest.txt` | 导入上游的源码、统计对上游的改动,由维护者使用 |
+| `vendor.sh`、`patch-surface.sh`、`upstream-new.mjs`、`kernel-manifest.txt`、`chamber-manifest.txt` | 导入上游的源码、统计对上游的改动、列出上游新版本中要留意的内容,由维护者使用 |
 
 新写的构建与开发脚本使用 Node,因为 `.sh` 脚本在 Windows 上需要 Git Bash 才能运行;已有的 shell 脚本使用 POSIX sh(`#!/bin/sh`),要能在 macOS 自带的 sh 上运行。`scripts/` 没有格式化工具,写法照相邻的文件。
 
