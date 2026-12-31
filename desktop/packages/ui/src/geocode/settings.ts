@@ -17,7 +17,40 @@ export const SKILL_STORE_SEARCH_ITEM = {
 
 export const GEOCODE_SEARCH_ITEMS = [GEO_ENVIRONMENT_SEARCH_ITEM, SKILL_STORE_SEARCH_ITEM];
 
-const CLOSED_PAGES: ReadonlySet<string> = new Set(['remote-instances', 'tunnel', 'extensions', 'plugins', 'magic-prompts', 'snippets', 'isolated-spaces', 'about'] satisfies SettingsPageMeta['slug'][]);
+// Every page takes a stand, so one upstream adds fails the type check until someone decides on it.
+const PAGES = {
+  home: 'open',
+  general: 'open',
+  projects: 'open',
+  'remote-instances': 'closed',
+  providers: 'open',
+  'web-search': 'open',
+  usage: 'open',
+  agents: 'open',
+  behavior: 'open',
+  commands: 'open',
+  mcp: 'open',
+  plugins: 'closed',
+  'skills.installed': 'open',
+  'skills.catalog': 'open',
+  git: 'open',
+  appearance: 'open',
+  chat: 'open',
+  shortcuts: 'open',
+  sessions: 'open',
+  routing: 'open',
+  'magic-prompts': 'closed',
+  snippets: 'closed',
+  notifications: 'open',
+  voice: 'open',
+  tunnel: 'closed',
+  'isolated-spaces': 'closed',
+  about: 'closed',
+  'geo-environment': 'open',
+  integrations: 'open',
+  extensions: 'closed',
+} as const satisfies Record<SettingsPageMeta['slug'], 'open' | 'closed'>;
+const CLOSED_PAGES: ReadonlySet<string> = new Set(Object.entries(PAGES).flatMap(([slug, stand]) => (stand === 'closed' ? [slug] : [])));
 
 // Skills and the skill store, which shows GeoCode's in the catalog's place (geocode/skills/SkillStorePage.tsx), are the
 // library pages left open, so they join the OpenCode group rather than head a group of their own. A group shows only

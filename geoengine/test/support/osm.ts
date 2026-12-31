@@ -10,7 +10,6 @@ export type Reply =
   | { readonly status: number; readonly body: string }
   | { readonly silent: true }
   | { readonly hangup: number }
-  | { readonly trickle: unknown; readonly pieces: number; readonly every: number }
   | { readonly after: number; readonly reply: Reply }
 
 export interface Asked {
@@ -33,7 +32,7 @@ export interface Handlers {
   readonly wikidata?: (params: URLSearchParams) => Reply
 }
 
-export const INSTANCES = 3
+const INSTANCES = 3
 
 export const instanceOf = (request: Asked) => Number(request.where.split("/")[0])
 
@@ -97,17 +96,6 @@ const respond = (response: http.ServerResponse, reply: Reply): void => {
   if ("silent" in reply) return
   if ("hangup" in reply) return void setTimeout(() => response.destroy(), reply.hangup)
   if ("after" in reply) return void setTimeout(() => respond(response, reply.reply), reply.after)
-  if ("trickle" in reply) {
-    const text = JSON.stringify(reply.trickle)
-    const size = Math.ceil(text.length / reply.pieces)
-    response.writeHead(200, { "Content-Type": "application/json" })
-    const send = (at: number) => {
-      if (at >= text.length) return void response.end()
-      response.write(text.slice(at, at + size))
-      setTimeout(() => send(at + size), reply.every)
-    }
-    return send(0)
-  }
   if ("json" in reply) {
     response.writeHead(200, { "Content-Type": "application/json" })
     response.end(JSON.stringify(reply.json))
@@ -148,6 +136,8 @@ export const serve = async (handlers: Handlers) => {
     })
   })
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  // A test that fails before it closes them ends all the same.
+  server.unref()
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const services: Osm.Services = {
     overpass: Array.from({ length: INSTANCES }, (_, index) => `${at}/overpass/${index}/interpreter`),
@@ -164,26 +154,26 @@ export const serve = async (handlers: Handlers) => {
   return { asked, services, close }
 }
 
-/**
- * An engine with the OSM module asking the fake services. Requests to them go direct: a proxy in the tests' own
- * environment would take them elsewhere.
- */
-export const start = async (python: string, services: Osm.Services, timing: Partial<Osm.Timing> = {}) => {
-  const inherited = { NO_PROXY: process.env.NO_PROXY, no_proxy: process.env.no_proxy }
-  process.env.NO_PROXY = process.env.no_proxy = "127.0.0.1,localhost"
-  const restore = () => {
-    for (const [name, value] of Object.entries(inherited)) {
-      if (value === undefined) delete process.env[name]
-      else process.env[name] = value
-    }
-  }
+// Requests to the fake services go direct: a proxy in the tests' own environment would take them elsewhere.
+process.env.NO_PROXY = process.env.no_proxy = "127.0.0.1,localhost"
+
+/** An engine with the OSM module asking the fake services, run by `python`, or by an interpreter that is not there. */
+/** `startup`: a line of Python its interpreter runs as it starts. */
+export const start = async (
+  python: string | undefined,
+  services: Osm.Services,
+  timing: Partial<Osm.Timing> = {},
+  startup: readonly string[] = [],
+) => {
   const engine = await engineStart("osm", async (directory) => [
-    pythonReady(await pythonWith(path.join(directory, "python"), python, [SOURCE]), "3.13"),
+    pythonReady(
+      python
+        ? await pythonWith(path.join(directory, "python"), python, [SOURCE, ...startup])
+        : path.join(directory, "no-python"),
+      "3.13",
+    ),
     Osm.capability(path.join(directory, "locks"), services, { ...Osm.TIMING, ...timing }),
-  ]).catch((error) => {
-    restore()
-    throw error
-  })
+  ])
   const send = (method: string, params: object) => engine.send(`osm.${method}`, params)
   const response = (id: number, ms = 60000) => engine.response(id, ms)
   return {
@@ -192,6 +182,5 @@ export const start = async (python: string, services: Osm.Services, timing: Part
     response,
     call: async (method: string, params: object) => response(send(method, params)),
     cancel: (id: number) => engine.deliver({ type: "cancel", id }),
-    stop: () => engine.stop().finally(restore),
   }
 }

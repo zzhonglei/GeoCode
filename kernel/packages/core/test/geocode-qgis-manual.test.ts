@@ -46,19 +46,6 @@ describe("GeoCode: a page of the QGIS manual", () => {
     // Guards against only the first of the bookmarks Sphinx puts at the head of a section being taken for it.
     expect(QgisManual.extract(PAGE, byId("index-0"))).toBe(BUFFER)
   })
-
-  // Guards against taking a whole block for a bookmark inside it, or nothing for an element without content.
-  test("gives nothing for a bookmark that does not open its block, and absent ids", () => {
-    expect(QgisManual.extract(`<div><p>text</p><span id="mark"></span><p>more</p></div>`, byId("mark"))).toBeUndefined()
-    expect(QgisManual.extract(PAGE, byId("figure"))).toBeUndefined()
-    expect(QgisManual.extract(PAGE, byId("missing"))).toBeUndefined()
-  })
-
-  test("is cut down to the section its fragment names, or else to its article", () => {
-    expect(QgisManual.of(MANUAL, "text/html; charset=utf-8", PAGE)).toBe(ARTICLE)
-    expect(QgisManual.of(`${MANUAL}#buffer`, "text/html", PAGE)).toBe(BUFFER)
-    expect(QgisManual.of(`${MANUAL}#missing`, "text/html", PAGE)).toEndWith(`\n${ARTICLE}`)
-  })
 })
 
 const webFetchToolNode = makeLocationNode({

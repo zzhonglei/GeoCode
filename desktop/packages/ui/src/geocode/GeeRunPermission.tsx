@@ -1,21 +1,14 @@
 import React from 'react';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { HighlightedCode } from '@/components/code/HighlightedCode';
 import { useI18nStore } from '@/lib/i18n';
 import { formatPathForDisplay } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
-import type { PermissionRequest } from '@/types/permission';
 
+import type { geeAsking } from './geoAsking';
 import { excerptOf, geoCardText } from './geoTools';
 import { Labelled } from './QgisRunPermission';
-
-/** What the kernel tells the card about a run, in its asking's metadata: the script, or the file it runs. */
-const asking = z.object({
-  description: z.string().trim().min(1).optional().catch(undefined),
-  script: z.string().optional().catch(undefined),
-  path: z.string().min(1).optional().catch(undefined),
-});
 
 // Flush with the card's lines, without a box of its own.
 const EXCERPT_STYLE: React.CSSProperties = {
@@ -28,13 +21,10 @@ const EXCERPT_STYLE: React.CSSProperties = {
  * geerun's permission card: why GeoAgent asks, then the first lines of the script, or the file it runs. Unlike
  * qgisrun's it warns of nothing: no scan can tell for sure what any Python script does.
  */
-export const GeeRunPermission: React.FC<{ permission: PermissionRequest }> = ({ permission }) => {
+export const GeeRunPermission: React.FC<{ run: z.infer<typeof geeAsking> }> = ({ run }) => {
   // Subscribed so the card follows a change of language.
   const locale = useI18nStore((state) => state.locale);
   const home = useDirectoryStore((state) => state.homeDirectory);
-  const parsed = asking.safeParse(permission.metadata ?? {});
-  if (!parsed.success) return null;
-  const run = parsed.data;
   const text = geoCardText(locale);
   const excerpt = excerptOf(run.script ?? '');
   return (

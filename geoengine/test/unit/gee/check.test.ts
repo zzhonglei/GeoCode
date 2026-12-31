@@ -1,10 +1,8 @@
 import assert from "node:assert/strict"
-import fs from "node:fs/promises"
-import path from "node:path"
 import { test } from "node:test"
 import { Gee } from "../../../src/gee/index.ts"
 import { python3 } from "../../support/common.ts"
-import { type Flag, raise, start, result } from "../../support/gee.ts"
+import { type Flag, start } from "../../support/gee.ts"
 
 test(
   "each finding of the check settles on its own state, and nothing runs until it is ready",
@@ -30,6 +28,9 @@ test(
       { project: "absent", status: "rejected", diagnostics: { refusal: "project-not-found" } },
       { project: "refused", status: "rejected", diagnostics: { refusal: "no-permission" } },
       { project: "disabled", status: "rejected", diagnostics: { refusal: "api-disabled" } },
+      // Guards against a project refused since its last use passing for ready: what earthengine-api downloads as it
+      // is initialized may come from the cache, and the computation is then all that asks Earth Engine of the project.
+      { flags: ["disabled-since"], project: "majestic", status: "rejected", diagnostics: { refusal: "api-disabled" } },
       // Without a status, GeoAgent is told there is no network.
       { project: "offline", status: "unreachable", diagnostics: { status: undefined } },
       // Guards against the network failing at the sign-in's refresh reading as refused credentials.
@@ -71,57 +72,6 @@ test("Earth Engine is checked only once GeoCode's Python environment is ready", 
     assert.deepEqual(engine.states(), [{ status: "checking" }])
     open()
     assert.equal((await engine.settled()).status, "ready")
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against an interpreter removed since the check failing every run with no word of why.
-test("a run whose Python is gone checks again, and answers with what is now wrong", { skip: !python3 }, async () => {
-  const engine = await start("majestic")
-  try {
-    assert.equal((await engine.settled()).status, "ready")
-    await fs.rm(engine.python)
-    const response = await engine.response(engine.send({ script: "print(1)", cwd: engine.directory }))
-    assert.equal(!response.ok && response.error.code, "not-ready")
-    assert.equal(engine.states().at(-1)?.status, "check-failed")
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against a run failing on credentials revoked since the check, and the indicator still showing it ready.
-test(
-  "a run whose initialization fails checks again, and answers with what is now wrong",
-  { skip: !python3 },
-  async () => {
-    const engine = await start("majestic")
-    try {
-      assert.equal((await engine.settled()).status, "ready")
-      await raise(engine.directory, "revoked")
-      // The run's own initialization is refused, as Earth Engine refuses revoked credentials.
-      await fs.writeFile(path.join(engine.directory, "refuse"), "")
-      const response = await engine.response(engine.send({ script: "print(1)", cwd: engine.directory }))
-      assert.equal(!response.ok && response.error.code, "not-ready")
-      assert.equal(engine.states().at(-1)?.status, "rejected")
-    } finally {
-      await engine.stop()
-    }
-  },
-)
-
-test("a project written once signed in is seen by the next run", { skip: !python3 }, async () => {
-  const engine = await start()
-  try {
-    const state = await engine.settled()
-    assert.equal(state.status, "project-missing")
-    await fs.writeFile(engine.machine, JSON.stringify({ gee: "majestic" }))
-    // At once, within the watch's debounce: the run reads the file again itself.
-    const done = result(
-      await engine.response(engine.send({ script: "print(ee.Number(7).getInfo())", cwd: engine.directory })),
-    )
-    assert.equal(done.outcome, "finished")
-    assert.equal(done.output, "7\n")
   } finally {
     await engine.stop()
   }

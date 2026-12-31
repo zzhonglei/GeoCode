@@ -45,12 +45,18 @@ const decodeReport = Schema.decodeUnknownExit(Report)
  * Asks Google for the project's quota with the base environment's Python and the user's Earth Engine credentials; a
  * failure says why, in Google's words when it answered, and leaves GEE's state alone.
  */
-export const query = (runtime: Runtime.Interface, python: string, project: string, signal: AbortSignal) =>
+export const query = (
+  runtime: Runtime.Interface,
+  python: string,
+  project: string,
+  cache: string,
+  signal: AbortSignal,
+) =>
   Effect.gen(function* () {
     const result = yield* runtime
       .run({
         ...Bundled.python(python, ["-"]),
-        input: Python.program(PROGRAM, { project }),
+        input: Python.program(PROGRAM, { project, cache }),
         delivery: { mode: "collect" },
         clocks: { total: QUERY_TIMEOUT },
         signal,
@@ -96,7 +102,7 @@ from zoneinfo import ZoneInfo
 import requests
 from google.auth.transport.requests import AuthorizedSession
 
-${Python.CREDENTIALS}
+${Python.CONNECT}
 ${Python.UNREACHABLE}
 
 request = json.loads(REQUEST)
@@ -149,7 +155,7 @@ def query():
     start = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     reset = start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)
     encoded = quote(project, safe="")
-    with AuthorizedSession(credentials()) as session:
+    with AuthorizedSession(taken(credentials(), request["cache"])) as session:
         # Called with a user's credentials, these APIs need a project to count the requests against.
         session.headers["X-Goog-User-Project"] = project
         metrics = pages(

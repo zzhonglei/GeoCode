@@ -6,12 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { inspectLocalImage } from '../lib/markdown-image-grants/inspect-image.js';
 import { fitRenderPageImages } from '../lib/openchamber-control/render-page.js';
 
-// The 50 MiB limit on a local image the chat shows is written in four places: MAX_IMAGE_BYTES in
+// The 200 MiB limit on a local image the chat shows is written in three places: MAX_IMAGE_BYTES in
 // ../lib/markdown-image-grants/inspect-image.ts, MAX_MARKDOWN_IMAGE_BYTES in
-// ui/src/components/chat/markdown/markdownImageAssets.ts, the error reason in ../lib/openchamber-control/render-page.ts
-// (NOT_SHOWN_REASONS) and the geocode_render description in ../lib/agent-tool/runtime.ts (RENDER_PAGE_HTML_DESCRIPTION),
-// which also names the budget. PAGE_IMAGE_BUDGET_BYTES in ui/src/components/chat/message/parts/renderPageImages.ts is
-// upstream's, as only VS Code reads it.
+// ui/src/components/chat/markdown/markdownImageAssets.ts, which a Markdown document's preview takes too, and the error
+// reason in ../lib/openchamber-control/render-page.ts (NOT_SHOWN_REASONS). PAGE_IMAGE_BUDGET_BYTES in
+// ui/src/components/chat/message/parts/renderPageImages.ts is upstream's, as only VS Code reads it.
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
 const MIB = 1024 * 1024;
 
@@ -32,9 +31,9 @@ describe('GeoCode: map-sized images in the chat', () => {
   };
   const inspect = (source) => inspectLocalImage({ source, directory, fsPromises: fs, path });
 
-  it('takes an image of up to 50 MiB, and no larger', async () => {
-    expect((await inspect(await image('map.png', 50 * MIB))).status).toBe('ready');
-    expect((await inspect(await image('poster.png', 50 * MIB + 1))).status).toBe('error');
+  it('takes an image of up to 200 MiB, and no larger', async () => {
+    expect((await inspect(await image('map.png', 200 * MIB))).status).toBe('ready');
+    expect((await inspect(await image('poster.png', 200 * MIB + 1))).status).toBe('error');
   });
 
   it('shows a page of one 50 MiB map, and not a second image', async () => {
