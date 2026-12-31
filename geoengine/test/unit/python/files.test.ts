@@ -5,7 +5,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
 import { python3 } from "../../support/common.ts"
-import { VERSION, bundle, exists, settle, sitePackages, steps, temporary } from "../../support/python.ts"
+import { bundle, exists, settle, sitePackages, steps, temporary, unbundled, VERSION } from "../../support/python.ts"
 
 const posix = process.platform !== "win32"
 
@@ -22,7 +22,7 @@ const stamps = async (folder: string) => {
 
 test(
   "geocodekit is written into the base environment with a dist-info Python reads, at GeoCode's version",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -66,7 +66,7 @@ test(
   },
 )
 
-test("a later start with nothing changed writes nothing into the base environment", { skip: !python3 }, async () => {
+test("a later start with nothing changed writes nothing into the base environment", { skip: unbundled }, async () => {
   const directory = await temporary()
   try {
     const where = Environment.layout(path.join(directory, "data"))
@@ -85,7 +85,7 @@ test("a later start with nothing changed writes nothing into the base environmen
 
 test(
   "what differs of GeoEngine's own files is put right without installing the environment again",
-  { skip: !python3 },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -135,7 +135,7 @@ test(
 
 test(
   "a base environment GeoEngine cannot write its own files into is not ready, and is put right later",
-  { skip: !python3 || !posix },
+  { skip: unbundled || !posix },
   async () => {
     const directory = await temporary()
     const where = Environment.layout(path.join(directory, "data"))

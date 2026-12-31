@@ -5,7 +5,7 @@ import { readSessionNotice } from '@/lib/opencode/session-notices';
 import { applyDirectoryEvent } from '@/sync/event-reducer';
 import { INITIAL_STATE } from '@/sync/types';
 
-import { firstShown, geeRunView, movesOnAt, nextShown, type Status } from './geeRun';
+import { geeRunView } from './geeRun';
 
 const call = (state: ToolState): ToolPart => ({
   id: 'call_gee',
@@ -17,14 +17,14 @@ const call = (state: ToolState): ToolPart => ({
   state,
 });
 
-const INPUT = { description: '下载台北真彩色影像', task: 'taipei-rgb-20261012', script: 'print(1)' };
+const INPUT = { description: '下载台北真彩色影像', script: 'print(1)' };
 
 /** The kernel's answer to a call whose run went on in the background. */
 const backgrounded = (metadata: Metadata = {}) =>
   call({
     status: 'completed',
     input: INPUT,
-    output: 'Task taipei-rgb-20261012 is running in the background.',
+    output: 'The script is running in the background.',
     metadata: { started: 1000, statuses: [], log: '', status: 'running', ...metadata },
     time: { start: 900, end: 1500 },
   });
@@ -36,8 +36,8 @@ const noticeOf = (description: string): SyntheticMessage => ({
   role: 'synthetic',
   time: { created: 5000 },
   description,
-  text: `<background-result kind="geerun" task="${INPUT.task}" state="completed" description="${description}">\nimages: 0\n\nThe script failed.\n</background-result>`,
-  metadata: { source: 'geerun', callID: 'call_gee', task: INPUT.task, state: 'completed', outcome: 'failed', ended: 4000 },
+  text: `<background-result kind="geerun" state="completed" description="${description}">\nimages: 0\n\nThe script failed.\n</background-result>`,
+  metadata: { source: 'geerun', callID: 'call_gee', state: 'completed', outcome: 'failed', ended: 4000 },
 });
 
 describe("GeoCode: geerun's row", () => {
@@ -64,20 +64,6 @@ describe("GeoCode: geerun's row", () => {
     expect(view.lines.at(-1)).toMatchObject({ text: 'The script failed.', tone: 'error' });
   });
 
-  // Guards against what the script printed showing twice once the user stopped the run: the row has it from the run,
-  // and the notification gives it to the conversation too.
-  test('a run the user stopped shows what it printed once, then the stop', () => {
-    const stop = 'The user stopped the run. Assets its exports already saved, or still save, stay in the task.';
-    const notice: SyntheticMessage = {
-      ...noticeOf(INPUT.description),
-      text: `<background-result kind="geerun" task="${INPUT.task}" state="cancelled" description="${INPUT.description}">\n2019: NDVI 0.41\n\n${stop}\n</background-result>`,
-      metadata: { source: 'geerun', callID: 'call_gee', task: INPUT.task, state: 'cancelled', outcome: 'stopped', ended: 4000, log: '2019: NDVI 0.41\n' },
-    };
-    const view = geeRunView(backgrounded(), notice, false, 'en');
-    expect(view.lines.map((line) => line.text)).toEqual(['2019: NDVI 0.41', stop]);
-    expect(view.bad).toBe(true);
-  });
-
   // Guards against the notification showing a second time beside the row, as upstream shows a plugin's notice.
   test("a background run's notification is no notice of its own in the conversation", () => {
     const notice = noticeOf(INPUT.description);
@@ -91,30 +77,5 @@ describe("GeoCode: geerun's row", () => {
     expect(geeRunView(backgrounded(), undefined, true, 'en').running).toBe(true);
     // Guards against its time counting on once it no longer runs, which a row without an end does.
     expect(geeRunView(backgrounded(), undefined, false, 'en')).toMatchObject({ running: false, bad: false, start: 1000, end: 1500 });
-  });
-});
-
-// Guards against a status staying on geerun's row past its time: the row renders again only when movesOnAt says.
-describe("GeoCode: when geerun's row moves on by itself", () => {
-  const told = (seq: number, text: string | null): Status => ({ seq, text });
-
-  test('a status others wait behind moves on once it has stayed its time, the sooner the more wait', () => {
-    const first = firstShown([told(1, 'Reading the image')], 1000);
-    const two = nextShown(first, [told(1, 'Reading the image'), told(2, 'Clipping'), told(3, 'Exporting')], 1100);
-    expect(movesOnAt(two, 1100)).toBe(1800);
-    const many = nextShown(first, Array.from({ length: 21 }, (_, seq) => told(seq + 1, `step ${seq}`)), 1100);
-    expect(movesOnAt(many, 1100)).toBe(1200);
-  });
-
-  test('with nothing doing anything, the status gives way to the wait once it has stayed its time, and goes after', () => {
-    const first = firstShown([told(1, 'Reading the image')], 1000);
-    const idle = nextShown(first, [told(1, 'Reading the image'), told(2, null)], 1200);
-    expect(movesOnAt(idle, 1300)).toBe(1800);
-    expect(movesOnAt(idle, 1900)).toBe(2700);
-    expect(movesOnAt(nextShown(idle, [], 2700), 2700)).toBeUndefined();
-  });
-
-  test('a status still being done waits for nothing', () => {
-    expect(movesOnAt(firstShown([told(1, 'Reading the image')], 1000), 5000)).toBeUndefined();
   });
 });

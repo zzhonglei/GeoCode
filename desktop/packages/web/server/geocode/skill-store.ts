@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { z } from 'zod';
 
@@ -153,6 +154,13 @@ const readmeFiles = (locale: string) => (locale === 'en' ? ['README.md'] : [`REA
 
 const DOWNLOADS_AT_ONCE = 6;
 
+// On Windows a scanner reading what was just written stops a folder's rename, mostly for a moment.
+const rename = async (from: string, to: string, attempt = 1): Promise<void> => fs.rename(from, to).catch(async (error: NodeJS.ErrnoException) => {
+  if ((error.code !== 'EPERM' && error.code !== 'EBUSY') || attempt === 5) throw error;
+  await delay(100 * attempt);
+  return rename(from, to, attempt + 1);
+});
+
 // Where the store installs skills, in the kernel's data directory, for the kernel to read (GeoSkills.storeOf in
 // kernel/packages/core/src/geocode/skills.ts).
 export const storeFolder = () => path.join(kernelDataDir(), 'skill-store');
@@ -300,12 +308,12 @@ export const registerSkillStore = (
       if (failure) throw failure.reason;
       const aside = path.join(store, `.old-${id}`);
       await fs.rm(aside, { recursive: true, force: true });
-      const hadCopy = await fs.rename(target, aside).then(() => true, (error: NodeJS.ErrnoException) => {
+      const hadCopy = await rename(target, aside).then(() => true, (error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return false;
         throw error;
       });
-      await fs.rename(temp, target).catch(async (error: Error) => {
-        if (hadCopy) await fs.rename(aside, target);
+      await rename(temp, target).catch(async (error: Error) => {
+        if (hadCopy) await rename(aside, target);
         throw error;
       });
       await fs.rm(aside, { recursive: true, force: true }).catch(() => undefined);
@@ -321,7 +329,7 @@ export const registerSkillStore = (
     const installed = await readInstalled();
     const aside = path.join(store, `.old-${id}`);
     await fs.rm(aside, { recursive: true, force: true });
-    await fs.rename(path.join(store, id), aside).catch((error: NodeJS.ErrnoException) => {
+    await rename(path.join(store, id), aside).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
     });
     await fs.rm(aside, { recursive: true, force: true }).catch(() => undefined);

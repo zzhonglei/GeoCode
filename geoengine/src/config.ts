@@ -223,7 +223,7 @@ async function load(file: string): Promise<Loaded> {
 }
 
 /** One retry: on Windows an indexer or antivirus can hold a just-saved file for a few milliseconds. */
-async function readTolerantly(file: string): Promise<string | undefined> {
+export async function readTolerantly(file: string): Promise<string | undefined> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await fsp.readFile(file, "utf-8")
@@ -239,7 +239,7 @@ async function readTolerantly(file: string): Promise<string | undefined> {
  * Written beside the target and renamed over it, so the file is never left half written. One fixed temporary name,
  * since writes are serialized: one left by a crash is simply overwritten by the next write.
  */
-async function replace(file: string, text: string) {
+export async function replace(file: string, text: string) {
   await fsp.mkdir(path.dirname(file), { recursive: true })
   const temporary = `${file}.tmp`
   await fsp.writeFile(temporary, text, "utf-8")

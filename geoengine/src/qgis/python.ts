@@ -313,35 +313,6 @@ def failed(error):
     finish({"type": "result", "ok": False, "stage": "run", "error": error})
 
 
-def check_table(file, name):
-    import sqlite3
-    from contextlib import closing
-    from pathlib import Path
-
-    try:
-        os.stat(file)
-    except FileNotFoundError:
-        return
-
-    def occupied(options):
-        with closing(sqlite3.connect(Path(file).as_uri() + options, uri=True)) as db:
-            return db.execute("SELECT 1 FROM sqlite_master WHERE name = ? COLLATE NOCASE", (name,)).fetchone()
-
-    # On a closed WAL database even a read-only connection can create journals. Let the main file alone veto
-    # a collision, never approve a write: only a normal SQLite read sees committed changes still in the WAL.
-    no_journal = not os.path.exists(file + "-wal") and not os.path.exists(file + "-journal")
-    if (no_journal and occupied("?mode=ro&immutable=1")) or occupied("?mode=ro"):
-        finish({"type": "result", "ok": False, "stage": "taken", "error": f"{file} (table {name})"})
-
-
-for table in request["tables"]:
-    try:
-        check_table(table["file"], table["name"])
-    except Exception as error:
-        message = f"Could not check {table['file']} for table {table['name']}, so nothing was run: {error}"
-        finish({"type": "result", "ok": False, "stage": "check", "error": message})
-
-
 try:
     from qgis.core import QgsMapLayer
 

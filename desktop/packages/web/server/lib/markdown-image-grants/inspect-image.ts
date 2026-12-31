@@ -15,7 +15,7 @@ export type LocalImageInspection =
   | { status: 'error' | 'missing' }
   | { status: 'ready'; path: string; outsideWorkspace: boolean; size: number };
 
-const MAX_IMAGE_BYTES = 50 * 1024 * 1024; // GeoCode: a map drawn at print resolution is often past 10 MiB; copies of the limit in web/server/geocode/map-image-limits.test.js
+const MAX_IMAGE_BYTES = 200 * 1024 * 1024; // GeoCode: room for a map drawn over imagery at 300 dpi, up to about A1; copies of the limit in web/server/geocode/map-image-limits.test.js
 const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
 const VIDEO_EXTENSION_RE = /\.(?:mp4|m4v|mov|webm)$/i;
 

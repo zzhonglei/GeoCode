@@ -1,5 +1,5 @@
 import React from 'react';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { useI18nStore, type Locale } from '@/lib/i18n';
 import type { Message } from '@/lib/opencode/model';
@@ -7,37 +7,16 @@ import { formatPathForDisplay } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useSessionMessagesSelector } from '@/sync/sync-context';
 import type { State } from '@/sync/types';
-import type { PermissionRequest } from '@/types/permission';
 
+import type { osmAsking } from './geoAsking';
 import { geoCardText } from './geoTools';
-import { OSM_THEMES, osmText, type OsmText } from './osmText';
+import { osmText, type OsmText } from './osmText';
 import { isOsmId, osmArea, osmNames } from './osmView';
 import { Labelled, Warning } from './QgisRunPermission';
 
-const filled = z.string().trim().min(1).optional().catch(undefined);
-const list = z.array(z.string()).min(1).optional().catch(undefined);
-
-/**
- * What the kernel tells an OSM tool's card in its asking's metadata: the call's input, and for a download the output
- * and the directories outside the project it writes in.
- */
-const asking = z.object({
-  description: filled,
-  name: filled,
-  context: filled,
-  category: filled,
-  term: filled,
-  tags: list,
-  keys: list,
-  theme: z.enum(OSM_THEMES).optional().catch(undefined),
-  area: filled,
-  ids: list,
-  geometry: filled,
-  output: filled,
-  external: z.array(z.string()).catch([]),
-});
-
 type Names = Readonly<Record<string, string>>;
+
+type Call = z.infer<ReturnType<typeof osmAsking>>;
 
 /** A place: an OSM id with the name the session's searches found for it, or a point as written. */
 const Place: React.FC<{ place: string; names: Names }> = ({ place, names }) => {
@@ -91,14 +70,12 @@ const Area: React.FC<{ area: string; names: Names; words: OsmText['card']; home:
 
 /** An OSM tool's permission card, line by line. */
 export const OsmPermissionBody: React.FC<{
-  permission: PermissionRequest;
+  action: string;
+  call: Call;
   names: Names;
   locale: Locale;
   home: string;
-}> = ({ permission, names, locale, home }) => {
-  const parsed = asking.safeParse(permission.metadata ?? {});
-  if (!parsed.success) return null;
-  const call = parsed.data;
+}> = ({ action, call, names, locale, home }) => {
   const text = geoCardText(locale);
   const all = osmText(locale);
   const words = all.card;
@@ -109,7 +86,7 @@ export const OsmPermissionBody: React.FC<{
     </Labelled>
   ) : null;
 
-  if (permission.action === 'osmsearch') {
+  if (action === 'osmsearch') {
     return (
       <div className="flex min-w-0 flex-col gap-1 px-2 py-2">
         <Labelled label={label(words.search)}>
@@ -126,7 +103,7 @@ export const OsmPermissionBody: React.FC<{
     );
   }
 
-  if (permission.action === 'osmprobe') {
+  if (action === 'osmprobe') {
     const [before, after] = words.counts;
     return (
       <div className="flex min-w-0 flex-col gap-1 px-2 py-2">
@@ -190,10 +167,10 @@ const namesIn = (messages: Message[], state: State) =>
  * An OSM tool's permission card, the objects it names called by what the session's searches found them to be: by
  * their ids alone, the user could not tell what a call is about.
  */
-export const OsmPermission: React.FC<{ permission: PermissionRequest }> = ({ permission }) => {
+export const OsmPermission: React.FC<{ action: string; call: Call; sessionID: string }> = ({ action, call, sessionID }) => {
   // Subscribed so the card follows a change of language.
   const locale = useI18nStore((state) => state.locale);
   const home = useDirectoryStore((state) => state.homeDirectory);
-  const names = useSessionMessagesSelector(permission.sessionID, undefined, namesIn, sameNames, true);
-  return <OsmPermissionBody permission={permission} names={names} locale={locale} home={home} />;
+  const names = useSessionMessagesSelector(sessionID, undefined, namesIn, sameNames, true);
+  return <OsmPermissionBody action={action} call={call} names={names} locale={locale} home={home} />;
 };

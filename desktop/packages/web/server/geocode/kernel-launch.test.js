@@ -73,7 +73,7 @@ describe('GeoCode: the shell starts its own kernel and no other OpenCode', () =>
   });
 
   // Guards against the packaged app missing its kernel: there no launcher names a folder, and the kernel lies in the app's
-  // resources, where extraResources puts it (geocode/kernel-packaging.test.mjs holds that end).
+  // resources, where extraResources in electron/package.json puts it (the packaged app's checks run that end).
   it("finds its kernel in the packaged app's resources", () => {
     const { runtime } = runtimeWithOpenCodeEverywhere();
     delete process.env.OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR;

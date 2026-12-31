@@ -1,7 +1,8 @@
+import type { OPENCHAMBER_ACTIONS } from '@/components/sections/agents/agentPermissionModel';
 import { matchesWildcard } from '@/lib/opencode/projection';
 import type { PermissionEffect, PermissionRule } from '@/stores/useAgentsStore';
 
-import { GEO_TOOL_ACTIONS } from './geoTools';
+import { GEO_TOOL_ACTIONS, type GeoAction } from './geoTools';
 
 /**
  * The geo tools' rows in the tool permissions, each set for the whole tool, with no rules by resource: a geo user
@@ -9,23 +10,36 @@ import { GEO_TOOL_ACTIONS } from './geoTools';
  * The four OSM tools share one row, `osm*`, as steps of one task; each still asks, and saves "always allow", as
  * itself. OSM_TOOLS in kernel/packages/core/src/geocode/agents.ts names the four.
  */
-export const GEO_PERMISSION_KEYS = ['qgisdoc', 'qgisrun', 'geerun', 'osm*'] as const;
+const ROWS = {
+  qgisdoc: 'qgisdoc',
+  qgisrun: 'qgisrun',
+  geerun: 'geerun',
+  osmsearch: 'osm*',
+  osmprobe: 'osm*',
+  osmgetobjects: 'osm*',
+  osmgetfeatures: 'osm*',
+} as const satisfies Record<GeoAction, string>;
+
+type GeoRow = (typeof ROWS)[GeoAction];
+
+export const GEO_PERMISSION_KEYS: readonly GeoRow[] = [...new Set(Object.values(ROWS))];
 
 // English in every language, as upstream's rows are, with the acronyms and the brand written right; upstream's own keys
 // keep the names upstream gives them. The shell's tools are the rows OPENCHAMBER_ACTIONS lists, in agentPermissionModel.ts.
-const NAMES = new Map([
-  ['qgisdoc', 'QGIS Doc'],
-  ['qgisrun', 'QGIS Run'],
-  ['geerun', 'GEE Run'],
-  ['osm*', 'OSM'],
-  ['geocode', 'GeoCode'],
-  ['geocode_web', 'GeoCode Web'],
-  ['geocode_memory', 'GeoCode Memory'],
-  ['geocode_knowledge', 'GeoCode Knowledge'],
-  ['geocode_notify', 'GeoCode Notify'],
-  ['geocode_render', 'GeoCode Render'],
-  ['geocode_image', 'GeoCode Image'],
-]);
+const NAMES: ReadonlyMap<string, string> = new Map(Object.entries({
+  qgisdoc: 'QGIS Doc',
+  qgisrun: 'QGIS Run',
+  geerun: 'GEE Run',
+  'osm*': 'OSM',
+  geocode: 'GeoCode',
+  geocode_web: 'GeoCode Web',
+  geocode_memory: 'GeoCode Memory',
+  geocode_knowledge: 'GeoCode Knowledge',
+  geocode_notify: 'GeoCode Notify',
+  geocode_usage: 'GeoCode Usage',
+  geocode_render: 'GeoCode Render',
+  geocode_image: 'GeoCode Image',
+} satisfies Record<GeoRow | (typeof OPENCHAMBER_ACTIONS)[number], string>));
 
 export const permissionRowName = (key: string): string | undefined => NAMES.get(key);
 

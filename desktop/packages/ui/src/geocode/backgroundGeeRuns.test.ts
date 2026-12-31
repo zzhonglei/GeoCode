@@ -12,6 +12,9 @@ import {
   replaceGlobalSessionStatusById,
 } from '@/sync/global-session-status';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
+import { useUIStore } from '@/stores/useUIStore';
+import { readHostBlockingRequestsSnapshot } from '@/sync/global-blocking-requests';
+import { runSessionWorkAutoDone } from '@/sync/session-work-auto-done';
 import { resetSessionActivityTiming, useSessionActivityTimingStore } from '@/sync/session-activity-timing';
 import { directoryUse } from '@/sync/location-release';
 import { createEventRoutingIndex, handleEvent } from '@/sync/sync-context';
@@ -107,5 +110,28 @@ describe('GeoCode: Earth Engine runs in the background', () => {
     applyGeeRuns(listed(1, true));
     expect(directoryUse(worktree, state)).toBe('busy');
     expect(directoryUse('/repo/worktrees/rivers', state)).toBe('free');
+  });
+
+  // Guards against In work's automatic Done taking a session whose only work is a run: it can take hours, and the
+  // session's turn has ended long before.
+  test('keeps its session in work, however long the session has been quiet', async () => {
+    const now = 1_750_000_000_000;
+    const quiet = now - 10 * 86_400_000;
+    const session: Session = {
+      id: 'ses_1', projectID: 'project', directory: worktree, title: 'NDVI export', cost: 0,
+      tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+      time: { created: quiet, updated: quiet, idle: quiet },
+      metadata: { openchamber: { work: { state: 'open', openedAt: quiet, openedBy: 'auto' } } },
+    };
+    await readHostBlockingRequestsSnapshot(async () => ({ sessions: {}, pending: {}, serverTime: now }), () => null);
+    useGlobalSessionsStore.getState().applySnapshot([session], []);
+    useUIStore.setState({ sessionWorkEnabled: true, sessionWorkAutoDoneDays: 3 });
+    try {
+      applyGeeRuns(listed(1, true));
+      expect(await runSessionWorkAutoDone({ force: true, now })).toEqual({ completedIds: [], failedIds: [], skippedReason: 'no-candidates' });
+    } finally {
+      useUIStore.setState({ sessionWorkEnabled: false, sessionWorkAutoDoneDays: 0 });
+      useGlobalSessionsStore.setState({ activeSessions: [] });
+    }
   });
 });
