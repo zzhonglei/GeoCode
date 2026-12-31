@@ -87,16 +87,20 @@ const to = next ?? BRANCH[part]
 const from = old ?? git('merge-base', 'main', to).trim()
 
 const added = []
-const removed = new Set()
+// How many more times a line was added than removed: one no more often only moved.
+const more = new Map()
+const count = (text, by) => more.set(text, (more.get(text) ?? 0) + by)
 let file = ''
 for (const line of git('diff', '-U0', '--no-renames', '--no-color', from, to).split('\n')) {
   if (line.startsWith('+++ ')) file = line.slice(4).replace(/^b\//, '').trim()
   else if (line.startsWith('--- ')) continue
-  else if (line.startsWith('+')) added.push({ file, text: line.slice(1).trim() })
-  else if (line.startsWith('-')) removed.add(line.slice(1).trim())
+  else if (line.startsWith('-')) count(line.slice(1).trim(), -1)
+  else if (line.startsWith('+')) {
+    added.push({ file, text: line.slice(1).trim() })
+    count(line.slice(1).trim(), 1)
+  }
 }
-// A line also removed somewhere only moved.
-const lines = added.filter(({ file, text }) => !removed.has(text) && !NOT_CODE.test(text) && SHIPPED.test(file) && !NOT_RUN.test(file))
+const lines = added.filter(({ file, text }) => more.get(text) > 0 && !NOT_CODE.test(text) && SHIPPED.test(file) && !NOT_RUN.test(file))
 
 console.log(`${part}: ${git('log', '-1', '--format=%s', from).trim()}  ->  ${git('log', '-1', '--format=%s', to).trim()}`)
 for (const { title, what, within, without, find } of LISTS[part]) {
