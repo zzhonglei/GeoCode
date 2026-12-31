@@ -381,6 +381,15 @@ test("names in an ogr: connection are replaced where they stand, and an unquoted
   assert.deepEqual(numbered.claimed, ["/w/my project/db|t_1"])
 })
 
+// Guards against a path written plainly, as models write one on Windows, read without its backslashes: the table then
+// goes into a new file elsewhere.
+test("a Windows path in an ogr: connection is read with its backslashes escaped or not", () => {
+  const file = (OUTPUT: string) => located({ algorithm: "native:buffer", parameters: { OUTPUT } }).slots[0]!.file
+  assert.equal(file(String.raw`ogr:dbname='C:\data\city.gpkg' table="t"`), String.raw`C:\data\city.gpkg`)
+  assert.equal(file(String.raw`ogr:dbname='C:\\data\\city.gpkg' table="t"`), String.raw`C:\data\city.gpkg`)
+  assert.equal(file(String.raw`ogr:dbname='/w/l\'eau.gpkg' table="t"`), "/w/l'eau.gpkg")
+})
+
 // Guards against a table QGIS writes escaping the check, named before the file or not named at all.
 test("an ogr: table is found before or after the file, or is the one QGIS names after the file", async () => {
   const number = async (OUTPUT: string, tables: string[]) => {
