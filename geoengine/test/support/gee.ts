@@ -9,7 +9,7 @@ import { start as engineStart, pythonReady, type Response } from "./engine.ts"
  * A file in the stubs' "flags" folder that makes them behave as the named environment does: "adc" has no credentials of
  * Earth Engine's own but Google Cloud's default ones; "signed-in-again" has credentials of another sign-in;
  * "disabled-since" refuses a computation, as of a project whose API was disabled after Earth Engine was last
- * initialized with it; the "export-" flags say how an export goes (see the stub's `export`).
+ * initialized with it.
  */
 export type Flag =
   | "signed-out"
@@ -18,10 +18,6 @@ export type Flag =
   | "revoked"
   | "disabled-since"
   | "offline-refresh"
-  | "export-refused"
-  | "export-fails"
-  | "export-running"
-  | "export-slow"
 
 /**
  * Stand in for earthengine-api and what the check imports with it, so the real scripts run without a network: a
@@ -269,58 +265,26 @@ def deleteAsset(path):
 
 
 def export(element, description, path, kind):
-    """Starts an export, which as the flags say is refused at once, fails, stays running, finishes on the first look
-    at it, or finishes as it starts."""
-    if flags.raised("export-refused"):
-        raise EEException("Image.load: Image asset 'projects/majestic/assets/none' not found.")
+    """Starts an export, which finishes as it starts."""
     store = _store()
     number = len(store["operations"])
-    state = "FAILED" if flags.raised("export-fails") else "RUNNING" if flags.raised("export-running") or flags.raised("export-slow") else "SUCCEEDED"
     created = "2026-10-08T10:%02d:00Z" % number
     operation = {
         "name": "projects/majestic/operations/OP%d" % number,
-        "metadata": {"description": description, "state": state, "createTime": created, "updateTime": created, "progress": 0.5},
-        "done": state in ("FAILED", "SUCCEEDED"),
+        "metadata": {"description": description, "state": "SUCCEEDED", "createTime": created, "updateTime": created, "progress": 0.5},
+        "done": True,
         "path": path,
         "kind": kind,
         "properties": element.properties,
-        "finishes": flags.raised("export-slow"),
     }
-    if state == "FAILED":
-        operation["error"] = {"message": "User memory limit exceeded."}
-    if state == "SUCCEEDED":
-        _saved(store, operation)
+    _saved(store, operation)
     store["operations"].append(operation)
     _write(store)
     return "OP%d" % number, operation["name"]
 
 
 def getOperation(name):
-    store = _store()
-    operation = next(operation for operation in store["operations"] if operation["name"] == name)
-    found = json.loads(json.dumps(operation))
-    if operation["finishes"]:
-        operation.update(done=True, finishes=False)
-        if operation.get("fails"):
-            # An export a test marks to fail as it runs, in Earth Engine's words.
-            operation["metadata"]["state"] = "FAILED"
-            operation["error"] = {"message": "User memory limit exceeded."}
-        else:
-            operation["metadata"]["state"] = "SUCCEEDED"
-            # As Earth Engine tells of a finished export: the compute it took.
-            operation["metadata"]["batchEecuUsageSeconds"] = 1527.6
-            _saved(store, operation)
-        _write(store)
-    return found
-
-
-def cancelOperation(name):
-    store = _store()
-    for operation in store["operations"]:
-        if operation["name"] == name:
-            operation["metadata"]["state"] = "CANCELLED"
-            operation["done"] = True
-    _write(store)
+    return next(operation for operation in _store()["operations"] if operation["name"] == name)
 `,
   "ee/serializer.py": `import json
 
@@ -457,9 +421,6 @@ const stubbedPython = async (directory: string, raised: readonly Flag[] = []) =>
 }
 
 export const raise = (directory: string, flag: Flag) => fs.writeFile(path.join(directory, "stubs", "flags", flag), "")
-
-export const lower = (directory: string, flag: Flag) =>
-  fs.rm(path.join(directory, "stubs", "flags", flag), { force: true })
 
 /** The name of the folder in GeoCode's of the project a test's runs work in, which is the engine's directory. */
 export const SPACE = "p-0123456789abcdef"

@@ -102,6 +102,7 @@ OSM 工具读取的预设库 `geocodekit/osm/_data.json`,由 `geoengine/` 中的
 - Python 的 `urllib`、requests 与 GDAL 读取网上的文件时,都能通过 HTTPS 连接,它们只在证书的位置不对时才失败。
 - 设置了代理变量时,urllib、requests、aiohttp 与 GDAL 的请求都经过代理,用本机一个只记录、不转发的代理即可检查,不需要联网;没有设置代理变量时,系统设置中的代理不会被读取。
 - 在按 `PYTHON.md` 第 2.5 节激活的 shell 中,`python`、`pip` 与 `gdalinfo` 都来自这套环境,`gdalinfo --formats` 能列出驱动插件提供的格式(如 netCDF、HDF4);`pip` 能安装新的包,但无法替换 `base` 中某个包的版本,用户目录中的包也无法导入。
+- 在真实的 Earth Engine 上把上传、观察、保存各走一遍:earthengine-api 与 geedim 换了版本时,这几步出错没有自动测试会发现。
 - 安装到带空格的路径后,以上检查同样通过。
 
 ## 5. 在沙箱中启动应用
