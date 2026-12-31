@@ -141,6 +141,10 @@ def _set_variables():
     for name, value in _certificates().items():
         if not os.environ.get(name):
             os.environ[name] = value
+    if _MISREAD:
+        # Else rasterio and pyogrio name certifi's file by these. Windows takes an empty variable for one not set.
+        for name in ("GDAL_CURL_CA_BUNDLE", "PROJ_CURL_CA_BUNDLE"):
+            os.environ.setdefault(name, "")
     if _WINDOWS:
         # A working environment's programs before the base's, as its activated shell has them: else a pip or python
         # that a script runs is the base's.

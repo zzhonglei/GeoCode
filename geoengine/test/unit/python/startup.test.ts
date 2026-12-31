@@ -248,7 +248,8 @@ test(
                 'startup = {"__name__": "_geocode_environment"}',
                 `exec(open(${JSON.stringify(module)}, encoding="utf-8").read(), startup)`,
                 "from osgeo import _gdal, gdal",
-                'lost = [os.environ.get(name) for name in ("PROJ_DATA", "PROJ_LIB", "SSL_CERT_FILE")]',
+                'names = ("PROJ_DATA", "PROJ_LIB", "SSL_CERT_FILE", "GDAL_CURL_CA_BUNDLE")',
+                "lost = [os.environ.get(name) for name in names]",
                 'print(json.dumps({"given": _gdal.given, "lost": lost, "shell": startup["shell"](sys.prefix)}))',
               ].join("\n"),
             ],
@@ -260,7 +261,7 @@ test(
       const chinese = run(base)
       assert.equal(chinese.given.GDAL_DATA, path.win32.join(library, "share", "gdal"))
       assert.equal(chinese.given.GDAL_DRIVER_PATH, path.win32.join(library, "lib", "gdalplugins"))
-      assert.deepEqual(chinese.lost, [null, null, null])
+      assert.deepEqual(chinese.lost, [null, null, null, ""])
       assert.ok(!("PROJ_DATA" in chinese.given) && !("PROJ_DATA" in chinese.shell.set))
       assert.ok(chinese.shell.remove.includes("PROJ_DATA") && chinese.shell.remove.includes("PROJ_LIB"))
       assert.deepEqual(chinese.shell.fallback, {})
