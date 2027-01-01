@@ -469,7 +469,8 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       )
       const reasons = [...Plan.unread(systems, read), ...Plan.mixed(survey.layers, inspection.layers)]
       if (reasons.length) return { refused: Plan.refusal(catalog, located.algorithm, reasons) }
-      const tables = new Map(survey.tables.map((slot, index) => [slot.file, inspection.tables[index] ?? null]))
+      const held = yield* seen(() => Plan.holdings(survey.tables, inspection.tables))
+      const tables = new Map(survey.tables.map((slot, index) => [slot.file, held[index]!]))
       const numbered = yield* numbering.withPermit(
         Effect.gen(function* () {
           const numbered = yield* seen(() => Plan.number(slots, tables, reserved()))
@@ -523,8 +524,9 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         const { tables } = Plan.survey(located.slots)
         if (tables.length) {
           const request = { layers: [], tables: tables.map((slot) => slot.file) }
-          const held = yield* inspectData(runtime, current, request, context.signal)
-          const replaced = Plan.replaced(tables, held.tables)
+          const inspection = yield* inspectData(runtime, current, request, context.signal)
+          const held = yield* seen(() => Plan.holdings(tables, inspection.tables))
+          const replaced = Plan.replaced(tables, held)
           if (replaced !== undefined) {
             return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(replaced) })
           }
