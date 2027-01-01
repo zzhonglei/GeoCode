@@ -32,7 +32,10 @@ export const alive = (pid: number) => {
 export const python3 = (() => {
   const name = process.platform === "win32" ? "python" : "python3"
   try {
-    return execFileSync(name, ["-c", "import sys; print(sys.executable)"], { encoding: "utf-8" }).trim() || undefined
+    return (
+      execFileSync(name, ["-X", "utf8", "-c", "import sys; print(sys.executable)"], { encoding: "utf-8" }).trim() ||
+      undefined
+    )
   } catch (error) {
     if (process.env.CI) throw error
     return
@@ -47,7 +50,14 @@ export const python3 = (() => {
  */
 export const pythonWith = async (folder: string, python: string, paths: readonly string[]) => {
   await promisify(execFile)(python, ["-I", "-B", "-m", "venv", "--without-pip", "--system-site-packages", folder])
-  const ask = ["-I", "-B", "-c", "import sys, sysconfig; print(sys.executable); print(sysconfig.get_path('purelib'))"]
+  const ask = [
+    "-I",
+    "-B",
+    "-X",
+    "utf8",
+    "-c",
+    "import sys, sysconfig; print(sys.executable); print(sysconfig.get_path('purelib'))",
+  ]
   const program = process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python"]
   const { stdout } = await promisify(execFile)(path.join(folder, ...program), ask, { encoding: "utf-8" })
   const [executable = "", site = ""] = stdout.trim().split(/\r?\n/)
