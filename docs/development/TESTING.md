@@ -34,7 +34,7 @@ node scripts/test.mjs --list changed     # 只列出要运行什么以及原因,
 | `gee` | 在真实的 Earth Engine 上运行 | `GEOENGINE_GEE_PROJECT=<项目 ID>`、已登录 Earth Engine、装好的内置环境 |
 | `osm` | 在装好的内置环境上运行 OSM 下载,服务是本机的假服务 | 装好的内置环境 |
 | `preview` | 在装好的内置环境上运行预览的读取端,读取测试自己生成的数据 | 装好的内置环境 |
-| `geodata` | 在装好的内置环境上运行 `readgeodata` 的读取,读取测试自己生成的数据 | 装好的内置环境 |
+| `geodata` | 在装好的内置环境上运行 `readgeodata` 的读取,读取测试自己生成的数据;并像 GeoAgent 的 shell 那样运行 GDAL 的命令,核对写出的坐标系 | 装好的内置环境 |
 | `scripts` | `scripts/` 下各脚本自己的测试,以及 GeoCode 改过的上游 lint 规则的测试 | 无(写入检测的测试只在 macOS 上运行) |
 
 GeoEngine 的单元测试会同时运行,所以各用例使用自己的假服务、引擎与临时目录,互不共用。
@@ -73,7 +73,7 @@ GeoEngine 的单元测试会同时运行,所以各用例使用自己的假服务
 单元测试中用替身代替了什么,哪些只有在真实软件或应用中才能验证:
 
 - QGIS:单元测试使用假的应用包,其中的解释器是一段 shell 脚本,只在 macOS 上运行。Windows 上识别路径、发现安装的逻辑在任何平台上都会测试,使用按 OSGeo4W 布局搭建的假目录树;通过启动脚本运行 QGIS,则只能在 Windows 上验证。
-- 内置的 Python 环境:单元测试使用一个很小的假包与替身 pixi-unpack,转而运行 `PATH` 中的 `python3`;它们是 shell 脚本,不在 Windows 上运行。真实的环境要在应用中验证。
+- 内置的 Python 环境:单元测试使用一个很小的假包与替身 pixi-unpack,转而运行 `PATH` 中的 `python3`;它们是 shell 脚本,不在 Windows 上运行。真实的安装要在应用中验证,Windows 上另有手动运行的工作流(第 10 节)。
 - GEE:单元测试不联网,earthengine-api 与 Google 的库都换成替身,脚本由 `PATH` 中的 Python 在临时的虚拟环境里真实执行,两个平台都能运行;保存、上传与读回资产的规则也在替身上检验。真实软件的测试只做查询和下载到临时目录,不保存资产(`CONVENTIONS.md` 第 5.2 节)。
 - OSM:都不联网,公共服务换成本机回环地址上的一个假服务。下载需要 shapely 与 GDAL,由 `osm` 套件在装好的内置环境上运行。对真实公共服务的检查不做成自动测试(`CONVENTIONS.md` 第 5.2 节)。
 - 预览:单元测试中的读取进程是由 Node 运行的一段替身,两个平台都能运行,测的是引擎怎样管理读取进程。读取端本身需要 GDAL、shapely 与 pyproj,由 `preview` 套件在装好的内置环境上运行,使用的是源码中的读取端,而不是装在环境中的那一份;矢量瓦片由测试中按格式规范另写的解码器读回核对。地图在窗口中是否画得正确,不在测试范围之内。
@@ -148,7 +148,7 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另外检查 GE
 
 只改了文档的推送不会触发检查,因为这样的改动 `changed` 也不会挑选任何套件(第 2 节),`docs/PATHS.md` 除外。PR 则不论改了什么都会运行检查。
 
-真实软件的套件、打包版的检查与写入检测不在其中,因为运行器上没有 QGIS、Earth Engine 的账号和装好的内置环境。这些检查按 `CONVENTIONS.md` 第 5.2 节,由维护者在本机补充运行。
+真实软件的套件、打包版的检查与写入检测不在其中,因为运行器上没有 QGIS、Earth Engine 的账号和装好的内置环境。这些检查按 `CONVENTIONS.md` 第 5.2 节,由维护者在本机补充运行,Windows 上的真实软件则用下面的 `windows-real.yml`。
 
 四个任务都通过,PR 才能合并。套件没有运行(退出码 3)也算失败,因为这些套件在运行器上本应全部运行。检查通过也不等于在 Windows 上验证过:GeoEngine 中以 shell 脚本模拟外部程序的测试在 Windows 上会跳过(第 6 节),内置环境的安装、真实的 QGIS 与打包版的检查也不在其中,涉及它们的改动要另外在 Windows 上运行。
 
@@ -157,3 +157,11 @@ node scripts/app/geo.mjs --qgis <QGIS.app> --gee <项目 ID>   # 另外检查 GE
 ```bash
 gh workflow run ci.yml -f platform=Windows -f tests='--file <测试文件>'
 ```
+
+改了 QGIS 的接入或内置环境,以及发布之前,在要检查的分支上手动运行 `.github/workflows/windows-real.yml`,它在 Windows 上装好真实的软件,再运行真实软件的套件:
+
+```bash
+gh workflow run windows-real.yml --ref <分支>
+```
+
+两个任务同时进行:`qgis` 安装 QGIS 长期版的官方安装包,运行 `qgis` 套件;`python` 把内置环境装进带空格的中文路径,运行 `osm`、`preview` 与 `geodata`。它不是 PR 合并的条件,也代替不了实机:不包括 Earth Engine、OSGeo4W 的 QGIS 与应用本身,运行器又是英文的 Windows,代码页是 1252。

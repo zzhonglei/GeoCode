@@ -2,7 +2,9 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
+import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { test } from "node:test"
 import { Bundled } from "../../src/bundled.ts"
 import { Geodata } from "../../src/geodata/index.ts"
@@ -11,9 +13,9 @@ import { SOURCE } from "../support/common.ts"
 import { pythonReady, start } from "../support/engine.ts"
 
 /**
- * Reads datasets with the base environment GeoCode installed in the data directory GEOENGINE_DATA names, as
- * scripts/test.mjs hands it over: its GDAL is what the read stands on. The reader is this source's, not the one
- * installed there.
+ * Reads and converts datasets with the base environment GeoCode installed in the data directory GEOENGINE_DATA names,
+ * as scripts/test.mjs hands it over: its GDAL is what both stand on. The reader is this source's, not the one installed
+ * there.
  */
 const data = process.env.GEOENGINE_DATA
 const base = data ? Environment.layout(data).basePython : ""
@@ -30,6 +32,50 @@ const fromSource: Geodata.Launch = (python) =>
     "-c",
     `import sys, runpy; sys.path.insert(0, ${JSON.stringify(SOURCE)}); runpy.run_module("geocodekit.geodata", run_name="__main__")`,
   ])
+
+/** The variables of GeoAgent's shell, as the kernel sets them from what the installed environment's startup file says. */
+const shell = (): NodeJS.ProcessEnv => {
+  const script = "import json, sys; from _geocode_environment import shell; print(json.dumps(shell(sys.argv[1])))"
+  const { command, args } = Bundled.python(base, ["-B", "-c", script, Environment.layout(data!).env])
+  const activation = JSON.parse(execFileSync(command, args, { encoding: "utf-8" })) as Environment.Activation
+  const kept = Object.entries(process.env).filter(
+    ([name]) => name.toUpperCase() !== "PATH" && !activation.remove.includes(name.toUpperCase()),
+  )
+  return {
+    ...activation.fallback,
+    ...Object.fromEntries(kept),
+    ...activation.set,
+    PATH: [...activation.path, process.env.PATH].join(path.delimiter),
+  }
+}
+
+// Guards against GDAL's commands losing PROJ's database, as they did on Windows under a Chinese user name: data in
+// another CRS was written as WGS 84, its coordinates unchanged, with no error.
+test("GDAL's commands in GeoAgent's shell keep the CRS of the data they convert", { skip: missing }, async () => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "geodata-commands-"))
+  try {
+    const source = path.join(folder, "parcels.geojson")
+    const written = path.join(folder, "parcels.gpkg")
+    const geometry = { type: "Point", coordinates: [12700000, 3580000] }
+    await fs.writeFile(
+      source,
+      JSON.stringify({
+        type: "FeatureCollection",
+        crs: { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::3857" } },
+        features: [{ type: "Feature", properties: {}, geometry }],
+      }),
+    )
+    execFileSync("ogr2ogr", [written, source], { env: shell() })
+    const db = new DatabaseSync(written, { readOnly: true })
+    try {
+      assert.equal(db.prepare("SELECT srs_id FROM gpkg_contents").get()?.srs_id, 3857)
+    } finally {
+      db.close()
+    }
+  } finally {
+    await fs.rm(folder, { recursive: true, force: true })
+  }
+})
 
 // Guards against a read that needs QGIS: the engine here has none, as a user who has not set QGIS up.
 test(

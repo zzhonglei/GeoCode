@@ -93,6 +93,8 @@ OSM 工具读取的预设库 `geocodekit/osm/_data.json`,由 `geoengine/` 中的
 
 内置的 Python 环境(`PYTHON.md`)由 `./scripts/stage-python.sh` 按 `geoengine/environment/` 中的定义打包,连同这个平台的 pixi-unpack 一起暂存到 `desktop/packages/electron/resources/python/`,打包时作为额外资源收进应用。环境的标识没有变化时,这个脚本会直接跳过;开发模式的启动脚本每次启动前都会运行它。传入 `win32-x64` 或 `darwin-arm64`,可以为另一个平台准备环境。修改了 `geoengine/environment/pixi.toml` 之后,要运行 `./scripts/stage-python.sh --lock` 重新生成两个平台的锁定清单 `pixi.lock`,并与它一起提交:打包只依照锁定清单,两者对不上时,暂存会直接报错。
 
+没有启动过应用的电脑要运行真实软件的测试时,在 `geoengine/` 中用 `node script/install-python.ts <数据目录>` 把暂存的环境装进去,装法与应用启动时相同。
+
 离线底图(`GEOENGINE.md` 第 2.6 节)的数据放在 GeoCode 仓库的一个 Release(`basemap-<日期>`)中,因为 OpenFreeMap 只保留最近几期的全球数据。`node scripts/stage-basemap.mjs` 把它下载到 `.cache/basemap/`,核对脚本中记录的校验值后,暂存到 `desktop/packages/electron/resources/basemap/`,打包时作为额外资源收进应用;开发模式的启动脚本和打包流程都会运行它,只在缓存中没有时才下载。更新底图时,用 `node scripts/cut-basemap.mjs <期号> openmaptiles-z6.pmtiles` 按范围截取新一期全球数据的第 0 到 6 级,与原有的晕渲、图标一起发布成新的 Release,再修改 `stage-basemap.mjs` 中的地址与校验值。
 
 更新锁定清单之后,要在两个平台上手动检查环境。检查在可写环境中进行:先不设任何变量运行一遍,再在用户环境中的 `GDAL_DATA`、`PROJ_DATA` 等变量指向别处、`~/.gdal/gdalrc` 关闭了驱动的情况下运行一遍。
