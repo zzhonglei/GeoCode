@@ -97,12 +97,17 @@ def kinds(entry):
 
 def tables(target):
     dataset = open_dataset(target, gdal.OF_VECTOR)
-    if dataset is None:
-        return None
-    return [dataset.GetLayer(index).GetName() for index in range(dataset.GetLayerCount())]
+    if dataset is not None:
+        return [dataset.GetLayer(index).GetName() for index in range(dataset.GetLayerCount())]
+    # GDAL opens a GeoPackage that holds no vector layer, but rasters or nothing, only to write to it.
+    import sqlite3
+    from pathlib import Path
+
+    connection = sqlite3.connect(Path(target).as_uri() + "?mode=ro", uri=True)
+    return [name for name, in connection.execute("SELECT table_name FROM gpkg_contents")]
 
 
-# Data GDAL cannot read through is left unknown: QGIS says what is wrong with it when it runs.
+# What cannot be read through is left unknown: of a layer, QGIS says what is wrong when it runs.
 def surveyed(survey, item):
     try:
         return survey(item)

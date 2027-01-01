@@ -126,16 +126,17 @@ test("a checked run holds the new names of its outputs until it ends", { skip: !
 })
 
 // Guards against a table QGIS replaces with the run told as done: it was numbered before the user was asked, and
-// another program, or a run once the hold on the name lapsed, added a table of that name meanwhile.
+// another program, or a run once the hold on the name lapsed, added a table of that name meanwhile; or the GeoPackage,
+// as one a script was stopped in the middle of writing, could not be listed and was taken for empty.
 test(
-  "a run is refused when its GeoPackage was given a table of the same name since it was planned",
+  "a run is refused when its GeoPackage was given a table of the same name since it was planned, or cannot be listed",
   { skip: !darwin },
   async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "geoengine-qgis-"))
     try {
       const at = (name: string) => path.join(directory, name)
-      const held = (tables: string[]) => mark({ layers: [["point"]], tables: [tables] })
-      const inspect = `if [ -e '${at("added")}' ]; then ${held(["Roads"])}; else ${held(["rivers"])}; fi`
+      const held = (tables: string[] | null) => mark({ layers: [["point"]], tables: [tables] })
+      const inspect = `if [ -e '${at("unread")}' ]; then ${held(null)}; elif [ -e '${at("added")}' ]; then ${held(["Roads"])}; else ${held(["rivers"])}; fi`
       const run = `touch '${at("ran")}'; ${mark({ type: "result", ok: true, outputs: {} })}`
       const engine = await start(await fakeApp(directory, { python: fake(READY, run, mark(CATALOG), inspect) }))
       await fs.writeFile(at("city.gpkg"), "")
@@ -149,7 +150,16 @@ test(
         await fs.writeFile(at("added"), "")
         const refused = await engine.request({ algorithm: "native:buffer", parameters: planned })
         assert.ok(!refused.ok && refused.error.code === "taken", JSON.stringify(refused))
+        await fs.writeFile(at("unread"), "")
+        for (const [method, params] of [
+          ["qgis.prepare", { algorithm: "native:buffer", parameters, files }],
+          ["qgis.run", { algorithm: "native:buffer", parameters: planned }],
+        ] as const) {
+          const unread = await engine.request(params, 10000, method)
+          assert.ok(!unread.ok && unread.error.code === "unseen", JSON.stringify(unread))
+        }
         await assert.rejects(fs.access(at("ran")))
+        await fs.rm(at("unread"))
         await fs.rm(at("added"))
         assert.ok((await engine.request({ algorithm: "native:buffer", parameters: planned })).ok)
       } finally {
