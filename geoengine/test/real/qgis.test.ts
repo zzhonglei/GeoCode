@@ -156,6 +156,22 @@ for (const app of apps) {
       const layers = query(cells, "SELECT table_name FROM gpkg_contents ORDER BY table_name")
       assert.deepEqual(layers, ["cells", "cells_1"])
 
+      // Guards against a GeoPackage of rasters alone, which GDAL does not open to read its layers, refused as unreadable.
+      const surface = { EXTENT: "0,4,0,4 [EPSG:4326]", TARGET_CRS: "EPSG:4326", PIXEL_SIZE: 1, NUMBER: 1 }
+      await step("qgis.run", {
+        algorithm: "native:createconstantrasterlayer",
+        parameters: { ...surface, OUTPUT: at("dem.gpkg") },
+      })
+      const beside = {
+        ...centroids,
+        parameters: { ...centroids.parameters, OUTPUT: `ogr:dbname='${at("dem.gpkg")}' table="points" (geom)` },
+      }
+      const found = (await step("qgis.locate", beside)).files
+      const placed = (await step("qgis.prepare", { ...beside, files: found })).plan
+      await step("qgis.run", { algorithm: beside.algorithm, parameters: placed.parameters })
+      const both = query(at("dem.gpkg"), "SELECT table_name FROM gpkg_contents ORDER BY table_name")
+      assert.deepEqual(both, ["dem", "points"])
+
       // Guards against QGIS renaming the feedback methods the run script overrides, which would drop every message.
       const buffered = await engine.request(
         {

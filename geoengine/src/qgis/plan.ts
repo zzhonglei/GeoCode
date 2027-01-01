@@ -176,7 +176,7 @@ export interface Numbered {
  */
 export const number = async (
   found: readonly Slot[],
-  tables: ReadonlyMap<string, readonly string[] | null>,
+  tables: ReadonlyMap<string, readonly string[]>,
   reserved: ReadonlySet<string>,
 ): Promise<Numbered> => {
   const taken = new Set(reserved)
@@ -377,10 +377,29 @@ export const taken = async (found: readonly Slot[]) => {
   return undefined
 }
 
+/**
+ * What each GeoPackage outputs add a table to holds, nothing where it is not there yet. One that is there and could not
+ * be listed, as one a program was stopped in the middle of writing, is no answer: taken for empty, it would have QGIS
+ * replace a table of the same name.
+ */
+export const holdings = (tables: readonly Slot[], found: Inspect.Inspection["tables"]) =>
+  Promise.all(
+    tables.map(async ({ file }, index) => {
+      const names = found[index] ?? undefined
+      if (names === undefined && (await exists(file))) {
+        throw new Unseen(
+          `${file} cannot be read, so nothing was run: a table added there could replace one it holds. Check the file, or write to another one.`,
+          "its tables could not be listed",
+        )
+      }
+      return names ?? []
+    }),
+  )
+
 /** The first of the tables outputs add that its GeoPackage has by now, which QGIS would replace, given what each holds. */
-export const replaced = (tables: readonly Slot[], held: Inspect.Inspection["tables"]) => {
+export const replaced = (tables: readonly Slot[], held: readonly (readonly string[])[]) => {
   const slot = tables.find((slot, index) =>
-    (held[index] ?? []).some((name) => name.toLowerCase() === tableOf(slot).name.toLowerCase()),
+    held[index]!.some((name) => name.toLowerCase() === tableOf(slot).name.toLowerCase()),
   )
   return slot && `${slot.file} (table ${tableOf(slot).name})`
 }
@@ -414,11 +433,8 @@ export const beingWritten = (file: string) =>
 
 /** A place that cannot be looked at, so what a run would write over there cannot be told. */
 export class Unseen extends Error {
-  constructor(place: string, cause: unknown) {
-    super(
-      `${place} cannot be read, so nothing was run: an output there could overwrite what it holds. Use another folder, or ask the user to give GeoCode access to this one.`,
-      { cause },
-    )
+  constructor(message: string, cause: unknown) {
+    super(message, { cause })
   }
 }
 
@@ -640,7 +656,10 @@ function databases(found: readonly Slot[]) {
 function none(place: string) {
   return (error: NodeJS.ErrnoException): string[] => {
     if (error.code === "ENOENT" || error.code === "ENOTDIR") return []
-    throw new Unseen(place, error)
+    throw new Unseen(
+      `${place} cannot be read, so nothing was run: an output there could overwrite what it holds. Use another folder, or ask the user to give GeoCode access to this one.`,
+      error,
+    )
   }
 }
 

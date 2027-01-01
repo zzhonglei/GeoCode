@@ -327,14 +327,14 @@ test("a table added to a GeoPackage that has it takes the first free table name"
   const numbered = await Plan.number(found, new Map([["/w/db.gpkg", ["roads", "Roads_1"]]]), new Set())
   assert.equal(numbered.slots[0]!.after, '\' table="Roads_2" (geom)')
   assert.deepEqual(numbered.claimed, ["/w/db.gpkg|roads_2"])
-  const fresh = await Plan.number(found, new Map([["/w/db.gpkg", null]]), new Set())
+  const fresh = await Plan.number(found, new Map([["/w/db.gpkg", []]]), new Set())
   assert.equal(fresh.slots[0]!.after, '\' table="Roads" (geom)')
   // Guards against a table written over the layer of a run planned before it, which writes the GeoPackage whole: both
   // are told as done, and that layer is gone.
   const beside = async (table: string) => {
     const parameters = { OUTPUT: `ogr:dbname='/w/DB.gpkg' table="${table}" (geom)` }
     const adding = located({ algorithm: "native:buffer", parameters }).slots
-    return (await Plan.number(adding, new Map([["/w/DB.gpkg", null]]), new Set(["/w/db.gpkg"]))).slots[0]!.after
+    return (await Plan.number(adding, new Map([["/w/DB.gpkg", []]]), new Set(["/w/db.gpkg"]))).slots[0]!.after
   }
   assert.equal(await beside("db"), '\' table="db_1" (geom)')
   assert.equal(await beside("roads"), '\' table="roads" (geom)')
