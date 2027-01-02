@@ -68,6 +68,33 @@ export const refusesHiddenSidecarName = async (files: FilesAPI, path: string): P
   return true;
 };
 
+type Move = { from: string; to: string };
+type Rename = NonNullable<FilesAPI['rename']>;
+
+// A rollback can itself meet a file in use. Report the actual locations, including parts we never reached.
+const restore = async (rename: Rename, moved: Move[], all: Move[]) => {
+  const stranded = new Set<string>();
+  for (const back of [...moved].reverse()) {
+    if (!(await rename(back.to, back.from).then((answer) => answer.success, () => false))) stranded.add(back.to);
+  }
+  if (stranded.size > 0) {
+    toast.error(text().datasetSplit(all.map((move) => (stranded.has(move.to) ? move.to : move.from))));
+  }
+};
+
+const moveParts = async (rename: Rename, moves: Move[], main?: Move) => {
+  const moved = main ? [main] : [];
+  try {
+    for (const move of moves) {
+      if (!(await rename(move.from, move.to)).success) throw new Error(`Could not move ${move.from}`);
+      moved.push(move);
+    }
+  } catch (error) {
+    await restore(rename, moved, main ? [main, ...moves] : moves);
+    throw error;
+  }
+};
+
 /**
  * Renames or moves a file as `files.rename` does; a dataset's main file takes its sidecars along. A part that cannot
  * move, a taken name among them, puts the moved files back and fails with that part's error.
@@ -87,23 +114,7 @@ export const renameDataset = async (files: FilesAPI, fromPath: string, toPath: s
   }));
   const result = await rename(fromPath, toPath);
   if (!result.success) return result;
-  const moved: typeof moves = [];
-  try {
-    for (const move of moves) {
-      if (!(await rename(move.from, move.to)).success) throw new Error(`Could not move ${move.from}`);
-      moved.push(move);
-    }
-  } catch (error) {
-    const main = { from: fromPath, to: toPath };
-    const stranded = new Set<string>();
-    for (const back of [...moved].reverse().concat(main)) {
-      if (!(await rename(back.to, back.from).then((answer) => answer.success, () => false))) stranded.add(back.to);
-    }
-    if (stranded.size > 0) {
-      toast.error(text().datasetSplit([main, ...moves].map((move) => (stranded.has(move.to) ? move.to : move.from))));
-    }
-    throw error;
-  }
+  await moveParts(rename, moves, { from: fromPath, to: toPath });
   return result;
 };
 
@@ -241,14 +252,44 @@ export const largestFirst = (uploads: readonly File[], upload: Upload): Upload =
   };
 };
 
-/**
- * Deletes a file as `files.delete` does; a dataset's main file takes its sidecars along. The main file goes first, so
- * one that cannot be deleted leaves the dataset whole; a sidecar that cannot be deleted is named and stays listed.
- */
+// On Windows another program may hold only the DBF open. Move each sidecar aside in the same folder before
+// deleting anything, so that a lock on any part, including the main file, leaves the original dataset recoverable.
+const deleteWithStagedParts = async (rename: Rename, remove: NonNullable<FilesAPI['delete']>, path: string, parts: string[]) => {
+  const { parent } = parentAndName(path);
+  const prefix = `geocode-${crypto.randomUUID()}-`;
+  const moves = parts.map((part) => ({
+    from: inFolder(parent, part),
+    to: inFolder(parent, prefix + part),
+  }));
+  await moveParts(rename, moves);
+  let deleted = false;
+  try {
+    deleted = (await remove(path)).success;
+  } finally {
+    if (!deleted) await restore(rename, moves, moves);
+  }
+  if (!deleted) return { success: false };
+
+  // The main file is gone. If a new lock prevents cleanup, put the surviving part back or name its temporary path.
+  const left: string[] = [];
+  for (const move of moves) {
+    if (await remove(move.to).then((answer) => answer.success, () => false)) continue;
+    const back = await rename(move.to, move.from).then((answer) => answer.success, () => false);
+    left.push(parentAndName(back ? move.from : move.to).name);
+  }
+  if (left.length > 0) toast.error(text().partsLeft(left));
+  return { success: left.length === 0 };
+};
+
+/** A dataset's main file takes the sidecars it alone owns. */
 export const deleteDataset = async (files: FilesAPI, path: string): Promise<{ success: boolean }> => {
   if (!files.delete) throw new Error('Deleting is not supported');
   const remove = files.delete;
   const parts = await datasetParts(files, path);
+  if (parts.length > 0 && geoDataFormat(path) === 'shp') {
+    if (!files.rename) throw new Error('Deleting a Shapefile requires rename support');
+    return deleteWithStagedParts(files.rename, remove, path, parts);
+  }
   const result = await remove(path);
   if (!result.success || parts.length === 0) return result;
   const { parent } = parentAndName(path);

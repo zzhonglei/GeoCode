@@ -83,8 +83,7 @@ _WINDOWS = sys.platform == "win32"
 # variables where they are not ASCII, as under a Chinese user name.
 _MISREAD = _WINDOWS and not sys.base_prefix.isascii()
 
-# GDAL would send PROJ to a lost path, and without PROJ's database it writes a wrong CRS, or none, with no error. Sent
-# nowhere, PROJ finds the database from where its own library is, and keeps its grids in the user's local folder.
+# PROJ can also truncate a non-ASCII path when looking relative to its DLL. Give GDAL the database through gdalrc.
 _REMOVED = ["PROJ_DATA", "PROJ_LIB", "PROJ_USER_WRITABLE_DIRECTORY"] if _MISREAD else []
 
 
@@ -103,9 +102,14 @@ def _variables():
         # it uses, kept beside the base environment where that path is read right.
         "PROJ_NETWORK": "ON",
         "PROJ_USER_WRITABLE_DIRECTORY": os.path.join(os.path.dirname(base), "proj"),
-        # A file that is never there, read in place of the user's ~/.gdal/gdalrc.
+        # Keep the user's GDAL configuration out of both Python and the command-line tools.
         "GDAL_CONFIG_FILE": os.path.join(base, "gdalrc"),
     }
+    if _MISREAD:
+        from urllib.parse import quote
+
+        # GDAL opens this UTF-8 file through VSI. Only ASCII crosses the Windows environment.
+        variables["GDAL_CONFIG_FILE"] = "/vsicached?file=" + quote(variables["GDAL_CONFIG_FILE"])
     for name in _REMOVED:
         variables.pop(name, None)
     return variables
@@ -310,7 +314,10 @@ const DIST_INFO = new RegExp(`^${Geocodekit.NAME}-.+\\.dist-info$`)
 
 /** Both from the main process. */
 export interface Places {
-  /** The folder holding what scripts/stage-python.sh staged: python.tar, pixi-unpack and python.json. */
+  /**
+   * The folder holding what scripts/stage-python.sh staged: python.tar, pixi-unpack, on Windows the VC runtime's DLL
+   * that pixi-unpack needs, and python.json.
+   */
   readonly bundle: string
   /** GeoCode's data directory, whose python folder holds the environment. */
   readonly data: string
@@ -355,6 +362,7 @@ export const layout = (data: string) => {
     root,
     base,
     env,
+    gdalrc: WINDOWS && Buffer.byteLength(base) !== base.length ? path.join(base, "gdalrc") : undefined,
     marker: path.join(root, "base.json"),
     basePython: WINDOWS ? path.join(base, "python.exe") : path.join(base, "bin", "python3"),
     envPython: WINDOWS ? path.join(env, "Scripts", "python.exe") : path.join(env, "bin", "python"),
@@ -539,6 +547,22 @@ export const capability = (places: Places): Engine.Capability =>
       if (creating) yield* create()
       // At every start, as the startup file: GeoEngine's own text, and the packages of the base installed now.
       const described = yield* describe(bundle.python)
+      // A successful GDAL format conversion can still have lost the input CRS. Resolve a code before activation.
+      if (where.gdalrc) {
+        const checked = yield* runtime
+          .run({
+            command: path.join(where.base, "Library", "bin", "gdalsrsinfo.exe"),
+            args: ["-o", "epsg", "EPSG:3857"],
+            env: described.shell.set,
+            delivery: { mode: "collect" },
+            clocks: { total: DESCRIBE_TIMEOUT },
+          })
+          .pipe(Effect.mapError((error) => new Failed({ step: "environment", message: error.message })))
+        yield* expect("environment", "gdalsrsinfo", checked, checked.stderr || checked.stdout)
+        if (checked.stdout.trim() !== "EPSG:3857") {
+          return yield* new Failed({ step: "environment", message: "GDAL could not identify EPSG:3857" })
+        }
+      }
       yield* attempt("environment", () => pin(where, described.packages))
       // Before ready, so nothing that waits for it meets a library loaded for the first time.
       yield* warm(installing || creating)
@@ -666,8 +690,8 @@ async function made(where: ReturnType<typeof layout>) {
 
 /**
  * What GeoEngine writes into the base environment beside the packages, by path, as this GeoCode writes it: the
- * EXTERNALLY-MANAGED file, the startup file, and geocodekit with its dist-info. The startup module comes before the
- * .pth file that imports it, so a start cut short never leaves the .pth file without the module.
+ * EXTERNALLY-MANAGED file, the startup file, gdalrc where needed, and geocodekit with its dist-info. The startup
+ * module precedes the .pth file that imports it, so a start cut short never leaves the .pth file without the module.
  */
 function own(where: ReturnType<typeof layout>, python: string) {
   const stdlib = where.stdlib(python)
@@ -678,6 +702,10 @@ function own(where: ReturnType<typeof layout>, python: string) {
     [path.join(site, `${STARTUP_MODULE}.py`), STARTUP],
     [path.join(site, `${STARTUP_MODULE}.pth`), STARTUP_PTH],
   ])
+  if (where.gdalrc) {
+    const proj = path.join(where.base, "Library", "share", "proj")
+    written.set(where.gdalrc, `[configoptions]\nPROJ_DATA=${proj}\n`)
+  }
   for (const [file, text] of [...files, ...distInfo(Geocodekit.PACKAGE.version, files)]) {
     written.set(path.join(site, ...file.split("/")), text)
   }

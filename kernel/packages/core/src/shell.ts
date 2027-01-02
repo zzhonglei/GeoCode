@@ -32,6 +32,7 @@ import { Location } from "./location.js"
 import { Global } from "@opencode/util/global"
 import { PersistentPty } from "./persistent-pty.js"
 import { ShellSelect } from "./shell/select.js"
+import { GeoShell } from "./geocode/shell.js" // GeoCode: UTF-8 output for local PowerShell commands
 import type { ShellCreateBefore } from "@opencode/plugin/effect/shell"
 import { PluginHooks } from "./plugin/hooks.js"
 import { SessionEnvironment } from "./session/environment.js"
@@ -995,7 +996,7 @@ const layer = () =>
           .pipe(Effect.mapError((cause) => new AppProcess.AppProcessError({ command: invocation.command, cause })))
 
         const id = Shell.ID.ascending()
-        const args = ShellSelect.args(invocation.shell, invocation.command)
+        const args = GeoShell.args(invocation.shell, invocation.command, target.local) // GeoCode: only after permission checks
         const file = path.join(outputDir, `${id}.out`)
 
         const info: Info = {
