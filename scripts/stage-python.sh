@@ -11,6 +11,9 @@ ENV="$ROOT/geoengine/environment"
 STAGE="$ROOT/desktop/packages/electron/resources/python"
 CACHE="$ROOT/.cache/python"
 HOST=$(node -p 'process.platform + "-" + process.arch')
+# Both systems' own tar reads zip files. Git Bash's tar does not.
+TAR=tar
+if [ "$HOST" = win32-x64 ]; then TAR="$SYSTEMROOT/System32/tar.exe"; fi
 
 field() {
   node -p 'process.argv.slice(2).reduce((value, key) => value[key], require(process.argv[1]))' "$ENV/tools.json" "$@"
@@ -42,7 +45,7 @@ tool() {
       "$CACHE/$asset" "$(field "$1" "$2" sha256)"
     mkdir -p "$folder"
     case $asset in
-      *.zip) unzip -qo "$CACHE/$asset" -d "$folder" ;;
+      *.zip) "$TAR" -xf "$CACHE/$asset" -C "$folder" ;;
       *.tar.gz) tar -xzf "$CACHE/$asset" -C "$folder" ;;
       *) cp "$CACHE/$asset" "$binary" ;;
     esac
@@ -113,7 +116,8 @@ if ! "$PIXI" lock --check --no-config --manifest-path "$ENV/pixi.toml" >/dev/nul
 fi
 
 # All of python.json, so a stage from before it held a field GeoEngine reads is written again.
-if [ -f "$STAGE/python.tar" ] && [ "$(cat "$STAGE/python.json" 2>/dev/null)" = "$JSON" ]; then
+if [ -f "$STAGE/python.tar" ] && [ "$(cat "$STAGE/python.json" 2>/dev/null)" = "$JSON" ] &&
+  { [ "$PLATFORM" != win32-x64 ] || [ -s "$STAGE/vcruntime140.dll" ]; }; then
   echo "staged Python environment $ID is up to date"
   exit 0
 fi
@@ -146,5 +150,13 @@ mkdir -p "$STAGE"
 rm -f "$STAGE"/*
 mv "$CACHE/python-$PLATFORM.tar" "$STAGE/python.tar"
 cp "$UNPACK" "$STAGE/"
+if [ "$PLATFORM" = win32-x64 ]; then
+  # On a clean Windows installation pixi-unpack needs this DLL before it can install the package that supplies it.
+  # A .conda is a zip (tar needs to seek in it). Use Node for zstd, which not every system tar supports.
+  "$TAR" -xOf "$STAGE/python.tar" 'channel/win-64/vc14_runtime-*.conda' > "$CACHE/vc14_runtime.conda"
+  "$TAR" -xOf "$CACHE/vc14_runtime.conda" 'pkg-*.tar.zst' |
+    node -e 'process.stdout.write(require("node:zlib").zstdDecompressSync(require("node:fs").readFileSync(0)))' |
+    "$TAR" -xf - -C "$STAGE" vcruntime140.dll
+fi
 printf '%s\n' "$JSON" > "$STAGE/python.json"
 echo "staged Python environment $ID for $PLATFORM at $STAGE"

@@ -4,44 +4,12 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
-import { shellPython } from "../../support/common.ts"
-import { bundle, calls, settle, temporary } from "../../support/python.ts"
-
-test(
-  "the Python is run isolated, with the network's variables and HOME of the engine's environment alone",
-  { skip: !shellPython },
-  async () => {
-    const directory = await temporary()
-    process.env.https_proxy = "http://proxy.test:3128"
-    process.env.ALL_PROXY = "socks5://proxy.test:1080"
-    process.env.GDAL_DATA = "/the/user's/gdal"
-    process.env.GEOENGINE_TEST_USER_ONLY = "the user's"
-    try {
-      await settle(directory, await bundle(directory, "one"))
-      const pythons = (await calls(directory)).filter((call) => call.program === "PYTHON")
-      assert.ok(pythons.length > 0)
-      for (const { args, env } of pythons) {
-        assert.deepEqual(args.slice(0, 4), ["-I", "-X", "utf8", "-u"])
-        assert.equal(env.get("https_proxy"), "http://proxy.test:3128")
-        assert.equal(env.get("HOME"), process.env.HOME)
-        // Guards against a proxy the kernel's model requests do not follow.
-        assert.ok(!env.has("ALL_PROXY"))
-        assert.ok(!env.has("GDAL_DATA"))
-        assert.ok(!env.has("GEOENGINE_TEST_USER_ONLY"))
-      }
-    } finally {
-      delete process.env.https_proxy
-      delete process.env.ALL_PROXY
-      delete process.env.GDAL_DATA
-      delete process.env.GEOENGINE_TEST_USER_ONLY
-      await fs.rm(directory, { recursive: true, force: true })
-    }
-  },
-)
+import { python3 } from "../../support/common.ts"
+import { bundle, settle, temporary, unbundled } from "../../support/python.ts"
 
 test(
   "every Python of the environment sets the environment's own variables as it starts, in place of the user's",
-  { skip: !shellPython },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -63,7 +31,7 @@ test(
         `site.addsitedir(${JSON.stringify(site)})`,
         `print(json.dumps([sys.base_prefix, {name: os.environ.get(name) for name in ${JSON.stringify(names)}}]))`,
       ].join("\n")
-      const output = execFileSync(shellPython!, ["-I", "-c", script], {
+      const output = execFileSync(python3!, ["-I", "-c", script], {
         encoding: "utf-8",
         env: Object.fromEntries(names.map((name) => [name, "the user's"])),
       })
@@ -84,7 +52,7 @@ test(
 
 test(
   "every Python of the environment takes its proxy from the proxy variables alone, as the kernel does",
-  { skip: !shellPython },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -130,7 +98,7 @@ test(
           `    "variables": {name: os.environ.get(name) for name in ${JSON.stringify(names)}},`,
           "}))",
         ].join("\n")
-        return JSON.parse(execFileSync(shellPython!, ["-I", "-c", script], { encoding: "utf-8", env }))
+        return JSON.parse(execFileSync(python3!, ["-I", "-c", script], { encoding: "utf-8", env }))
       }
 
       const loopback = "listed.test,localhost,127.0.0.1,::1,[::1]"
@@ -188,7 +156,7 @@ test(
 
 test(
   "on Windows the environment's folders come first in PATH, the working environment's before the base's, and its certificates stand in for the user's empty ones",
-  { skip: !shellPython },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -200,7 +168,7 @@ test(
       const run = (prefix: string, PATH: string) =>
         JSON.parse(
           execFileSync(
-            shellPython!,
+            python3!,
             [
               "-I",
               "-c",
@@ -212,7 +180,8 @@ test(
                 `sys.base_prefix = ${JSON.stringify(base)}`,
                 `sys.prefix = ${JSON.stringify(prefix)}`,
                 `exec(open(${JSON.stringify(module)}, encoding="utf-8").read(), {"__name__": "_geocode_environment"})`,
-                'print(json.dumps({name: os.environ.get(name) for name in ["PATH", "SSL_CERT_FILE", "SSL_CERT_DIR"]}))',
+                'names = ["PATH", "SSL_CERT_FILE", "SSL_CERT_DIR", "OPENPYXL_LXML"]',
+                "print(json.dumps({name: os.environ.get(name) for name in names}))",
               ].join("\n"),
             ],
             { encoding: "utf-8", env: { PATH, SSL_CERT_FILE: "", SSL_CERT_DIR: "C:\\the user's\\certs" } },
@@ -233,12 +202,84 @@ test(
         PATH: [...folders, user].join(";"),
         SSL_CERT_FILE: path.win32.join(library, "ssl", "cacert.pem"),
         SSL_CERT_DIR: "C:\\the user's\\certs",
+        // Guards against a script that reads a GeoPackage and then writes a workbook crashing.
+        OPENPYXL_LXML: "False",
       })
       // Guards against the base's folders going before the working environment's, as its activated shell has them:
       // a pip or python a script runs would be the base's.
       const scripts = path.win32.join(path.win32.dirname(base), "envs", "default", "Scripts")
       const activated = run(path.win32.dirname(scripts), [scripts, ...folders, user].join(";"))
       assert.equal(activated.PATH, [scripts, ...folders, user].join(";"))
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  },
+)
+
+// Guards against GDAL losing its data, its plugins and PROJ's database under a home that is not ASCII, as with a Chinese
+// user name: it then writes a wrong CRS, or none, with no error, and only on such a Windows.
+test(
+  "on Windows, where the environment's path is not ASCII, GDAL is given its paths by its binding, and PROJ and TLS none",
+  { skip: unbundled },
+  async () => {
+    const directory = await temporary()
+    try {
+      const where = Environment.layout(path.join(directory, "data"))
+      await settle(directory, await bundle(directory, "one"))
+      const module = path.join(where.stdlib("3.13.16"), "site-packages", "_geocode_environment.py")
+      const stubs = path.join(directory, "stubs")
+      await fs.mkdir(path.join(stubs, "osgeo"), { recursive: true })
+      await fs.writeFile(path.join(stubs, "osgeo", "__init__.py"), "")
+      await fs.writeFile(path.join(stubs, "osgeo", "gdal.py"), "")
+      const binding = [
+        "given = {}",
+        "registered = []",
+        "SetConfigOption = given.__setitem__",
+        "AllRegister = lambda: registered.append(dict(given))",
+      ]
+      await fs.writeFile(path.join(stubs, "osgeo", "_gdal.py"), binding.join("\n"))
+      const run = (base: string) =>
+        JSON.parse(
+          execFileSync(
+            python3!,
+            [
+              "-I",
+              "-X",
+              "utf8",
+              "-c",
+              [
+                "import json, ntpath, os, sys",
+                `sys.path.insert(0, ${JSON.stringify(stubs)})`,
+                'sys.platform = "win32"',
+                "os.path = ntpath",
+                'os.pathsep = ";"',
+                `sys.base_prefix = sys.prefix = ${JSON.stringify(base)}`,
+                'startup = {"__name__": "_geocode_environment"}',
+                `exec(open(${JSON.stringify(module)}, encoding="utf-8").read(), startup)`,
+                "from osgeo import _gdal, gdal",
+                'names = ("PROJ_DATA", "PROJ_LIB", "SSL_CERT_FILE", "GDAL_CURL_CA_BUNDLE")',
+                "lost = [os.environ.get(name) for name in names]",
+                'shell = startup["shell"](sys.prefix)',
+                'print(json.dumps({"given": _gdal.given, "at": _gdal.registered, "lost": lost, "shell": shell}))',
+              ].join("\n"),
+            ],
+            { encoding: "utf-8", env: { PROJ_DATA: "C:\\the user's", PROJ_LIB: "C:\\the user's" } },
+          ),
+        )
+      const base = "C:\\Users\\张三\\.local\\share\\geocode\\python\\base"
+      const library = path.win32.join(base, "Library")
+      const chinese = run(base)
+      assert.equal(chinese.given.GDAL_DATA, path.win32.join(library, "share", "gdal"))
+      // Registered again once they are given: importing the binding alone would leave out every plugin.
+      assert.equal(chinese.at[0]?.GDAL_DRIVER_PATH, path.win32.join(library, "lib", "gdalplugins"))
+      assert.deepEqual(chinese.lost, [null, null, null, ""])
+      assert.ok(!("PROJ_DATA" in chinese.given) && !("PROJ_DATA" in chinese.shell.set))
+      assert.ok(chinese.shell.remove.includes("PROJ_DATA") && chinese.shell.remove.includes("PROJ_LIB"))
+      assert.deepEqual(chinese.shell.fallback, {})
+
+      const ascii = run("C:\\Users\\me\\.local\\share\\geocode\\python\\base")
+      assert.deepEqual(ascii.given, {})
+      assert.ok(ascii.lost[0].endsWith("proj") && "PROJ_DATA" in ascii.shell.set)
     } finally {
       await fs.rm(directory, { recursive: true, force: true })
     }

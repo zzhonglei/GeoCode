@@ -41,7 +41,7 @@ const basemapPath = () =>
 const browserMcpPath = () =>
   app.isPackaged ? path.join(process.resourcesPath, 'browser-mcp') : path.join(app.getAppPath(), 'resources', 'browser-mcp');
 
-const fork = (log, platform) => {
+const fork = (log) => {
   const modulePath = enginePath();
   if (!fs.existsSync(modulePath)) {
     throw Object.assign(new Error(`GeoEngine is missing at ${modulePath}.`), { code: 'ENOENT' });
@@ -64,8 +64,8 @@ const fork = (log, platform) => {
   return utilityProcess.fork(modulePath, args, {
     serviceName: 'GeoEngine',
     env: withEngineProxy(withoutAppVariables(overlayEnvironment(process.env, settingsVariables(log)))),
-    // A relaunched Windows app can have no valid stdout to inherit. GeoEngine reports over IPC and stderr.
-    stdio: ['ignore', platform === 'win32' ? 'ignore' : 'inherit', 'pipe'],
+    // Its log is its stderr. On Windows a relaunched app has no stdout to hand on, and crashes trying to.
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
 };
 
@@ -110,11 +110,11 @@ const statusListeners = new Set();
  * environment is merged, and before spawnLocalServer loads the shell server, whose outbound proxy rewrites NO_PROXY in
  * this process: GeoEngine gets the NO_PROXY the user wrote, a "*" alone included (engine-proxy.mjs).
  */
-export const startGeoEngine = ({ log, onFailure, platform = process.platform }) => {
+export const startGeoEngine = ({ log, onFailure }) => {
   // A quit can come before startup gets this far.
   if (stopped) return;
   if (!supervisor) {
-    supervisor = createSupervisor({ fork: () => fork(log, platform), killTree, log, onFailure });
+    supervisor = createSupervisor({ fork: () => fork(log), killTree, log, onFailure });
     supervisor.onStatus((domain, value) => {
       for (const listener of statusListeners) listener(domain, value);
     });

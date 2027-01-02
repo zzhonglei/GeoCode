@@ -1,8 +1,9 @@
-import { execFileSync } from "node:child_process"
+import { execFile, execFileSync } from "node:child_process"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { promisify } from "node:util"
 
 /** geocodekit's source, which the tests' Python imports in place of the package installed in the base environment. */
 export const SOURCE = fileURLToPath(new URL("../../python/", import.meta.url))
@@ -24,42 +25,44 @@ export const alive = (pid: number) => {
   }
 }
 
-/** The system Python interpreter, to stand in for GeoCode's own; none skips the tests that need one. */
+/**
+ * A real interpreter of this computer's, to stand in for GeoCode's own. Without one the tests that need it are skipped,
+ * but on GitHub fail: its checks would pass with a third of GeoEngine's tests not run.
+ */
 export const python3 = (() => {
-  const command = process.platform === "win32" ? "python.exe" : "python3"
+  const name = process.platform === "win32" ? "python" : "python3"
   try {
     return (
-      execFileSync(command, ["-I", "-B", "-X", "utf8", "-c", "import sys; print(sys.executable)"], {
-        encoding: "utf-8",
-      }).trim() || undefined
+      execFileSync(name, ["-X", "utf8", "-c", "import sys; print(sys.executable)"], { encoding: "utf-8" }).trim() ||
+      undefined
     )
-  } catch {
+  } catch (error) {
+    if (process.env.CI) throw error
     return
   }
 })()
 
-// The fake pixi-unpack and the Python it installs are POSIX shell scripts.
-export const shellPython = process.platform === "win32" ? undefined : python3
-
 /**
- * An interpreter at `file` that runs `python` with `paths` first on its path. Isolated as GeoEngine runs it, Python
- * ignores PYTHONPATH, so they are put there by a line before the program it reads from standard input. Its bytecode
- * goes to the temporary directory: the package's own folder is not the tests' to write in.
+ * An interpreter in `folder` that runs as `python` does, with its packages, and `paths` before them on its path: a
+ * virtual environment, which every system starts as a program of its own. Isolated as GeoEngine runs it, Python
+ * ignores PYTHONPATH, so a .pth file puts them there. Its bytecode goes to the temporary directory: neither the
+ * package's own folder nor GeoCode's real environment is the tests' to write in.
  */
-export const pythonWith = async (file: string, python: string, paths: readonly string[]) => {
+export const pythonWith = async (folder: string, python: string, paths: readonly string[]) => {
+  await promisify(execFile)(python, ["-I", "-B", "-m", "venv", "--without-pip", "--system-site-packages", folder])
+  const ask = [
+    "-I",
+    "-B",
+    "-X",
+    "utf8",
+    "-c",
+    "import sys, sysconfig; print(sys.executable); print(sysconfig.get_path('purelib'))",
+  ]
+  const program = process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python"]
+  const { stdout } = await promisify(execFile)(path.join(folder, ...program), ask, { encoding: "utf-8" })
+  const [executable = "", site = ""] = stdout.trim().split(/\r?\n/)
   const cache = path.join(os.tmpdir(), "geoengine-pycache")
-  const preamble = `import sys; sys.pycache_prefix = ${JSON.stringify(cache)}; sys.path[:0] = ${JSON.stringify(paths)}`
-  if (process.platform === "win32") {
-    // cmd cannot pipe the program through sh in the task's system-only PATH. Keep Python source out of cmd's parser.
-    await fs.writeFile(file + ".py", `${preamble}\nexec(compile(sys.stdin.buffer.read(), "<stdin>", "exec"))\n`)
-    // The batch file contains the interpreter path, including any non-ASCII user name.
-    await fs.writeFile(
-      file + ".cmd",
-      `@chcp 65001 >nul\r\n@"${python.replaceAll("%", "%%")}" -I -X utf8 -u "%~dpn0.py"\r\n`,
-    )
-    return file + ".cmd"
-  }
-  await fs.writeFile(file, `#!/bin/sh\n{ echo '${preamble}'; cat; } | '${python}' "$@"\n`)
-  await fs.chmod(file, 0o755)
-  return file
+  const lines = [`import sys; sys.pycache_prefix = ${JSON.stringify(cache)}`, ...paths]
+  await fs.writeFile(path.join(site, "geoengine-tests.pth"), lines.join("\n") + "\n")
+  return executable
 }

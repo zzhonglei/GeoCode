@@ -55,7 +55,7 @@ GeoCode 为内核保留了改由 Node 运行的可能,所以各包 `src/` 中的
 | `app/` | 打包版的检查(`TESTING.md` 第 7 节) |
 | `foreign-writes.sh` | 写入检测(`TESTING.md` 第 8 节) |
 | `own-anti-slop.mjs`、`dead-code.mjs` | 检查用的小工具(第 7 节) |
-| `vendor.sh`、`patch-surface.sh`、`kernel-manifest.txt`、`chamber-manifest.txt` | 导入上游的源码、统计对上游的改动,由维护者使用 |
+| `vendor.sh`、`patch-surface.sh`、`upstream-new.mjs`、`kernel-manifest.txt`、`chamber-manifest.txt` | 导入上游的源码、统计对上游的改动、列出上游新版本中要留意的内容,由维护者使用 |
 
 新写的构建与开发脚本使用 Node,因为 `.sh` 脚本在 Windows 上需要 Git Bash 才能运行;已有的 shell 脚本使用 POSIX sh(`#!/bin/sh`),要能在 macOS 自带的 sh 上运行。`scripts/` 没有格式化工具,写法照相邻的文件。
 
@@ -93,16 +93,19 @@ OSM 工具读取的预设库 `geocodekit/osm/_data.json`,由 `geoengine/` 中的
 
 内置的 Python 环境(`PYTHON.md`)由 `./scripts/stage-python.sh` 按 `geoengine/environment/` 中的定义打包,连同这个平台的 pixi-unpack 一起暂存到 `desktop/packages/electron/resources/python/`,打包时作为额外资源收进应用。环境的标识没有变化时,这个脚本会直接跳过;开发模式的启动脚本每次启动前都会运行它。传入 `win32-x64` 或 `darwin-arm64`,可以为另一个平台准备环境。修改了 `geoengine/environment/pixi.toml` 之后,要运行 `./scripts/stage-python.sh --lock` 重新生成两个平台的锁定清单 `pixi.lock`,并与它一起提交:打包只依照锁定清单,两者对不上时,暂存会直接报错。
 
+没有启动过应用的电脑要运行真实软件的测试时,在 `geoengine/` 中用 `node script/install-python.ts <数据目录>` 把暂存的环境装进去,装法与应用启动时相同。
+
 离线底图(`GEOENGINE.md` 第 2.6 节)的数据放在 GeoCode 仓库的一个 Release(`basemap-<日期>`)中,因为 OpenFreeMap 只保留最近几期的全球数据。`node scripts/stage-basemap.mjs` 把它下载到 `.cache/basemap/`,核对脚本中记录的校验值后,暂存到 `desktop/packages/electron/resources/basemap/`,打包时作为额外资源收进应用;开发模式的启动脚本和打包流程都会运行它,只在缓存中没有时才下载。更新底图时,用 `node scripts/cut-basemap.mjs <期号> openmaptiles-z6.pmtiles` 按范围截取新一期全球数据的第 0 到 6 级,与原有的晕渲、图标一起发布成新的 Release,再修改 `stage-basemap.mjs` 中的地址与校验值。
 
 更新锁定清单之后,要在两个平台上手动检查环境。检查在可写环境中进行:先不设任何变量运行一遍,再在用户环境中的 `GDAL_DATA`、`PROJ_DATA` 等变量指向别处、`~/.gdal/gdalrc` 关闭了驱动的情况下运行一遍。
 
-- 可写环境的 Python 启动时不打印任何错误,启动文件设置的变量都指向 `base`。启动文件出错时 Python 照常运行,只是变量没有设置,所以要专门检查。
+- 可写环境的 Python 启动时不打印任何错误,启动文件设置的变量都指向 `base`;在 Windows 上含中文的路径里,与投影数据库、证书有关的变量则不设(`PYTHON.md` 第 2.4 节),以坐标变换与 HTTPS 的结果为准。启动文件出错时 Python 照常运行,只是变量没有设置,所以要专门检查。
 - 每个预装的包都能导入;通过 pyogrio 读写 GeoPackage、通过 rasterio 读写 GeoTIFF,两者与 `osgeo` 使用同一份 GDAL;GDAL 的驱动插件都能加载;`gdalwarp`、`ogr2ogr` 能够运行;一次真实的坐标变换能够成功,它只在投影数据库缺失时才失败。
 - Python 的 `urllib`、requests 与 GDAL 读取网上的文件时,都能通过 HTTPS 连接,它们只在证书的位置不对时才失败。
 - 设置了代理变量时,urllib、requests、aiohttp 与 GDAL 的请求都经过代理,用本机一个只记录、不转发的代理即可检查,不需要联网;没有设置代理变量时,系统设置中的代理不会被读取。
 - 在按 `PYTHON.md` 第 2.5 节激活的 shell 中,`python`、`pip` 与 `gdalinfo` 都来自这套环境,`gdalinfo --formats` 能列出驱动插件提供的格式(如 netCDF、HDF4);`pip` 能安装新的包,但无法替换 `base` 中某个包的版本,用户目录中的包也无法导入。
-- 安装到带空格的路径后,以上检查同样通过。
+- 在真实的 Earth Engine 上把上传、观察、保存各走一遍:earthengine-api 与 geedim 换了版本时,这几步出错没有自动测试会发现。
+- 安装到带空格的路径后,以上检查同样通过;在 Windows 上还要安装到含中文的路径再检查一遍,结果应当相同,只有 GDAL 命令列不出插件提供的格式(`PYTHON.md` 第 3 节)。
 
 ## 5. 在沙箱中启动应用
 
@@ -158,9 +161,9 @@ GeoCode 有自己的版本号,与两个上游的版本号无关:它只写在 `de
 
 | 部分 | 命令 |
 |---|---|
-| `kernel/` | 在包目录中运行 `bun run typecheck`,整棵树则在 `kernel/` 中运行 `bun turbo typecheck`;格式化使用 `kernel/node_modules/.bin/prettier`,不用 `bunx prettier`,因为它会拉取别的版本 |
+| `kernel/` | 在包目录中运行 `bun run typecheck`,整棵树则在 `kernel/` 中运行 `bun turbo typecheck`;没有 lint,因为上游的 lint 依赖没有导入的脚本;格式化使用 `kernel/node_modules/.bin/prettier`,不用 `bunx prettier`,因为它会拉取别的版本 |
 | `desktop/` | 在 `desktop/` 中运行 `bun run type-check` 与 `bun run lint`,再在仓库根目录运行 `node scripts/own-anti-slop.mjs`。主进程的 JS 只检查语法,不做类型检查 |
-| `geoengine/` | 在 `geoengine/` 中运行 `bun run typecheck`;格式化使用它自己目录下的 prettier |
+| `geoengine/` | 在 `geoengine/` 中运行 `bun run typecheck` 与 `bun run lint`;格式化使用它自己目录下的 prettier |
 
 `own-anti-slop.mjs` 只检查 `desktop/` 中 GeoCode 自己的文件,也就是原味分支 `chamber-upstream` 上没有的文件,尚未加入 git 的文件也包括在内。对上游文件打的补丁不在检查范围内,交给审查:上游的文件本身并不完全遵守这套规则,而上游文件又不做无关的清理,检查它们只会报出无法修改的问题。脚本要求 `desktop/` 已安装依赖、本地有 `chamber-upstream` 分支,缺少时拒绝运行(退出码 2);克隆或 fork 来的仓库没有这个本地分支,需要先取得一份:`git fetch https://github.com/zzhonglei/GeoCode.git chamber-upstream:chamber-upstream`。确实需要保留的违规,写进脚本的例外清单,并注明原因与处数。`kernel/` 与 `geoengine/` 没有对应的检查。
 
@@ -168,7 +171,7 @@ GeoCode 有自己的版本号,与两个上游的版本号无关:它只写在 `de
 
 ## 8. 平台差异
 
-代码要按两个平台都会运行来写(`CONVENTIONS.md` 第 3.1 节)。开发中的检查在 macOS 上运行;CI 虽然在 Windows 上运行类型检查与单元测试(`TESTING.md` 第 10 节),但以 shell 脚本模拟外部程序的测试在那里会跳过,所以下面这些问题即使写错了,也未必会报出来。平台分支的测试方法见 `TESTING.md` 第 9 节。
+代码要按两个平台都会运行来写(`CONVENTIONS.md` 第 3.1 节)。下面这些问题即使写错了,检查也未必会报出来(`TESTING.md` 第 10 节)。平台分支的测试方法见 `TESTING.md` 第 9 节。
 
 ### macOS
 
@@ -182,6 +185,6 @@ Windows 上的差异涉及路径、进程、文件、环境变量与编码,分�
 - 路径长度:超过 260 个字符的路径,有的程序打不开,`snapshot`、`worktree` 与 `npm` 下的路径容易超长;套接字的路径也有约 100 字节的上限。
 - 启动程序:`.bat` 与 `.cmd` 不经 shell 就无法启动,Node 会拒绝;而经 `cmd.exe` 启动时,命令行中的 `"`、`%`、`^` 与空格会被改写,所以脚本与请求要经标准输入交给子进程(`QGIS.md` 第 2.1 节)。cross-spawn 经 `cmd.exe` 启动程序时,程序不存在不一定报 `ENOENT`。
 - 结束程序:Windows 没有 POSIX 信号,`kill()` 会直接终止进程,但不会带走子进程,结束整棵进程树要用 `taskkill /T`。进程崩溃时表现为一个很大的退出码(如 3221225477),`signal` 为空,所以不能只凭信号判断崩溃。
-- 文件:打开着的文件无法删除,也无法重命名(`EBUSY`、`EPERM`),杀毒软件或索引服务正在扫描它时也是如此,所以删除与重命名都要处理失败;目标文件被占用时,用重命名覆盖它同样会失败。可执行权限在 Windows 上没有意义;创建符号链接需要管理员权限或开发者模式。
-- 环境变量:名称不区分大小写,系统提供的可能是 `Path`。`process.env` 本身不区分大小写,复制成普通对象后就区分了,这时再设置 `PATH` 会多出一份,子进程取到哪一份并不确定(见 `geoengine/src/runtime.ts` 的 `overlay`)。主目录在 `USERPROFILE` 中,没有 `HOME`,应当使用 `os.homedir()`。
+- 文件:打开着的文件无法删除,也无法重命名(`EBUSY`、`EPERM`),杀毒软件或索引服务正在扫描它时也是如此,所以删除与重命名都要处理失败;进程结束之后,它打开过的文件也要过片刻才能删除,这类短暂的占用用 Node 自带的重试等过去(`fs.rm` 的 `maxRetries`);目标文件被占用时,用重命名覆盖它同样会失败。可执行权限在 Windows 上没有意义;创建符号链接需要管理员权限或开发者模式。
+- 环境变量:名称不区分大小写,系统提供的可能是 `Path`。`process.env` 本身不区分大小写,复制成普通对象后就区分了,这时再设置 `PATH` 会多出一份,子进程取到哪一份并不确定(见 `geoengine/src/runtime.ts` 的 `overlay`)。主目录在 `USERPROFILE` 中,没有 `HOME`,应当使用 `os.homedir()`。C 与 C++ 写的程序多半按系统代码页读取变量,值里的非 ASCII 路径可能因此读错,而且不报错(`PYTHON.md` 第 2.4 节)。
 - 文本与编码:外部程序的输出可能以 `\r\n` 换行,按行切分时使用 `/\r?\n/`;Windows 上 git 签出的文本文件同样以 `\r\n` 换行,读取仓库中的源码与文档进行匹配的代码也要考虑到这一点。中文 Windows 的控制台与许多程序使用系统代码页(简体是 GBK,繁体是 CP950),而不是 UTF-8,读取外部程序的输出时要明确指定编码;内置环境中的 Python 以 `-X utf8` 运行(`geoengine/src/bundled.ts`)。会被执行的 `.sh` 文件由 `.gitattributes` 固定为 LF 换行。

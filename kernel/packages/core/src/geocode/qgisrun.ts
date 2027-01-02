@@ -112,29 +112,38 @@ const decodeProgress = Schema.decodeUnknownExit(
 // As desktop/packages/ui/src/geocode/qgisRun.ts reads them.
 type Outcome = "finished" | "failed" | "timeout" | "stopped" | "crashed" | "refused"
 
+/** The failures in which GeoEngine says how the run ended. Cancelled is by the app's quitting: see `ran` for a user's. */
+const ENDED: Readonly<Record<string, Outcome | undefined>> = {
+  "algorithm-failed": "failed",
+  crashed: "crashed",
+  cancelled: "stopped",
+}
+
+/** An output that adds a table to a GeoPackage is told by its connection, which names the table, not by its file. */
+const addsTable = (output: Plan["outputs"][number]) =>
+  typeof output.value === "string" && output.value.startsWith("ogr:")
+
 interface Message {
   readonly level: string
   readonly text: string
 }
 
 /**
- * What GeoAgent reads when GeoEngine cannot answer; a QGIS that is not ready, or an output taken meanwhile, comes with
- * what to do about it.
+ * What GeoAgent reads when GeoEngine cannot answer; a QGIS that is not ready, an output taken meanwhile or a folder
+ * that cannot be read comes with what to do about it.
  */
-const failureMessage = (failure: GeoEngine.Failure, begun: boolean) => {
-  if (failure.code === "not-ready" || failure.code === "taken") return failure.message
-  // On shutdown the engine can name incomplete outputs. Before the algorithm starts the message may be internal.
-  if (begun && failure.code === "cancelled") return failure.message
+const failureMessage = (failure: GeoEngine.Failure) => {
+  if (failure.code === "not-ready" || failure.code === "taken" || failure.code === "unseen") return failure.message
   if (failure.code === "catalog-failed") return "QGIS could not list its algorithms."
-  // Only the survey of the data before asking ends so; a run that does says so in its answer.
+  // Only the survey of the data ends so; a run that does says so in its answer.
   if (failure.code === "timeout" || failure.code === "crashed")
     return "Checking the data the parameters name stopped without an answer, so nothing was run."
   return GeoEngine.UNAVAILABLE
 }
 
-const failed = (failure: GeoEngine.Failure, begun = false) =>
+const failed = (failure: GeoEngine.Failure) =>
   Effect.logWarning("qgisrun failed", { code: failure.code, message: failure.message, details: failure.details }).pipe(
-    Effect.andThen(Effect.fail(new ToolFailure({ message: failureMessage(failure, begun) }))),
+    Effect.andThen(Effect.fail(new ToolFailure({ message: failureMessage(failure) }))),
   )
 
 const ask = <A>(method: string, params: unknown, decode: (input: unknown) => Exit.Exit<A, unknown>) =>
@@ -295,18 +304,19 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
           metadata: state({ outcome, text: ending }),
         }
       }
-      // On a stop the kernel answers before cleanup finishes. Only name folders the algorithm could have written to.
+      // GeoEngine removes the files the stopped run made, once QGIS has exited, but not what is in an output folder, nor
+      // the GeoPackages it added a table to.
       if (ran === "quiet" || ran === "stopped") {
-        const retained = plan.outputs.flatMap((output) => {
-          if (output.folder) return begun ? output.files.map((file) => `- ${file}`) : []
-          return typeof output.value === "string" && output.value.startsWith("ogr:") ? [`- ${output.value}`] : []
+        const kept = plan.outputs.flatMap((output) => {
+          if (output.folder) return begun ? output.files.map((folder) => `- ${folder}`) : []
+          return addsTable(output) ? [`- ${output.value}`] : []
         })
         const why = ran === "quiet" ? `, with no message from QGIS for the last ${limit()} s` : " by the user"
         return answer(
           ran === "quiet" ? "timeout" : "stopped",
           [
-            `Stopped after ${GeoAnswer.seconds(now() - started)}${why}. Once QGIS exits, GeoCode tries to remove individual output files and empty folders created by this run. Non-empty output folders are kept.`,
-            ...(retained.length ? ["These outputs may be incomplete:", ...retained] : []),
+            `Stopped after ${GeoAnswer.seconds(now() - started)}${why}; the output files this run created are removed once QGIS has exited, except any that cannot be removed.`,
+            ...(kept.length ? ["These outputs may be incomplete:", ...kept] : []),
           ].join("\n"),
         )
       }
@@ -320,10 +330,20 @@ export const make = (permission: Permission.Interface, access: FileAccess.Interf
       const failure = Exit.findErrorOption(ran)
       if (failure._tag === "None") return yield* Effect.failCause(ran.cause)
       const ending = decodeEnding(failure.value.details)
-      if ((failure.value.code === "algorithm-failed" || failure.value.code === "crashed") && Exit.isSuccess(ending)) {
-        return answer(failure.value.code === "crashed" ? "crashed" : "failed", ending.value.ending)
-      }
-      return yield* failed(failure.value, begun)
+      const outcome = ENDED[failure.value.code]
+      if (outcome && Exit.isSuccess(ending)) return answer(outcome, ending.value.ending)
+      if (!begun) return yield* failed(failure.value)
+      // GeoEngine ended under the run: what became of its outputs nobody can tell.
+      yield* Effect.logWarning("qgisrun lost its run", { code: failure.value.code, message: failure.value.message })
+      const outputs = plan.outputs.flatMap((output) =>
+        output.files.length && !addsTable(output) ? output.files : [String(output.value)],
+      )
+      return answer(
+        "crashed",
+        [GeoEngine.UNAVAILABLE, "These outputs may be incomplete:", ...outputs.map((output) => `- ${output}`)].join(
+          "\n",
+        ),
+      )
     }).pipe(Effect.scoped)
 
   return {

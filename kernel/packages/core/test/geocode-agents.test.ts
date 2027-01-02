@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from "fs/promises"
-import os from "os"
 import path from "path"
-import { describe, expect, test } from "bun:test"
+import { describe, expect } from "bun:test"
 import { OpenAIChat } from "@opencode/ai/protocols"
 import { Duration, Effect, Exit, Layer, Schema } from "effect"
 import { Agent } from "@opencode/core/agent"
@@ -10,7 +9,6 @@ import { Config } from "@opencode/core/config"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { GeoAgents } from "@opencode/core/geocode/agents"
 import { GeoOutside } from "@opencode/core/geocode/outside"
-import { GeoPlan } from "@opencode/core/geocode/plan"
 import { Instance } from "@opencode/core/instance"
 import { Instructions } from "@opencode/core/instructions/index"
 import { Location } from "@opencode/core/location"
@@ -29,12 +27,12 @@ import { SessionModelRequest } from "@opencode/core/session/model-request"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { SessionSystemPrompt } from "@opencode/core/session/system-prompt"
 import { Tool } from "@opencode/core/tool"
-import { Provider } from "@opencode/core/provider"
 import { Directory, Document, Info } from "@opencode/schema/config"
 import { Global } from "@opencode/util/global"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Bus } from "../src/bus"
 import { Database } from "../src/database/database"
+import PROMPT from "../src/geocode/system.txt"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -145,15 +143,6 @@ describe("GeoCode: GeoAgent", () => {
 })
 
 describe("GeoCode: the default prompt", () => {
-  // A GDAL command can finish successfully with the wrong CRS when its installation path loses characters.
-  test("uses the bindings only for non-ASCII Windows data directories", () => {
-    expect(GeoAgents.gdalTool("C:\\Users\\张三\\.local\\share\\geocode", "win32")).toBe("python")
-    expect(GeoAgents.gdalTool("D:\\José\\Data", "win32")).toBe("python")
-    expect(GeoAgents.gdalTool("C:\\Users\\Space User\\Data", "win32")).toBe("command")
-    expect(GeoAgents.gdalTool("/Users/张三/.local/share/geocode", "darwin")).toBe("command")
-    expect(GeoAgents.basePrompt("python")).not.toBe(GeoAgents.basePrompt("command"))
-  })
-
   // Guards against an agent without a prompt of its own reaching a model with OpenCode's coding prompt, or with the
   // variant OpenCode keeps for that model, and against the replacement landing on the instructions instead.
   it.live("is GeoCode's for every model, in place of the base prompt alone", () =>
@@ -169,7 +158,6 @@ describe("GeoCode: the default prompt", () => {
           location: Location.Ref.make({ directory: (yield* Location.Service).directory }),
         })
         const instructions = "Instructions from: /project/AGENTS.md"
-        const prompt = GeoAgents.basePrompt(process.platform === "win32" ? "python" : "command")
 
         for (const id of ["gpt-5", "gpt-6-astra", "claude-sonnet-4", "kimi-k2", "gemini-2.5-pro"]) {
           const model = SessionRunnerModel.resolved(OpenAIChat.route.model({ id, provider: "test" }), {
@@ -194,12 +182,10 @@ describe("GeoCode: the default prompt", () => {
           })
 
           const system = prepared.request.system.map((part) => part.text)
-          expect(system[0]).toBe(SessionSystemPrompt.render(prompt, Object.keys(prepared.event.tools)))
+          expect(system[0]).toBe(SessionSystemPrompt.render(PROMPT, Object.keys(prepared.event.tools)))
           expect(system.some((text) => text.includes(instructions))).toBe(true)
         }
       }),
-      // The bundled environment lives here, independently of the project directory.
-      path.join(os.tmpdir(), "测试用户"),
     ),
   )
 })
@@ -237,17 +223,15 @@ describe("GeoCode: Plan mode", () => {
     ),
   )
 
-  // Guards against a merge of OpenCode leaving Plan mode on its own texts, which GeoPlan replaces.
-  it.live("enters and leaves Plan mode with GeoCode's texts", () =>
+  it.live("tells Plan to save plans where it may write them", () =>
     inKernel(
       {},
       Effect.gen(function* () {
         const plan = yield* (yield* Agent.Service).get(Agent.ID.make("plan"))
         const instructions = plan?.instructions
         if (typeof instructions !== "object") throw new Error("expected Plan's enter and leave texts")
-        // The Plan directory is the second line; the rest must be GeoCode's texts around it.
+        // The Plan directory is the second line.
         const directory = instructions.selected.split("\n")[1] ?? ""
-        expect(instructions).toEqual(GeoPlan.instructions(directory))
         expect(path.basename(directory)).toBe("plan")
         expect(directory).not.toContain(".opencode")
         // Guards against the text and the permission naming different directories: a merge that restores upstream's
@@ -255,31 +239,6 @@ describe("GeoCode: Plan mode", () => {
         expect(Permission.evaluate("edit", path.join(directory, "roads.md"), plan?.permissions ?? []).effect).toBe(
           "allow",
         )
-        const { selected, unselected } = GeoPlan.instructions("/plans")
-        expect(selected).toContain("save it as a plan with geocode_knowledge")
-        expect(selected).toContain("\n/plans\n")
-        expect(selected).not.toContain("system-reminder")
-        expect(unselected.endsWith("Keep following anything the user asked for.")).toBe(true)
-      }),
-    ),
-  )
-})
-
-describe("GeoCode: skills", () => {
-  // Guards against OpenCode's built-in report skill coming back as upstream changes how its built-in skills are added,
-  // and against the opencode skill coming back under OpenCode's name, as it would if upstream renamed it.
-  it.live("has no built-in report skill, and the opencode skill under GeoCode's name", () =>
-    inKernel(
-      {},
-      Effect.gen(function* () {
-        const skills = yield* (yield* Skill.Service).list()
-        const ids: string[] = skills.map((skill) => skill.id)
-        expect(ids).not.toContain("report")
-        expect(ids).not.toContain("opencode")
-        const builtIn = skills.find((skill) => skill.id === "geocode")
-        expect(String(builtIn?.name)).toBe("GeoCode")
-        expect(String(builtIn?.path)).toBe("skill://geocode/SKILL.md")
-        expect(builtIn?.content.length).toBeGreaterThan(0)
       }),
     ),
   )
@@ -421,19 +380,6 @@ describe("GeoCode: OSM Downloader", () => {
         const general = yield* (yield* Agent.Service).get(Agent.ID.make("general"))
         expect(general).toBeDefined()
         for (const tool of OSM) expect(Permission.evaluate(tool, "*", general?.permissions ?? []).effect).toBe("ask")
-      }),
-    ),
-  )
-})
-
-describe("GeoCode: Claude Agent", () => {
-  // Guards against a merge of OpenCode bringing back the Claude Agent provider, which offers the user's Claude
-  // subscription and which the patch in plugin/provider.ts closes.
-  it.live("is not a provider", () =>
-    inKernel(
-      {},
-      Effect.gen(function* () {
-        expect(yield* (yield* Provider.Service).get(Provider.ID.make("claude-agent"))).toBeUndefined()
       }),
     ),
   )

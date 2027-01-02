@@ -4,8 +4,8 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
-import { shellPython } from "../../support/common.ts"
-import { VERSION, bundle, exists, settle, sitePackages, steps, temporary } from "../../support/python.ts"
+import { python3 } from "../../support/common.ts"
+import { bundle, exists, settle, sitePackages, steps, temporary, unbundled, VERSION } from "../../support/python.ts"
 
 const posix = process.platform !== "win32"
 
@@ -22,7 +22,7 @@ const stamps = async (folder: string) => {
 
 test(
   "geocodekit is written into the base environment with a dist-info Python reads, at GeoCode's version",
-  { skip: !shellPython },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -45,7 +45,7 @@ test(
         "    checked[str(listed)] = digest == listed.hash.value and len(data) == listed.size",
         "print(json.dumps({'count': len(found), 'version': found[0].version, 'checked': checked}))",
       ].join("\n")
-      const read = JSON.parse(execFileSync(shellPython!, ["-I", "-c", script, site], { encoding: "utf-8" }))
+      const read = JSON.parse(execFileSync(python3!, ["-I", "-c", script, site], { encoding: "utf-8" }))
       assert.equal(read.count, 1)
       assert.equal(read.version, version)
       // Guards against pyproject.toml naming the package otherwise than the dist-info GeoEngine writes.
@@ -66,30 +66,26 @@ test(
   },
 )
 
-test(
-  "a later start with nothing changed writes nothing into the base environment",
-  { skip: !shellPython },
-  async () => {
-    const directory = await temporary()
-    try {
-      const where = Environment.layout(path.join(directory, "data"))
-      const bundled = await bundle(directory, "one")
-      await settle(directory, bundled)
-      const before = await stamps(where.base)
+test("a later start with nothing changed writes nothing into the base environment", { skip: unbundled }, async () => {
+  const directory = await temporary()
+  try {
+    const where = Environment.layout(path.join(directory, "data"))
+    const bundled = await bundle(directory, "one")
+    await settle(directory, bundled)
+    const before = await stamps(where.base)
 
-      const { last } = await settle(directory, bundled)
-      assert.equal(last.status, "ready")
-      // Guards against a file pulled from under a Python of another GeoCode, or of a run not yet ended, using it.
-      assert.deepEqual(await stamps(where.base), before)
-    } finally {
-      await fs.rm(directory, { recursive: true, force: true })
-    }
-  },
-)
+    const { last } = await settle(directory, bundled)
+    assert.equal(last.status, "ready")
+    // Guards against a file pulled from under a Python of another GeoCode, or of a run not yet ended, using it.
+    assert.deepEqual(await stamps(where.base), before)
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true })
+  }
+})
 
 test(
   "what differs of GeoEngine's own files is put right without installing the environment again",
-  { skip: !shellPython },
+  { skip: unbundled },
   async () => {
     const directory = await temporary()
     try {
@@ -139,7 +135,7 @@ test(
 
 test(
   "a base environment GeoEngine cannot write its own files into is not ready, and is put right later",
-  { skip: !shellPython || !posix },
+  { skip: unbundled || !posix },
   async () => {
     const directory = await temporary()
     const where = Environment.layout(path.join(directory, "data"))

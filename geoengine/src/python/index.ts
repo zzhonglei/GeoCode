@@ -4,7 +4,6 @@ import { createHash, randomUUID } from "node:crypto"
 import fs from "node:fs"
 import fsp from "node:fs/promises"
 import path from "node:path"
-import { setTimeout as delay } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { Data, type Duration, Effect, Exit, Schema } from "effect"
 import { Bundled } from "../bundled.ts"
@@ -80,6 +79,14 @@ _LOOPBACK = ("localhost", "127.0.0.1", "::1", "[::1]")
 
 _WINDOWS = sys.platform == "win32"
 
+# On Windows GDAL takes for UTF-8 what the C runtime gives it in the system's code page, so it loses the paths in its
+# variables where they are not ASCII, as under a Chinese user name.
+_MISREAD = _WINDOWS and not sys.base_prefix.isascii()
+
+# GDAL would send PROJ to a lost path, and without PROJ's database it writes a wrong CRS, or none, with no error. Sent
+# nowhere, PROJ finds the database from where its own library is, and keeps its grids in the user's local folder.
+_REMOVED = ["PROJ_DATA", "PROJ_LIB", "PROJ_USER_WRITABLE_DIRECTORY"] if _MISREAD else []
+
 
 def _library():
     return os.path.join(sys.base_prefix, "Library") if _WINDOWS else sys.base_prefix
@@ -88,22 +95,26 @@ def _library():
 def _variables():
     base = sys.base_prefix
     library = _library()
-    return {
+    variables = {
         "GDAL_DATA": os.path.join(library, "share", "gdal"),
         "GDAL_DRIVER_PATH": os.path.join(library, "lib", "gdalplugins"),
         "PROJ_DATA": os.path.join(library, "share", "proj"),
         # As conda's activation turns it on without the grids installed: a transformation that needs one fetches what
-        # it uses, kept beside the base environment rather than in the user's folders.
+        # it uses, kept beside the base environment where that path is read right.
         "PROJ_NETWORK": "ON",
         "PROJ_USER_WRITABLE_DIRECTORY": os.path.join(os.path.dirname(base), "proj"),
         # A file that is never there, read in place of the user's ~/.gdal/gdalrc.
         "GDAL_CONFIG_FILE": os.path.join(base, "gdalrc"),
     }
+    for name in _REMOVED:
+        variables.pop(name, None)
+    return variables
 
 
-# OpenSSL on Windows finds no certificates of its own; the user's, when given, are kept.
+# OpenSSL on Windows finds no certificates of its own; the user's, when given, are kept. Where the path would be misread,
+# none are named: GDAL and PROJ fail on a file they cannot open, and with none, they and Python take Windows's own.
 def _certificates():
-    if not _WINDOWS:
+    if not _WINDOWS or _MISREAD:
         return {}
     return {
         "SSL_CERT_FILE": os.path.join(_library(), "ssl", "cacert.pem"),
@@ -124,10 +135,16 @@ def _folders():
 
 
 def _set_variables():
+    for name in _REMOVED:
+        os.environ.pop(name, None)
     os.environ.update(_variables())
     for name, value in _certificates().items():
         if not os.environ.get(name):
             os.environ[name] = value
+    if _MISREAD:
+        # Else rasterio and pyogrio name certifi's file by these. Windows takes an empty variable for one not set.
+        for name in ("GDAL_CURL_CA_BUNDLE", "PROJ_CURL_CA_BUNDLE"):
+            os.environ.setdefault(name, "")
     if _WINDOWS:
         # A working environment's programs before the base's, as its activated shell has them: else a pip or python
         # that a script runs is the base's.
@@ -135,12 +152,15 @@ def _set_variables():
         first = own + _folders()
         rest = [folder for folder in os.environ.get("PATH", "").split(os.pathsep) if folder and folder not in first]
         os.environ["PATH"] = os.pathsep.join(first + rest)
+        # Closing a GeoPackage, SpatiaLite clears the state of the libxml2 that lxml shares with it here, and the next
+        # workbook openpyxl writes through lxml ends the process. Without lxml it uses Python's own XML modules.
+        os.environ.setdefault("OPENPYXL_LXML", "False")
 
 
 def shell(environment):
     """What a shell needs to run the commands of the working environment at \`environment\` as an activated conda
     environment's: its folders first in PATH, the variables to set, those set only where the user has none, and those
-    to take away, which would lead its Python to other packages."""
+    to take away, which would lead its Python to other packages, or PROJ to a lost path."""
     scripts = os.path.join(environment, "Scripts" if _WINDOWS else "bin")
     variables = _variables()
     # As this Python leaves out the user's site-packages when GeoEngine runs it isolated.
@@ -152,7 +172,7 @@ def shell(environment):
         "path": [scripts] + _folders(),
         "set": variables,
         "fallback": _certificates(),
-        "remove": ["PYTHONPATH", "PYTHONHOME"],
+        "remove": ["PYTHONPATH", "PYTHONHOME"] + _REMOVED,
     }
 
 
@@ -193,64 +213,24 @@ def _sessions_read_variables(client):
     session.__init__ = __init__
 
 
-# The Windows runtime can hand GDAL paths in the local code page, while GDAL expects UTF-8. Pass them through
-# its Python binding before the first client registers drivers. Leave unrelated Python programs free of GDAL.
-_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if _WINDOWS else set()
-
-
-def _gdal_certificates():
-    # GDAL prefers a config option to the environment. Keep only the overrides we supplied, so that changing
-    # or removing a certificate path later still works. Do not replace options set explicitly by the script.
-    keys = ("SSL_CERT_FILE", "CURL_CA_BUNDLE", "GDAL_CURL_CA_BUNDLE")
-    supplied = {}
-
-    def update(key, value):
-        if key not in keys or (value.isascii() and key not in supplied):
-            return
-        from osgeo import _gdal
-
-        if _gdal.GetGlobalConfigOption(key) != supplied.pop(key, None):
-            return
-        if value.isascii():
-            _gdal.SetConfigOption(key, None)
-        else:
-            _gdal.SetConfigOption(key, value)
-            supplied[key] = value
-
-    for key in keys:
-        update(key, os.environ.get(key, ""))
-
-    if not supplied:
-        return
-
-    # os.environ also uses putenv and unsetenv. Follow successful writes only.
-    put, unset = os.putenv, os.unsetenv
-
-    def putenv(key, value, /):
-        put(key, value)
-        update(os.fsdecode(key).upper(), os.fsdecode(value))
-
-    def unsetenv(key, /):
-        unset(key)
-        update(os.fsdecode(key).upper(), "")
-
-    os.putenv, os.unsetenv = putenv, unsetenv
-
-
-# Adjust a module once it has run, without importing it on every start.
+# By module, once it has run: neither is imported here, which would slow every start.
 _ADJUSTED = {"urllib.request": _proxies_from_variables, "aiohttp.client": _sessions_read_variables}
+
+
+# The modules GDAL is first loaded by, which are to have the paths it would lose given to it by its own binding instead.
+_GDAL_CLIENTS = {"osgeo.gdal", "osgeo.ogr", "osgeo.osr", "rasterio", "pyogrio", "fiona"} if _MISREAD else set()
 
 
 class _Adjusting:
     def find_spec(self, name, path=None, target=None):
         if name in _GDAL_CLIENTS:
-            if not sys.base_prefix.isascii():
-                from osgeo import _gdal
-
-                for key, value in _variables().items():
-                    _gdal.SetConfigOption(key, value)
-            _gdal_certificates()
             _GDAL_CLIENTS.clear()
+            from osgeo import _gdal
+
+            for option, value in _variables().items():
+                _gdal.SetConfigOption(option, value)
+            # Importing the binding registered the drivers, with the path of its plugins lost.
+            _gdal.AllRegister()
         adjust = _ADJUSTED.get(name)
         if adjust is None:
             return None
@@ -662,30 +642,12 @@ const missing = (error: NodeJS.ErrnoException) => {
   throw error
 }
 
-// An exclusive Windows handle lets a name be found but stops the program starting. A brief scan can finish
-// between attempts. Only a missing file warrants replacing the environment and the user's installed packages.
-async function available(file: string, windows = WINDOWS) {
-  if (!windows) return fs.existsSync(file)
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const handle = await fsp.open(file, "r")
-      await handle.close()
-      return true
-    } catch (error) {
-      const failure = error as NodeJS.ErrnoException
-      if (failure.code === "ENOENT") return false
-      if (failure.code !== "EBUSY" || attempt >= 3) throw error
-      await delay(50 * (attempt + 1))
-    }
-  }
-}
-
 /** The base environment of this bundle is in place: its marker says so, and its interpreter is there. */
 async function installed(where: ReturnType<typeof layout>, id: string) {
   const text = await fsp.readFile(where.marker, "utf-8").catch(missing)
   const marker = text === undefined ? undefined : decodeMarker(text)
   if (marker === undefined || Exit.isFailure(marker)) return false
-  return marker.value.id === id && (await available(where.basePython))
+  return marker.value.id === id && fs.existsSync(where.basePython)
 }
 
 /**
@@ -697,8 +659,8 @@ async function made(where: ReturnType<typeof layout>) {
   const config = (await fsp.readFile(path.join(where.env, "pyvenv.cfg"), "utf-8").catch(missing)) ?? ""
   return (
     /^include-system-site-packages = true\r?$/m.test(config) &&
-    (await available(where.envPython)) &&
-    (await available(where.envPip))
+    fs.existsSync(where.envPython) &&
+    fs.existsSync(where.envPip)
   )
 }
 

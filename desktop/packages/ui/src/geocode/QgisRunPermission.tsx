@@ -1,32 +1,13 @@
 import React from 'react';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { Icon } from '@/components/icon/Icon';
 import { useI18nStore } from '@/lib/i18n';
 import { cn, formatPathForDisplay } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
-import type { PermissionRequest } from '@/types/permission';
 
-import { geoCardText, qgisAlgorithm, qgisAlgorithmText } from './geoTools';
-
-/** A parameter's value as the card writes it: text as it is, anything else as JSON. */
-const shown = z.union([z.string(), z.json().transform((value) => JSON.stringify(value))]);
-
-const entry = z.object({ name: z.string(), value: shown });
-
-/** What the kernel tells the card about a run, in its asking's metadata. */
-const asking = z.object({
-  description: z.string().trim().min(1).optional().catch(undefined),
-  algorithm: qgisAlgorithm.optional().catch(undefined),
-  inputs: z.array(entry).catch([]),
-  options: z.array(entry).catch([]),
-  outputs: z
-    .array(entry.extend({ external: z.boolean().catch(false), place: z.string().optional().catch(undefined) }))
-    .catch([]),
-  external: z.array(z.string()).catch([]),
-  elsewhere: z.array(z.string()).catch([]),
-  guarded: z.boolean().catch(false),
-});
+import type { qgisAsking } from './geoAsking';
+import { geoCardText, qgisAlgorithmText } from './geoTools';
 
 /** A line of a geo tool's permission card: its label, then the value, cut short where it runs long or wrapped whole. */
 export const Labelled: React.FC<{
@@ -60,13 +41,10 @@ export const Warning: React.FC<{ children: React.ReactNode }> = ({ children }) =
  * qgisrun's permission card, line by line. An output outside the project, or one that is no file, shows in the warning
  * colour.
  */
-export const QgisRunPermission: React.FC<{ permission: PermissionRequest }> = ({ permission }) => {
+export const QgisRunPermission: React.FC<{ run: z.infer<typeof qgisAsking> }> = ({ run }) => {
   // Subscribed so the card follows a change of language.
   const locale = useI18nStore((state) => state.locale);
   const home = useDirectoryStore((state) => state.homeDirectory);
-  const parsed = asking.safeParse(permission.metadata ?? {});
-  if (!parsed.success) return null;
-  const run = parsed.data;
   const text = geoCardText(locale);
   const algorithm = run.algorithm && qgisAlgorithmText(run.algorithm, locale);
   const colon = text.colon;

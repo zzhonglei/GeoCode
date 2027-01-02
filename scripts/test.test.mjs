@@ -60,7 +60,7 @@ test('every test file in GeoCode’s test folders is run by a suite, and a file 
   assert.deepEqual(kernel.step.args, ['run', 'test', '-t', 'GeoCode:', './test/config/skill.test.ts'])
   assert.ok(kernel.step.only.test('GeoCode › GeoCode: loads skills'))
   assert.equal(fileStep('geoengine/test/real/gee.test.ts').suite, 'gee')
-  assert.equal(fileStep('desktop/packages/web/server/geocode/loopback-host.test.js').suite, 'web')
+  assert.equal(fileStep('desktop/packages/web/server/geocode/shell-server.test.js').suite, 'web')
   assert.equal(fileStep('README.md'), null)
 })
 

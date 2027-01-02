@@ -1,0 +1,79 @@
+# The suites on real software, on Windows: QGIS as its installer leaves it, and GeoCode's Python environment installed
+# under a Chinese path, where GDAL and PROJ have gone wrong with no error. ci.yml has neither, and no check waits for
+# these. Run it on a branch that changes either, and before a release:
+#
+#   gh workflow run windows-real.yml --ref <branch>
+name: windows-real
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qgis:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: desktop/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Install geoengine dependencies
+        working-directory: geoengine
+        run: bun install --frozen-lockfile
+
+      # The newest long-term release, as most users have. Not cached: restoring it takes as long as installing it.
+      - name: Install QGIS
+        run: |
+          choco install qgis-ltr -y --no-progress --limit-output
+          app=$(cygpath -w "$(ls -d "/c/Program Files/QGIS "*)")
+          echo "$app"
+          echo "GEOENGINE_QGIS_APPS=$app" >> "$GITHUB_ENV"
+
+      - name: QGIS tests
+        run: node scripts/test.mjs qgis
+
+  python:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # On C:, which is NTFS as a user's disk is; the runner's D: is ReFS.
+      GEOENGINE_DATA: 'C:\张三 GeoCode'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: desktop/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Install geoengine dependencies
+        working-directory: geoengine
+        run: bun install --frozen-lockfile
+
+      - name: Stage the Python environment
+        run: ./scripts/stage-python.sh
+
+      - name: Install the Python environment
+        working-directory: geoengine
+        run: node script/install-python.ts "$GEOENGINE_DATA"
+
+      - name: Tests on the Python environment
+        run: node scripts/test.mjs osm preview geodata

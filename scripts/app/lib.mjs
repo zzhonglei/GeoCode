@@ -175,7 +175,8 @@ export const launch = async (app, box, ms = 300000, spawned = () => {}) => {
       throw new Error(`the app ended (${child.exitCode ?? child.signalCode}); see ${path.join(box.root, 'app.log')}`)
     const port = fs.existsSync(portFile) ? Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]) : 0
     const api = port ? await connect(port).catch(() => null) : null
-    if (api && (await api('/api/session')).status === 200) return { child, api }
+    // The window is told the server's address before the server listens there.
+    if (api && (await api('/api/session').catch(() => null))?.status === 200) return { child, api }
     await sleep(2000)
   }
   throw new Error(`the app's window did not answer within ${ms / 1000} s`)

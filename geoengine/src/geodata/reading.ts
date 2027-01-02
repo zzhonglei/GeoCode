@@ -103,6 +103,8 @@ const Vector = Schema.Struct({
       cpg: Schema.optionalKey(Schema.String),
     }),
   ),
+  /** How many features of a Shapefile have a geometry that its .shp ends before. */
+  cut: Schema.Number,
   offset: Schema.Number,
   /** How many features each group was to show. */
   limit: Schema.Number,

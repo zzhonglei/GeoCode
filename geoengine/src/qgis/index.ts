@@ -412,8 +412,6 @@ export const capability: Engine.Capability = Effect.gen(function* () {
    */
   const reservations = new Map<string, number>()
   const numbering = yield* Semaphore.make(1)
-  // Different tables can still race to create the same GeoPackage. Hold its file through the final check and cleanup.
-  const inUse = new Map<string, Deferred.Deferred<void>>()
 
   const reserved = () => {
     const now = Date.now()
@@ -455,9 +453,7 @@ export const capability: Engine.Capability = Effect.gen(function* () {
         const message = `the parameters name ${located.slots.length} files, not ${request.files.length}`
         return yield* new Engine.Failure({ code: "invalid-params", message })
       }
-      const { parameters, slots } = Plan.substitute(request.parameters, located.slots, request.files)
-      const reason = Plan.rasterPathError(located.algorithm, parameters, process.platform)
-      if (reason) return { refused: Plan.refusal(catalog, located.algorithm, [reason]) }
+      const { slots } = Plan.substitute(request.parameters, located.slots, request.files)
       const survey = Plan.survey(slots)
       const systems = Plan.coordinateSystems(located.algorithm, request.parameters)
       const [inspection, read] = yield* Effect.all(
@@ -473,10 +469,11 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       )
       const reasons = [...Plan.unread(systems, read), ...Plan.mixed(survey.layers, inspection.layers)]
       if (reasons.length) return { refused: Plan.refusal(catalog, located.algorithm, reasons) }
-      const tables = new Map(survey.tables.map((slot, index) => [slot.file, inspection.tables[index] ?? null]))
+      const held = yield* seen(() => Plan.holdings(survey.tables, inspection.tables))
+      const tables = new Map(survey.tables.map((slot, index) => [slot.file, held[index]!]))
       const numbered = yield* numbering.withPermit(
         Effect.gen(function* () {
-          const numbered = yield* Effect.promise(() => Plan.number(slots, tables, reserved()))
+          const numbered = yield* seen(() => Plan.number(slots, tables, reserved()))
           for (const key of numbered.claimed) reservations.set(key, Date.now() + RESERVATION_MS)
           return numbered
         }),
@@ -498,44 +495,53 @@ export const capability: Engine.Capability = Effect.gen(function* () {
       if (located.kind === "refused") {
         return yield* new Engine.Failure({ code: "invalid-params", message: located.text })
       }
-      const reason = Plan.rasterPathError(located.algorithm, params.parameters, process.platform)
-      if (reason) return yield* new Engine.Failure({ code: "invalid-params", message: reason })
+      // Before the names held are read: from there to holding its own, no other run may come between.
+      const unmade = yield* seen(() => Plan.unmade(located.slots))
+      // Else what it adds is lost with the other's file, written over, or removed if that run fails.
+      const running = new Set(
+        [...reservations].flatMap(([key, lapses]) => (lapses === Number.POSITIVE_INFINITY ? [key] : [])),
+      )
+      const contested = Plan.contested(located.slots, running, unmade)
+      if (contested !== undefined) {
+        // Its names are let go, or it would be numbered past them when run again.
+        for (const key of Plan.claims(located.slots)) if (!running.has(key)) reservations.delete(key)
+        return yield* new Engine.Failure({ code: "taken", message: Plan.beingWritten(contested) })
+      }
+      // Asked before it holds its names: refused after, it would let go of the other run's.
+      const overtaken = Plan.overtaken(located.slots, running)
+      if (overtaken !== undefined) {
+        return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(overtaken) })
+      }
       // The names it holds are kept while it runs, however long, and let go however it ends, refused here included.
       const claims = Plan.claims(located.slots)
-      const packages = yield* Effect.promise(() => sharedPackages(located.slots, process.platform))
-      const done = yield* Deferred.make<void>()
       for (const key of claims) reservations.set(key, Number.POSITIVE_INFINITY)
       return yield* Effect.gen(function* () {
-        // Take all files together so two runs naming them in opposite orders never wait on one another.
-        let queued = false
-        while (true) {
-          const pending = packages.map((file) => inUse.get(file)).find((writer) => writer !== undefined)
-          if (!pending) break
-          // The kernel counts silence from the call. Keep it alive without reporting that QGIS has begun.
-          queued = true
-          context.progress({ queued: true })
-          yield* Effect.raceFirst(Deferred.await(pending), cancelled(context.signal)).pipe(
-            Effect.timeoutOption("30 seconds"),
-          )
-        }
-        if (queued) context.progress({ queued: false })
-        for (const file of packages) inUse.set(file, done)
         // Checked here, or a missing one reads as a missing interpreter.
         const cwd = params.cwd
         if (cwd !== undefined && !(yield* Effect.promise(() => isDirectory(cwd)))) {
           return yield* new Engine.Failure({ code: "invalid-params", message: `${cwd} is not a directory` })
         }
-        const over = yield* Effect.promise(() => Plan.taken(located.slots))
+        const { tables } = Plan.survey(located.slots)
+        if (tables.length) {
+          const request = { layers: [], tables: tables.map((slot) => slot.file) }
+          const inspection = yield* inspectData(runtime, current, request, context.signal)
+          const held = yield* seen(() => Plan.holdings(tables, inspection.tables))
+          const replaced = Plan.replaced(tables, held)
+          if (replaced !== undefined) {
+            return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(replaced) })
+          }
+        }
+        // After the tables, which take a process of QGIS's Python to list.
+        const over = yield* seen(() => Plan.taken(located.slots))
         if (over !== undefined) return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(over) })
         // What is there before it runs, which a run that does not finish leaves alone; asked before folders are made.
-        const before = yield* Effect.promise(() => Plan.present(located.slots))
+        const before = yield* seen(() => Plan.present(located.slots))
+        yield* Effect.promise(() => Plan.folders(located.slots))
         return yield* execute(runtime, current, params, located.algorithm, located.slots, before, context)
       }).pipe(
         Effect.ensuring(
-          Effect.gen(function* () {
-            for (const file of packages) if (inUse.get(file) === done) inUse.delete(file)
+          Effect.sync(() => {
             for (const key of claims) reservations.delete(key)
-            yield* Deferred.succeed(done, undefined)
           }),
         ),
       )
@@ -688,36 +694,6 @@ function list(runtime: Runtime.Interface, install: Ready) {
     )
 }
 
-// QGIS creates empty journals even for a read of a closed WAL database. On Windows, overlapping
-// readers can keep each other from removing those files. A WAL already holding edits must stay.
-async function createsJournal(file: string) {
-  const log = await fsp.stat(file + "-wal").catch(() => undefined)
-  if (log?.size) return false
-  try {
-    const db = await fsp.open(file, "r")
-    try {
-      // SQLite's write and read versions at offsets 18 and 19 are both 2 in WAL mode.
-      const { buffer } = await db.read(Buffer.alloc(20), 0, 20, 0)
-      return buffer.toString("ascii", 0, 16) === "SQLite format 3\0" && buffer[18] === 2 && buffer[19] === 2
-    } finally {
-      await db.close()
-    }
-  } catch {
-    // Take a turn if the file was busy. QGIS will report a file it still cannot read.
-    return true
-  }
-}
-
-async function sharedPackages(slots: readonly Plan.Slot[], platform: NodeJS.Platform) {
-  const paths = new Set<string>()
-  for (const slot of slots) {
-    const key = path.normalize(slot.file).toLowerCase()
-    if (!key.endsWith(".gpkg") || paths.has(key)) continue
-    if (slot.parameter.destination || (platform === "win32" && (await createsJournal(slot.file)))) paths.add(key)
-  }
-  return [...paths]
-}
-
 async function isDirectory(target: string) {
   return fsp.stat(target).then(
     (stats) => stats.isDirectory(),
@@ -765,7 +741,7 @@ function readCoordinateSystems(
   })
 }
 
-/** Surveys the data a run names before the user is asked, with QGIS's GDAL. */
+/** Surveys the data a run names, with QGIS's GDAL. */
 function inspectData(
   runtime: Runtime.Interface,
   install: Installs.Install,
@@ -860,18 +836,9 @@ function execute(
     pending[stream] = ""
   }
 
-  // Before either stream reports the start, files that appeared while loading belong to another writer.
-  const begun = () => running.stdout || running.stderr
-  const run = runtime
+  return runtime
     .run({
-      ...python(install, Python.RUN, {
-        algorithm: params.algorithm,
-        parameters: params.parameters,
-        files: Plan.outputParts(slots),
-        folders: Plan.outputFolders(slots),
-        tables: Plan.outputTables(slots),
-        inputs: [...new Set(slots.filter((slot) => !slot.parameter.destination).map((slot) => slot.file))],
-      }),
+      ...python(install, Python.RUN, { algorithm: params.algorithm, parameters: params.parameters }),
       cwd: params.cwd,
       delivery: { mode: "incremental", source: "all", onChunk },
       // The caller ends a run: how long one may take, only GeoAgent can judge.
@@ -885,23 +852,18 @@ function execute(
           if (pending.stdout) line(pending.stdout, "stdout")
           if (pending.stderr) line(pending.stderr, "stderr")
           const details = { stderr, output: noise }
-          // The check precedes the algorithm. Nothing at the destination belongs to this run yet.
-          if (outcome?.stage === "taken" && outcome.error) {
-            return yield* new Engine.Failure({ code: "taken", message: Plan.takenWhileAsked(outcome.error) })
-          }
-          if (outcome?.stage === "check" && outcome.error) {
-            return yield* new Engine.Failure({ code: "check-failed", message: outcome.error, details })
-          }
-          if (result.reason === "abort") {
-            // A stop can land after QGIS reported success, while it closes down; what it wrote is then whole.
-            const left = outcome?.ok || !begun() ? [] : yield* Effect.promise(() => Plan.discard(slots, before))
-            return yield* new Engine.Failure({ code: "cancelled", message: Plan.cancelled(left), details })
-          }
+          // Even if it was stopped after that, while QGIS closed down: what it wrote is whole.
           if (outcome?.ok) {
             const outputs = (outcome.outputs ?? {}) as Record<string, unknown>
             return { ending: Plan.finished(result.durationMs, outputs) }
           }
-          const left = begun() ? yield* Effect.promise(() => Plan.discard(slots, before)) : []
+          const left = yield* Effect.promise(() => Plan.discard(slots, before))
+          if (result.reason === "abort") {
+            // Read only when the app quits under the run: a stop of the user's the kernel answers itself, at once.
+            const ending = Plan.quit(result.durationMs, left)
+            const message = "the run was cancelled"
+            return yield* new Engine.Failure({ code: "cancelled", message, details: { ...details, ending } })
+          }
           if (!outcome) {
             const ending = result.signal ? `signal ${result.signal}` : `code ${result.code}`
             const message = `QGIS's Python exited with ${ending} before reporting a result`
@@ -922,11 +884,16 @@ function execute(
         }),
       ),
     )
+}
 
-  return Effect.acquireUseRelease(
-    Effect.promise(() => Plan.folders(slots)),
-    () => run,
-    (undo) => (outcome?.ok ? Effect.void : Effect.promise(undo)),
+/** Looks at where a run writes: a place that cannot be looked at refuses the run. */
+function seen<A>(look: () => Promise<A>) {
+  return Effect.tryPromise({ try: look, catch: (error) => error }).pipe(
+    Effect.catch((error) =>
+      error instanceof Plan.Unseen
+        ? Effect.fail(new Engine.Failure({ code: "unseen", message: error.message, details: String(error.cause) }))
+        : Effect.die(error),
+    ),
   )
 }
 

@@ -2,9 +2,8 @@ import assert from "node:assert/strict"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { test } from "node:test"
-import { Library } from "../../../src/gee/library.ts"
-import { until, python3 } from "../../support/common.ts"
-import { PROJECT_ID, raise, lower, start, result } from "../../support/gee.ts"
+import { python3 } from "../../support/common.ts"
+import { SPACE, project, raise, start, result } from "../../support/gee.ts"
 
 /** Writes the user's assets the stubbed earthengine-api lists, with no exports yet. */
 const holding = (directory: string, assets: readonly object[]) =>
@@ -12,8 +11,9 @@ const holding = (directory: string, assets: readonly object[]) =>
 
 const ROOT = "projects/majestic/assets/GeoCode"
 /** The folder of the project the tests' runs work in, and that of another project. */
-const HOME = `${ROOT}/${Library.space(PROJECT_ID)}`
-const OTHER = `${ROOT}/${Library.space("another-project")}`
+const HOME = `${ROOT}/${SPACE}`
+const ELSEWHERE = "p-fedcba9876543210"
+const OTHER = `${ROOT}/${ELSEWHERE}`
 const folder = (name: string, updateTime: string) => ({ type: "FOLDER", name, id: name, updateTime })
 
 // Guards against an answer that starts with another project's assets, which the run cannot load by name, and against
@@ -38,10 +38,10 @@ test("a run reads its project's folder in GeoCode's, for the answer to start wit
     }
     // The latest saved first.
     assert.deepEqual(await names(), ["composite", "area"])
-    assert.deepEqual(await names({ projectID: "another-project" }), ["flood"])
+    assert.deepEqual(await names({ project: await project(engine.directory, "another", ELSEWHERE) }), ["flood"])
     // A project that has saved nothing has no folder, and the run makes none.
     const before = await fs.readFile(path.join(engine.directory, "stubs", "flags", "assets.json"), "utf-8")
-    assert.deepEqual(await names({ projectID: "a-third-project" }), [])
+    assert.deepEqual(await names({ project: await project(engine.directory, "a-third") }), [])
     assert.equal(await fs.readFile(path.join(engine.directory, "stubs", "flags", "assets.json"), "utf-8"), before)
 
     await holding(engine.directory, [])
@@ -74,26 +74,6 @@ test("the header stays within the line GeoEngine reads", { skip: !python3 }, asy
     const space = (full as unknown as { space: { assets: unknown[]; more: number } }).space
     assert.ok(space.more > 0, `${space.assets.length} listed, ${space.more} more`)
     assert.equal(space.assets.length + space.more, 100)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against a run refused, or kept waiting, while another of its project runs: an export in the background takes
-// minutes, during which the project's other scripts must still run.
-test("runs of one project go on side by side", { skip: !python3 }, async () => {
-  const engine = await start("majestic")
-  try {
-    assert.equal((await engine.settled()).status, "ready")
-    await holding(engine.directory, [])
-    const release = path.join(engine.directory, "release")
-    const held = `import os, time\nwhile not os.path.exists(${JSON.stringify(release)}):\n    time.sleep(0.05)\nprint("done")`
-    const first = engine.send({ script: held, cwd: engine.directory })
-    await until(() => engine.progress(first).length > 0, 10000, "the first run to begin")
-    const beside = result(await engine.response(engine.send({ script: "print(2)", cwd: engine.directory })))
-    assert.equal(beside.output, "2\n")
-    await fs.writeFile(release, "")
-    assert.equal(result(await engine.response(first)).output, "done\n")
   } finally {
     await engine.stop()
   }
@@ -160,166 +140,21 @@ test(
         ],
       )
       assert.deepEqual(exported(after), ["ndvi", "area"])
+      // Guards against the answer's account of what a run saved going by what its functions were asked for, or naming
+      // what the project held already: it is what the folder holds now that it did not, or holds as saved again.
+      assert.deepEqual(done.saved, [
+        { name: "ndvi", type: "IMAGE" },
+        { name: "area", type: "TABLE" },
+      ])
       const description = async () =>
         (await stored(engine.directory)).assets.find((asset) => asset.name === `${HOME}/ndvi`)?.properties?.description
       assert.equal(await description(), "镶嵌合成")
 
       const replacing = saving(save("ndvi masked", "中值合成", ", replace=True"))
-      result(await engine.response(engine.send({ script: replacing, cwd: engine.directory })))
+      const replaced = result(await engine.response(engine.send({ script: replacing, cwd: engine.directory })))
       assert.deepEqual(exported(await stored(engine.directory)), ["ndvi", "area", "ndvi"])
+      assert.deepEqual(replaced.saved, [{ name: "ndvi", type: "IMAGE" }])
       assert.equal(await description(), "中值合成")
-    } finally {
-      await engine.stop()
-    }
-  },
-)
-
-test("a failed save leaves no folder it made, and reports the failure", { skip: !python3 }, async () => {
-  const engine = await start("majestic")
-  try {
-    assert.equal((await engine.settled()).status, "ready")
-    await holding(engine.directory, [])
-    const script = saving('gee.save(ee.Image("ndvi"), "ndvi", title="t", description="d", scale=10)')
-    for (const flag of ["export-fails", "export-refused"] as const) {
-      await raise(engine.directory, flag)
-      const done = result(await engine.response(engine.send({ script, cwd: engine.directory })))
-      await lower(engine.directory, flag)
-      assert.equal(done.outcome, "failed")
-      // The script's call, and the failure, without the package's own frames.
-      assert.match(done.output, /File "<script>", line 6, in <module>\n {4}gee\.save\(/)
-      assert.doesNotMatch(done.output, /geocodekit/)
-      assert.deepEqual((await stored(engine.directory)).assets, [])
-    }
-
-    // Guards against the failed save taking away the folders another run of the project is exporting into: that
-    // run's asset is listed only once its export ends, and until then the folders look empty.
-    const other = {
-      name: "projects/majestic/operations/OP0",
-      metadata: {
-        description: `${Library.space(PROJECT_ID)}:other:0123abcd`,
-        state: "RUNNING",
-        createTime: "",
-        progress: 0.5,
-      },
-      done: false,
-      path: `${HOME}/other`,
-      kind: "IMAGE",
-      properties: {},
-      finishes: false,
-    }
-    const file = path.join(engine.directory, "stubs", "flags", "assets.json")
-    await fs.writeFile(file, JSON.stringify({ assets: [], operations: [other] }))
-    await raise(engine.directory, "export-fails")
-    const beside = result(await engine.response(engine.send({ script, cwd: engine.directory })))
-    await lower(engine.directory, "export-fails")
-    assert.equal(beside.outcome, "failed")
-    assert.deepEqual(
-      (await stored(engine.directory)).assets.map((asset) => asset.name),
-      [ROOT, HOME],
-    )
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against what a run stopped while it saved leaves behind: its export goes on at Earth Engine, and the next run
-// must neither read what that export is replacing, nor take its result for another script's, nor start it over.
-test(
-  "a save still under way is waited for, and cancelled only for another to replace it",
-  { skip: !python3 },
-  async () => {
-    const engine = await start("majestic")
-    try {
-      assert.equal((await engine.settled()).status, "ready")
-      await holding(engine.directory, [])
-      await raise(engine.directory, "export-slow")
-      const line = (graph: string, more = "", name = "ndvi", description = "d") =>
-        `gee.save(ee.Image("${graph}"), "${name}", title="t", description="${description}", scale=10${more})`
-      const save = (...given: Parameters<typeof line>) => saving(line(...given))
-      const run = async (script: string) =>
-        result(await engine.response(engine.send({ script, cwd: engine.directory })))
-      const ran = async (script: string) => {
-        const done = await run(script)
-        assert.equal(done.outcome, "finished")
-        return done.output
-      }
-      // Guards against the compute an export took, which Earth Engine tells only once it is done, going untold: a
-      // heavy export is what uses up the user's quota.
-      assert.match(await ran(save("ndvi")), /\b1528\b/)
-      await lower(engine.directory, "export-slow")
-
-      const file = path.join(engine.directory, "stubs", "flags", "assets.json")
-      /** A run stopped while it waits for its save; the export then ends on the next look at it, or fails then. */
-      const stopped = async (script: string, ends: "ends" | "fails" | "goes on" = "ends") => {
-        await raise(engine.directory, "export-running")
-        const id = engine.send({ script, cwd: engine.directory })
-        // Waiting on the export, not on the save's first status, which comes before the export is submitted.
-        const exporting = () =>
-          engine
-            .progress(id)
-            .some((data) => (data as { status?: { progress?: number } }).status?.progress !== undefined)
-        await until(exporting, 10000, "the export")
-        engine.deliver({ type: "cancel", id })
-        const response = await engine.response(id)
-        assert.equal(!response.ok && response.error.code, "cancelled")
-        await lower(engine.directory, "export-running")
-        const left = JSON.parse(await fs.readFile(file, "utf-8"))
-        Object.assign(left.operations.at(-1), { finishes: ends !== "goes on", fails: ends === "fails" })
-        await fs.writeFile(file, JSON.stringify(left))
-      }
-      const states = async () =>
-        (await stored(engine.directory)).operations.map((operation) => operation.metadata.state)
-
-      // Read by its name meanwhile: what the export saves, not what it replaces. The stub's export ends only when
-      // looked at, so one still running was not waited for.
-      await stopped(save("ndvi masked", ", replace=True"))
-      await ran(saving('gee.load("ndvi")'))
-      assert.deepEqual(await states(), ["SUCCEEDED", "SUCCEEDED"])
-
-      // Another script saving under the name meanwhile, without replacing: the save under way is waited for, no
-      // other started, and what it left told as what the name holds, not passed off as this script's.
-      await stopped(save("ndvi clipped", ", replace=True", "ndvi", "clipped by the stopped run"))
-      assert.match(await ran(save("ndvi")), /clipped by the stopped run/)
-      assert.deepEqual(await states(), ["SUCCEEDED", "SUCCEEDED", "SUCCEEDED"])
-      // That save failing leaves the name free, and this one is made: its failure is not this script's.
-      await stopped(save("slope", "", "slope"), "fails")
-      assert.match(await ran(save("slope, by the corrected script", "", "slope")), /User memory limit exceeded/)
-      assert.deepEqual((await states()).slice(3), ["FAILED", "SUCCEEDED"])
-
-      // The stopped script run again: its own export is waited for, not cancelled and started over.
-      await stopped(save("ndvi buffered", ", replace=True"))
-      await ran(save("ndvi buffered", ", replace=True"))
-      assert.deepEqual((await states()).slice(5), ["SUCCEEDED"])
-      // The grid is part of what is saved: the same image on another is another export.
-      await stopped(save("ndvi buffered", ", replace=True"))
-      await ran(save("ndvi buffered", ", replace=True").replace("scale=10", "scale=30"))
-      assert.deepEqual((await states()).slice(6), ["CANCELLED", "SUCCEEDED"])
-      // Nor once the run has saved something else: the export under way may have read what that replaced.
-      await stopped(save("ndvi buffered", ", replace=True"))
-      await ran(saving(line("base", "", "base"), line("ndvi buffered", ", replace=True")))
-      assert.deepEqual((await states()).slice(8), ["CANCELLED", "SUCCEEDED", "SUCCEEDED"])
-
-      // Another script replacing the asset: the export under way is cancelled, or it would end after this one and be
-      // what is kept.
-      await stopped(save("ndvi smoothed", ", replace=True"), "goes on")
-      await ran(save("ndvi sharpened", ", replace=True"))
-      assert.deepEqual((await states()).slice(11), ["CANCELLED", "SUCCEEDED"])
-      // But not when the image replacing it is refused: the name would be left with neither.
-      await stopped(save("ndvi smoothed", ", replace=True"), "goes on")
-      const refusing = [
-        "def refused(image, grid):",
-        '    raise ValueError("The image has no bounds.")',
-        "geocodekit.gee._gate.checked = refused",
-      ]
-      const refused = await run(saving(...refusing, line("ndvi sharpened", ", replace=True")))
-      assert.equal(refused.outcome, "failed")
-      assert.deepEqual((await states()).slice(13), ["RUNNING"])
-      // Nor when Earth Engine refuses it as it is submitted, which no check before it tells.
-      await raise(engine.directory, "export-refused")
-      const unsent = await run(save("ndvi sharpened", ", replace=True"))
-      await lower(engine.directory, "export-refused")
-      assert.equal(unsent.outcome, "failed")
-      assert.deepEqual((await states()).slice(13), ["RUNNING"])
     } finally {
       await engine.stop()
     }
@@ -329,8 +164,8 @@ test(
 /** A script uploading a file, whose features the stub's graph "area" stands for: the stub reads no files. */
 const uploading = saving(
   "import geocodekit.gee._inputs",
-  'geocodekit.gee._inputs.features = lambda path, layer=None: ee.FeatureCollection("area")',
-  'table = gee.upload("area.gpkg", "area", title="范围", description="研究区")',
+  'geocodekit.gee._inputs.features = lambda path, many=False: ee.FeatureCollection("area")',
+  'table = gee.upload("area.geojson", "area", title="范围", description="研究区")',
   "print(type(table).__name__, table.graph)",
 )
 /** The same upload once the file holds other features, which the graph given stands for. */
@@ -338,165 +173,6 @@ const redrawn = (graph: string, replace = false) =>
   uploading
     .replace('ee.FeatureCollection("area")', `ee.FeatureCollection("${graph}")`)
     .replace('description="研究区")', `description="研究区"${replace ? ", replace=True" : ""})`)
-
-// Guards against an upload holding its script for the minute Earth Engine takes to save a table: the file's features go
-// with each request, so the script can use them at once, and reads the saved asset only once it is there.
-test(
-  "gee.upload hands the file's features back while their export goes on, and the saved asset after it",
-  { skip: !python3 },
-  async () => {
-    const engine = await start("majestic")
-    try {
-      assert.equal((await engine.settled()).status, "ready")
-      await holding(engine.directory, [])
-      await raise(engine.directory, "export-slow")
-      const upload = async () => {
-        const done = result(await engine.response(engine.send({ script: uploading, cwd: engine.directory })))
-        assert.equal(done.outcome, "finished")
-        return done.output
-      }
-      // The export ends only once it is looked at: an upload that waited for it would come back with the saved asset.
-      assert.match(await upload(), /^FeatureCollection area$/m)
-      // Again while it goes on: the same features, and no second export.
-      assert.match(await upload(), /^FeatureCollection area$/m)
-      const going = await stored(engine.directory)
-      assert.deepEqual(exported(going), ["area"])
-      assert.deepEqual(
-        going.operations.map((operation) => operation.metadata.state),
-        ["RUNNING"],
-      )
-
-      // Guards against a script that reads the asset by its name right after failing for want of it: gee.load waits
-      // for the export under way.
-      const load = saving('print(gee.load("area").graph)')
-      const loaded = result(await engine.response(engine.send({ script: load, cwd: engine.directory })))
-      assert.equal(loaded.outcome, "finished")
-      assert.match(loaded.output, new RegExp(`^${HOME}/area$`, "m"))
-      await lower(engine.directory, "export-slow")
-
-      // Saved: the asset itself from now on, and still the one export.
-      assert.match(await upload(), new RegExp(`^FeatureCollection ${HOME}/area$`, "m"))
-      assert.deepEqual(exported(await stored(engine.directory)), ["area"])
-
-      // The file changed, and the script says to replace: its features at once again, while their export replaces
-      // the table.
-      await raise(engine.directory, "export-slow")
-      const script = redrawn("area, redrawn", true)
-      const replacing = result(await engine.response(engine.send({ script, cwd: engine.directory })))
-      assert.match(replacing.output, /^FeatureCollection area, redrawn$/m)
-      const states = async () =>
-        (await stored(engine.directory)).operations.map((operation) => operation.metadata.state)
-      assert.deepEqual(await states(), ["SUCCEEDED", "RUNNING"])
-      // Guards against gee.load reading meanwhile the table as it was, without a word: it waits for the export.
-      result(await engine.response(engine.send({ script: load, cwd: engine.directory })))
-      await lower(engine.directory, "export-slow")
-      assert.deepEqual(await states(), ["SUCCEEDED", "SUCCEEDED"])
-    } finally {
-      await engine.stop()
-    }
-  },
-)
-
-// Guards against an upload's export failing unseen: no run waits for it, so the next upload of the same file says why
-// the last one failed before it tries again.
-test("an upload whose export failed says so the next time", { skip: !python3 }, async () => {
-  const engine = await start("majestic")
-  try {
-    assert.equal((await engine.settled()).status, "ready")
-    await holding(engine.directory, [])
-    await raise(engine.directory, "export-fails")
-    const failing = result(await engine.response(engine.send({ script: uploading, cwd: engine.directory })))
-    await lower(engine.directory, "export-fails")
-    // The script itself goes on with the file's features.
-    assert.equal(failing.outcome, "finished")
-    assert.doesNotMatch(failing.output, /User memory limit exceeded/)
-    const next = result(await engine.response(engine.send({ script: uploading, cwd: engine.directory })))
-    assert.equal(next.outcome, "finished")
-    // In Earth Engine's own words, as the stub's failed export has them.
-    assert.match(next.output, /User memory limit exceeded/)
-    assert.deepEqual(exported(await stored(engine.directory)), ["area", "area"])
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against a script that only reads the table never learning its upload failed: with nothing saved it is told
-// there is no such asset, and with a table saved before it reads that one as if it were the file's.
-test("gee.load says that the last save of what it reads failed", { skip: !python3 }, async () => {
-  const engine = await start("majestic")
-  try {
-    assert.equal((await engine.settled()).status, "ready")
-    await holding(engine.directory, [])
-    const run = async (script: string) => result(await engine.response(engine.send({ script, cwd: engine.directory })))
-    const load = saving('print(gee.load("area").graph)')
-    await raise(engine.directory, "export-fails")
-    await run(uploading)
-    const missing = await run(load)
-    assert.equal(missing.outcome, "failed")
-    assert.match(missing.output, /LookupError/)
-    assert.match(missing.output, /User memory limit exceeded/)
-    await lower(engine.directory, "export-fails")
-
-    await run(uploading)
-    const saved = await run(load)
-    assert.doesNotMatch(saved.output, /User memory limit exceeded/)
-    // The file changed, and the table replacing the saved one failed: the one saved before is read, and said to be.
-    await raise(engine.directory, "export-fails")
-    await run(redrawn("area, redrawn", true))
-    await lower(engine.directory, "export-fails")
-    const before = await run(load)
-    assert.equal(before.outcome, "finished")
-    assert.match(before.output, new RegExp(`^${HOME}/area$`, "m"))
-    assert.match(before.output, /User memory limit exceeded/)
-    // The same when that table fails while the read waits for it, not before the read.
-    await raise(engine.directory, "export-running")
-    await run(redrawn("area, moved", true))
-    await lower(engine.directory, "export-running")
-    const file = path.join(engine.directory, "stubs", "flags", "assets.json")
-    const left = JSON.parse(await fs.readFile(file, "utf-8"))
-    Object.assign(left.operations.at(-1), { finishes: true, fails: true })
-    await fs.writeFile(file, JSON.stringify(left))
-    const meanwhile = await run(load)
-    assert.equal(meanwhile.outcome, "finished")
-    assert.match(meanwhile.output, new RegExp(`^${HOME}/area$`, "m"))
-    assert.match(meanwhile.output, /User memory limit exceeded/)
-  } finally {
-    await engine.stop()
-  }
-})
-
-// Guards against the table of a file as it was ending up the one kept: its export, still under way when the changed
-// file is uploaded, would end after the new one's.
-test(
-  "an upload of a file changed while it is still being saved cancels the save of what it was, once told to replace",
-  { skip: !python3 },
-  async () => {
-    const engine = await start("majestic")
-    try {
-      assert.equal((await engine.settled()).status, "ready")
-      await holding(engine.directory, [])
-      await raise(engine.directory, "export-running")
-      const run = async (script: string) =>
-        result(await engine.response(engine.send({ script, cwd: engine.directory })))
-      await run(uploading)
-      const states = async () =>
-        (await stored(engine.directory)).operations.map((operation) => operation.metadata.state)
-      // Not unasked: the save under way may be another file's, which another script is about to read by the name.
-      assert.equal((await run(redrawn("area, redrawn"))).outcome, "failed")
-      assert.deepEqual(await states(), ["RUNNING"])
-      // Nor when the upload replacing it is refused as it is submitted: the name would be left with neither.
-      await raise(engine.directory, "export-refused")
-      assert.equal((await run(redrawn("area, redrawn", true))).outcome, "failed")
-      await lower(engine.directory, "export-refused")
-      assert.deepEqual(await states(), ["RUNNING"])
-      const replacing = await run(redrawn("area, redrawn", true))
-      assert.match(replacing.output, /^FeatureCollection area, redrawn$/m)
-      assert.deepEqual(await states(), ["CANCELLED", "RUNNING"])
-    } finally {
-      await engine.stop()
-    }
-  },
-)
 
 // Guards against an upload saving, unasked, over what its name already holds: a result gee.save kept, which took
 // minutes to compute, or another file's table, which other scripts of the project read by that name.
@@ -539,30 +215,19 @@ test("gee.upload saves over what its name holds only when told to replace", { sk
   }
 })
 
-// Guards against an export Earth Engine fails only once it has run, after minutes for an image: it saves an image only
-// over an image and a table only over a table. And against the asset read back as what the script saved, when it is
-// of another kind.
-test("a name that holds another kind of asset is refused, told to replace or not", { skip: !python3 }, async () => {
+// Guards against a run told as having gone well though its table was not saved: the script goes on with the file's own
+// features, so only the wait as the run ends finds the export failed.
+test("a run whose upload fails is a failed run, which keeps what the script printed", { skip: !python3 }, async () => {
   const engine = await start("majestic")
   try {
     assert.equal((await engine.settled()).status, "ready")
     await holding(engine.directory, [])
-    const run = async (script: string) => result(await engine.response(engine.send({ script, cwd: engine.directory })))
-    const save = (data: string, name: string, more = "") =>
-      saving(`gee.save(${data}, "${name}", title="t", description="d"${more})`)
-    assert.equal((await run(save('ee.Image("ndvi")', "area"))).outcome, "finished")
-    assert.equal((await run(save('ee.FeatureCollection("statistics")', "table"))).outcome, "finished")
-
-    // A file's table over the image, and an image over the table.
-    for (const script of [
-      uploading,
-      redrawn("area", true),
-      save('ee.Image("ndvi")', "table"),
-      save('ee.Image("ndvi")', "table", ", replace=True"),
-    ]) {
-      assert.equal((await run(script)).outcome, "failed", script)
-    }
-    assert.deepEqual(exported(await stored(engine.directory)), ["area", "table"])
+    await raise(engine.directory, "export-fails")
+    const done = result(await engine.response(engine.send({ script: uploading, cwd: engine.directory })))
+    assert.equal(done.outcome, "failed", done.output)
+    assert.match(done.output, /^FeatureCollection area$/m)
+    // Earth Engine's own words, as the stub's failed export has them.
+    assert.match(done.output, /User memory limit exceeded/)
   } finally {
     await engine.stop()
   }
@@ -580,16 +245,17 @@ test(
       await holding(engine.directory, [])
       const save = 'gee.save(ee.Image("ndvi"), "ndvi", title="t", description="d", scale=10)'
       result(await engine.response(engine.send({ script: saving(save), cwd: engine.directory })))
-      const load = async (name: string, projectID = PROJECT_ID) => {
+      const another = await project(engine.directory, "another", ELSEWHERE)
+      const load = async (name: string, where = engine.directory) => {
         const script = `import geocodekit.gee as gee\nprint(gee.load(${JSON.stringify(name)}).graph)`
-        return result(await engine.response(engine.send({ script, cwd: engine.directory, projectID })))
+        return result(await engine.response(engine.send({ script, cwd: engine.directory, project: where })))
       }
       assert.equal((await load("ndvi")).output, `${HOME}/ndvi\n`)
-      const elsewhere = await load("ndvi", "another-project")
+      const elsewhere = await load("ndvi", another)
       assert.equal(elsewhere.outcome, "failed")
       assert.match(elsewhere.output, /LookupError/)
-      assert.equal((await load(`${HOME}/ndvi`, "another-project")).output, `${HOME}/ndvi\n`)
-      const neither = await load(`${Library.space(PROJECT_ID)}/ndvi`, "another-project")
+      assert.equal((await load(`${HOME}/ndvi`, another)).output, `${HOME}/ndvi\n`)
+      const neither = await load(`${SPACE}/ndvi`, another)
       assert.equal(neither.outcome, "failed")
       assert.match(neither.output, /ValueError/)
     } finally {

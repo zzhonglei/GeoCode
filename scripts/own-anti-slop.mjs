@@ -16,10 +16,8 @@ const ACCEPTED = [
   // A script the map page runs in its own frame, sent there as text (pageMapKit.ts): the window's timing helpers are
   // not there to import.
   { file: 'packages/ui/src/geocode/pageMaps/drawKit.js', rule: 'openchamber(no-timers)', count: 2 },
-  // Read as text where no test can run the code. The main process loads only inside Electron: a closed command still
-  // needs its case there, or upstream renaming it reopens it under the new name.
-  { file: 'packages/electron/geocode/closed-commands.test.mjs', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
-  // What the modules loaded before early-startup.mjs import: an order of loading, which only starting Electron runs.
+  // Read as text where no test can run the code: what the modules loaded before early-startup.mjs import, an order of
+  // loading, which only starting Electron runs.
   { file: 'packages/electron/geocode/data-dir.test.mjs', rule: 'openchamber(no-source-text-in-tests)', count: 1 },
 ]
 

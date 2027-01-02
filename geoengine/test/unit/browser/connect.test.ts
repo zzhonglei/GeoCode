@@ -134,9 +134,3 @@ test("a test ends when cancelled, stopping the server", async () => {
     assert.ok(await gone(started))
   })
 })
-
-// Guards against a server that cannot start leaving the test waiting.
-test("a server that cannot start fails the test", async () => {
-  const outcome = await connect([path.join(os.tmpdir(), "geoengine-no-such-server")], {}, new AbortController().signal)
-  assert.equal(outcome.ok, false)
-})

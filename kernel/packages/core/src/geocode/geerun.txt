@@ -2,19 +2,19 @@ Run a Python script that uses Google Earth Engine and return its output.
 
 The script runs in the session's directory, in GeoCode's Python environment. `ee` is already initialized with the user's Google Cloud project: do not call ee.Authenticate() or ee.Initialize().
 
-Functions: GeoCode's package geocodekit.gee (import geocodekit.gee as gee) has a function for each of the steps below. Use them for these steps instead of writing your own.
+Functions: GeoCode's package geocodekit.gee (import geocodekit.gee as gee) has a function for each of the steps below. They are ready to use: call them for these steps instead of writing your own.
 
-  gee.upload(path: str, name: str, *, title: str, description: str, layer: str | None = None, replace: bool = False) -> ee.FeatureCollection
-    Uploads a local vector file to the project as the asset "name", and returns its features.
+  gee.upload(path: str, name: str, *, title: str, description: str, many: bool = False, replace: bool = False) -> ee.FeatureCollection
+    Uploads a local Shapefile or GeoJSON file of one feature to the project as the asset "name", and returns its features. "many" takes a file of several features, only for gee.inspect's "by".
 
   gee.images(collection: str | ee.ImageCollection, region: ee.Geometry, start: str, end: str, **masking) -> ee.ImageCollection
-    Finds a dataset's images over the region from start to end, the end excluded. Their clouds are not masked yet: gee.composite masks them.
+    Finds a dataset's images over the region from start to end, the end excluded. geedim marks their clouds in the band CLOUDLESS_MASK, taking **masking; gee.composite masks them.
 
-  gee.inspect(data: ee.ImageCollection | ee.Image, region: ee.Geometry, dates: str | list[str] | None = None, scale: float | None = None) -> list[dict]
-    Prints a table of the data over the region: the coverage and cloud of the images gee.images found, or the statistics of an image's bands. Returns its rows, each a dict by the column names, with shares in percent. "dates" looks only at the images of those days, such as "2024-07-28". "scale" sets the pixel size in metres of the grid an image is measured on, a coarse one by default.
+  gee.inspect(data: ee.ImageCollection | ee.Image, region: ee.Geometry | ee.FeatureCollection, dates: str | list[str] | None = None, scale: float | None = None, by: str | list[str] | None = None) -> list[dict]
+    Prints a table of the data over the region: the coverage and cloud of the images gee.images found, or the statistics of an image's bands. Returns its rows, each a dict by the column names, with shares in percent. "dates" looks only at the images of those days, such as "2024-07-28". "scale" sets the pixel size in metres of the grid an image is measured on, a coarse one by default. "by" gives a row for each feature of the region, named by a property such as "name".
 
   gee.composite(images: ee.ImageCollection, region: ee.Geometry, dates: str | list[str] | None = None, method: str | None = None, mask: bool = True) -> ee.Image
-    Composites the images gee.images found, with their clouds masked. "dates" keeps only the images of those days. "method" is "q-mosaic" (the default), "mosaic", "median", "mean", "mode" or "medoid".
+    Composites the images gee.images found, with their clouds masked. "dates" keeps only the images of those days. "method" is "q-mosaic" (the default: the pixel farthest from cloud), "mosaic", "median", "mean", "mode" or "medoid".
 
   gee.save(data: ee.Image | ee.FeatureCollection, name: str, *, title: str, description: str, replace: bool = False, **grid) -> ee.Image | ee.FeatureCollection
     Saves an image or a table to the project as the asset "name", and returns the saved asset.

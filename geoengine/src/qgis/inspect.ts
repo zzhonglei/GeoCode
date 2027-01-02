@@ -3,9 +3,24 @@ export * as Inspect from "./inspect.ts"
 import { Schema } from "effect"
 import { Python } from "./python.ts"
 
-const OPENING =
-  Python.opening +
-  String.raw`
+/**
+ * Opens a dataset read-only and leaves nothing beside it; needs `gdal` and `os`. `file` is the file on disk, which a
+ * subdataset's target only names. `untouched` in geocodekit/_opening.py gives the same options to the readers in
+ * GeoCode's Python environment.
+ */
+const OPENING = String.raw`
+def untouched(target, flags, file):
+    identified = gdal.IdentifyDriverEx(target, flags)
+    driver = identified.ShortName if identified is not None else None
+    # Without an .xsd the GML driver writes a .gfs beside the data.
+    if driver == "GML":
+        return ["WRITE_GFS=NO"]
+    # SQLite would write a -wal and a -shm beside a GeoPackage in WAL mode. Without a -wal there, the file holds all of
+    # its data; with one, the changes not merged into the file yet are read too.
+    if driver == "GPKG" and not os.path.exists(file + "-wal"):
+        return ["IMMUTABLE=YES"]
+    return []
+
 
 def open_dataset(target, flags, options=(), file=None):
     try:
@@ -16,7 +31,7 @@ def open_dataset(target, flags, options=(), file=None):
 `
 
 /**
- * What a run checks in the data before it asks: the kinds of geometry in each layer that declares no single type, and
+ * What a run checks in the data before it starts: the kinds of geometry in each layer that declares no single type, and
  * the tables of each GeoPackage an output adds a table to. Never starts QGIS itself.
  */
 export const INSPECT =
@@ -82,22 +97,22 @@ def kinds(entry):
 
 def tables(target):
     dataset = open_dataset(target, gdal.OF_VECTOR)
-    if dataset is None:
-        return None
-    return [dataset.GetLayer(index).GetName() for index in range(dataset.GetLayerCount())]
+    if dataset is not None:
+        return [dataset.GetLayer(index).GetName() for index in range(dataset.GetLayerCount())]
+    # GDAL opens a GeoPackage that holds no vector layer, but rasters or nothing, only to write to it.
+    import sqlite3
+    from pathlib import Path
+
+    connection = sqlite3.connect(Path(target).as_uri() + "?mode=ro", uri=True)
+    return [name for name, in connection.execute("SELECT table_name FROM gpkg_contents")]
 
 
-# Data GDAL cannot read through is left unknown: QGIS says what is wrong with it when it runs.
+# What cannot be read through is left unknown: of a layer, QGIS says what is wrong when it runs.
 def surveyed(survey, item):
-    reader = None
     try:
-        reader = wal_reader(item["path"] if isinstance(item, dict) else item)
         return survey(item)
     except Exception:
         return None
-    finally:
-        if reader is not None:
-            reader.close()
 
 
 finish(

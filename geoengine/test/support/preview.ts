@@ -13,10 +13,7 @@ require("readline").createInterface({ input: process.stdin }).on("line", (line) 
   const asked = JSON.parse(line)
   if (!opened) return void (opened = asked)
   if ("cancel" in asked) return void cancels.push(asked.cancel)
-  if (asked.do === "describe") {
-    const threads = process.env.OPENBLAS_NUM_THREADS
-    return write({ id: asked.id, result: { opened, pid: process.pid, cancels, threads } })
-  }
+  if (asked.do === "describe") return write({ id: asked.id, result: { opened, pid: process.pid, cancels } })
   if (asked.do === "identify") return write({ id: asked.id, error: { code: "changed", message: "changed" } })
   if (asked.z === 1) return write({ id: asked.id, result: { empty: true } })
   // Never answered.
@@ -154,7 +151,7 @@ export const unit = (
  * east.
  */
 export const MAKE = String.raw`
-import json, os, sys
+import os, sys
 import numpy
 from osgeo import gdal, ogr, osr
 gdal.UseExceptions()
@@ -225,23 +222,6 @@ for name, srs in (("unplaced", None), ("roads", wgs84)):
     layer(made, name, srs, ogr.wkbLineString, [("a", "LINESTRING (0.1 0.1, 0.2 0.2)")])
     made = None
 
-# Chinese text in GBK, as many Shapefiles made in China hold it: one that declares no encoding, and one whose .cpg
-# says UTF-8 against its text.
-for name, cpg in (("县", None), ("乡", "UTF-8")):
-    made = ogr.GetDriverByName("ESRI Shapefile").CreateDataSource(os.path.join(folder, name + ".shp"))
-    created = made.CreateLayer(name, wgs84, ogr.wkbPoint, options=["ENCODING=CP936"])
-    created.CreateField(ogr.FieldDefn("名称", ogr.OFTString))
-    for county in ("鄂城区", "华容区", "梁子湖区"):
-        feature = ogr.Feature(created.GetLayerDefn())
-        feature.SetField("名称", county)
-        feature.SetGeometry(ogr.CreateGeometryFromWkt("POINT (0.1 0.1)"))
-        created.CreateFeature(feature)
-    made = None
-    os.remove(os.path.join(folder, name + ".cpg"))
-    if cpg:
-        with open(os.path.join(folder, name + ".cpg"), "w") as out:
-            out.write(cpg)
-
 side = 0.3515625
 def raster(name, bands, kind, fill):
     made = gdal.GetDriverByName("GTiff").Create(os.path.join(folder, name), 256, 256, bands, kind)
@@ -272,27 +252,6 @@ def classes(made):
     band.SetColorTable(table)
     band.WriteArray(values)
 
-def partial(made):
-    # Grey all over but for its second band, which has no data in its west half, as the bands of a scene from a
-    # satellite end apart at its edge.
-    for number in (1, 2, 3):
-        values = numpy.full((256, 256), 200, dtype=numpy.uint8)
-        if number == 2:
-            values[:, :128] = 0
-        made.GetRasterBand(number).WriteArray(values)
-    made.GetRasterBand(2).SetNoDataValue(0)
-
-def bordered(made):
-    # Rising from 300 in the west to 4000 in the east, but for a border of 0 in its west quarter, in all three bands
-    # and not declared as no data, as an export fills the edge of a scene; and for the south-east of its third band
-    # alone, 0 there as a band of blue may be in a shadow.
-    for number in (1, 2, 3):
-        values = numpy.tile(numpy.linspace(300, 4000, 256), (256, 1)).astype(numpy.uint16)
-        values[:, :64] = 0
-        if number == 3:
-            values[192:, 64:] = 0
-        made.GetRasterBand(number).WriteArray(values)
-
 def unknown(made):
     # As heights, with NaN for where it has no data, as rasters written by Python often have.
     values = numpy.tile(numpy.linspace(0, 1000, 256, dtype=numpy.float32), (256, 1))
@@ -301,8 +260,6 @@ def unknown(made):
     made.GetRasterBand(1).SetNoDataValue(float("nan"))
 
 raster("picture.tif", 3, gdal.GDT_Byte, picture)
-raster("partial.tif", 3, gdal.GDT_Byte, partial)
-raster("bordered.tif", 3, gdal.GDT_UInt16, bordered)
 raster("heights.tif", 1, gdal.GDT_Float32, heights)
 raster("classes.tif", 1, gdal.GDT_Byte, classes)
 raster("unknown.tif", 1, gdal.GDT_Float32, unknown)
@@ -357,13 +314,6 @@ masked.CreateMaskBand(gdal.GMF_PER_DATASET)
 hidden = numpy.full((1300, 1300), 255, dtype=numpy.uint8); hidden[:300, :300] = 0
 masked.GetRasterBand(1).GetMaskBand().WriteArray(hidden)
 masked = None
-
-# A polygon a third of a degree long and a thousandth wide, with vertices along both its sides, as a river's bank
-# has: where the whole of it shows, it is narrower than a tile's grid can draw an inside of.
-side_a = [[0.01 + 0.1 * step, 0.1] for step in range(4)]
-side_b = [[0.31 - 0.1 * step, 0.101] for step in range(4)]
-ring = json.dumps(side_a + side_b + side_a[:1])
-geojson("bank.geojson", [("bank", '{"type": "Polygon", "coordinates": [%s]}' % ring)])
 
 # The world in longitudes counted from 0 to 360; a point east of 180 in them, which the map shows west of 0, and a
 # line across 180, which reaches no further round than the map's edge, and one from 180 on; and a point wholly past

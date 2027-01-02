@@ -20,6 +20,11 @@ export const CLOSED_PATHS = Object.freeze([
   '/api/experimental/push',
   // The kernel's pairing with other computers; its flag is kept off as well.
   '/api/experimental/machine',
+  // For the kernel's own terminal interface, which the app does not have: values its clients share, the tools a client
+  // offers the agent as an MCP server, and the traffic of a browser OpenCode's desktop app attaches.
+  '/api/experimental/space',
+  '/api/experimental/client-mcp',
+  '/api/experimental/browser/tunnel',
   '/api/passkeys',
   '/auth/passkey',
   '/connect',

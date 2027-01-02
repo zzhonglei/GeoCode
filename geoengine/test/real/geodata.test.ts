@@ -2,7 +2,9 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
+import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { test } from "node:test"
 import { Bundled } from "../../src/bundled.ts"
 import { Geodata } from "../../src/geodata/index.ts"
@@ -11,9 +13,9 @@ import { SOURCE } from "../support/common.ts"
 import { pythonReady, start } from "../support/engine.ts"
 
 /**
- * Reads datasets with the base environment GeoCode installed in the data directory GEOENGINE_DATA names, as
- * scripts/test.mjs hands it over: its GDAL is what the read stands on. The reader is this source's, not the one
- * installed there.
+ * Reads and converts datasets with the base environment GeoCode installed in the data directory GEOENGINE_DATA names,
+ * as scripts/test.mjs hands it over: its GDAL is what both stand on. The reader is this source's, not the one installed
+ * there.
  */
 const data = process.env.GEOENGINE_DATA
 const base = data ? Environment.layout(data).basePython : ""
@@ -30,6 +32,50 @@ const fromSource: Geodata.Launch = (python) =>
     "-c",
     `import sys, runpy; sys.path.insert(0, ${JSON.stringify(SOURCE)}); runpy.run_module("geocodekit.geodata", run_name="__main__")`,
   ])
+
+/** The variables of GeoAgent's shell, as the kernel sets them from what the installed environment's startup file says. */
+const shell = (): NodeJS.ProcessEnv => {
+  const script = "import json, sys; from _geocode_environment import shell; print(json.dumps(shell(sys.argv[1])))"
+  const { command, args } = Bundled.python(base, ["-B", "-c", script, Environment.layout(data!).env])
+  const activation = JSON.parse(execFileSync(command, args, { encoding: "utf-8" })) as Environment.Activation
+  const kept = Object.entries(process.env).filter(
+    ([name]) => name.toUpperCase() !== "PATH" && !activation.remove.includes(name.toUpperCase()),
+  )
+  return {
+    ...activation.fallback,
+    ...Object.fromEntries(kept),
+    ...activation.set,
+    PATH: [...activation.path, process.env.PATH].join(path.delimiter),
+  }
+}
+
+// Guards against GDAL's commands losing PROJ's database, as they did on Windows under a Chinese user name: data in
+// another CRS was written as WGS 84, its coordinates unchanged, with no error.
+test("GDAL's commands in GeoAgent's shell keep the CRS of the data they convert", { skip: missing }, async () => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "geodata-commands-"))
+  try {
+    const source = path.join(folder, "parcels.geojson")
+    const written = path.join(folder, "parcels.gpkg")
+    const geometry = { type: "Point", coordinates: [12700000, 3580000] }
+    await fs.writeFile(
+      source,
+      JSON.stringify({
+        type: "FeatureCollection",
+        crs: { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::3857" } },
+        features: [{ type: "Feature", properties: {}, geometry }],
+      }),
+    )
+    execFileSync("ogr2ogr", [written, source], { env: shell() })
+    const db = new DatabaseSync(written, { readOnly: true })
+    try {
+      assert.equal(db.prepare("SELECT srs_id FROM gpkg_contents").get()?.srs_id, 3857)
+    } finally {
+      db.close()
+    }
+  } finally {
+    await fs.rm(folder, { recursive: true, force: true })
+  }
+})
 
 // Guards against a read that needs QGIS: the engine here has none, as a user who has not set QGIS up.
 test(
@@ -62,6 +108,14 @@ test(
       assert.ok(names.includes("生产总值"), names)
       // Guards against GDAL failing the read when asked to move past the last feature.
       await read({ path: "县.shp", offset: 21 })
+
+      // Guards against a Shapefile copied in part read as whole: GDAL counts all its features, and QGIS then works on
+      // those left without geometry in silence.
+      const cut = (await read({ path: "cut.shp" })).text
+      assert.ok(cut.includes("the geometry of 11 of the 20 features is not in it"), cut)
+      assert.match(cut, /^1\. .*\n {3}Polygon/m)
+      assert.match((await read({ path: "cut.shp", offset: 20 })).text, /^20\. .*\n {3}no geometry/m)
+      assert.ok(!gbk.includes("cut short"), gbk)
 
       const mixed = (await read({ path: "mixed.geojson" })).text
       assert.ok(mixed.includes("2 points, 1 line, 1 without geometry"), mixed)
@@ -191,6 +245,10 @@ for county in ("县", "乡"):
 os.remove("县.cpg")
 with open("乡.cpg", "w") as cpg:
     cpg.write("UTF-8")
+# Copied in part: its .shp ends in the middle of the tenth of its features.
+for extension in (".shp", ".shx", ".dbf", ".prj"):
+    shutil.copy("县" + extension, "cut" + extension)
+os.truncate("cut.shp", os.path.getsize("cut.shp") // 2)
 
 # Chinese only in the field names.
 shapefile = ogr.GetDriverByName("ESRI Shapefile").CreateDataSource("统计.shp")
@@ -280,21 +338,3 @@ gdal.GetDriverByName("PNG").CreateCopy("photo.png", png)
 `
   execFileSync(base, ["-I", "-B", "-c", script, directory])
 }
-
-// A missing PROJ database can silently turn a projected GeoJSON into WGS 84 when pyogrio opens it.
-// Run with the installed interpreter so GDAL gets the same search paths as a script in the app.
-test("pyogrio sees the declared projection and the bundled vector drivers", { skip: missing }, async () => {
-  const script = String.raw`
-import json
-import pyogrio
-
-layer = {
-    "type": "FeatureCollection",
-    "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::3857"}},
-    "features": [{"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [10, 10]}}],
-}
-print(json.dumps([pyogrio.read_info(json.dumps(layer).encode())["crs"], "Parquet" in pyogrio.list_drivers()]))
-`
-  const output = execFileSync(base, ["-I", "-B", "-X", "utf8", "-c", script], { encoding: "utf-8" })
-  assert.deepEqual(JSON.parse(output), ["EPSG:3857", true])
-})

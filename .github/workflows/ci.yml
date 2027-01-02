@@ -1,7 +1,7 @@
 # The checks every pull request and every push to main pass on both platforms GeoCode ships for: type checks, lint
 # and the unit suites. The suites on real software (QGIS, Earth Engine, the installed environment) and the checks of
-# the packaged app need what a runner lacks, and stay with the maintainer. release.yml runs them too, as a release's
-# tag may point at a commit pushed past them.
+# the packaged app need what a runner lacks, and stay with the maintainer; windows-real.yml runs some of them on
+# Windows by hand. release.yml runs the checks here too, as a release's tag may point at a commit pushed past them.
 #
 # Run by hand, it can try one platform and only the tests named, as scripts/test.mjs takes them: suites, or
 # `--file <test file>`. The type checks and lint are then left out.
@@ -90,40 +90,44 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install desktop dependencies
+        id: installed
         working-directory: desktop
         run: bun install --frozen-lockfile
 
+      # Each check runs whatever the ones before it found, so that one run tells all there is to fix.
       - name: Type check kernel
         if: ${{ !inputs.tests }}
         working-directory: kernel
         run: bun run typecheck
 
       - name: Type check geoengine
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         working-directory: geoengine
         run: bun run typecheck
 
       - name: Type check desktop
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         working-directory: desktop
         run: bun run type-check
 
+      - name: Lint geoengine
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
+        working-directory: geoengine
+        run: bun run lint
+
       - name: Lint desktop
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         working-directory: desktop
         run: bun run lint
 
       - name: Anti-slop on GeoCode's desktop files
-        if: ${{ !inputs.tests }}
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' && !inputs.tests }}
         run: node scripts/own-anti-slop.mjs
-
-      - name: Install Python time zone data for manually selected tests
-        if: runner.os == 'Windows' && inputs.tests
-        run: &tzdata 'python.exe -I -m pip install --only-binary=:all: --no-deps tzdata==2026.6'
 
       # Exit 3, a suite not run, fails the job too: these suites need nothing a runner lacks. GeoEngine's run in a job
       # of their own, as they wait out real time.
       - name: Unit tests
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
         env:
           TESTS: ${{ inputs.tests || 'kernel ui web electron scripts' }}
         run: node scripts/test.mjs $TESTS
@@ -157,11 +161,6 @@ jobs:
       - name: Install geoengine dependencies
         working-directory: geoengine
         run: bun install --frozen-lockfile
-
-      # Windows has no system IANA database for the Pacific month boundaries in the quota tests.
-      - name: Install Python time zone data
-        if: runner.os == 'Windows'
-        run: *tzdata
 
       - name: GeoEngine unit tests
         run: node scripts/test.mjs geoengine

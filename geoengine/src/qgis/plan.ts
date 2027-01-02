@@ -1,10 +1,7 @@
 export * as Plan from "./plan.ts"
 
-import { createHash } from "node:crypto"
 import fsp from "node:fs/promises"
-import type { BigIntStats } from "node:fs"
 import path from "node:path"
-import { setTimeout as delay } from "node:timers/promises"
 import { Catalog } from "./catalog.ts"
 import { Doc } from "./doc.ts"
 import type { Inspect } from "./inspect.ts"
@@ -106,28 +103,6 @@ export const substitute = (
   return { parameters: next, slots: placed }
 }
 
-/**
- * QGIS runs gdal_calc.bat on Windows, where %NAME% can expand even in a quoted path. Its launcher
- * can set variables GeoEngine does not have. Check virtual sources too: /vsizip/ names no file
- * for the kernel to resolve, but still reaches the command interpreter.
- */
-export function rasterPathError(
-  algorithm: Catalog.Algorithm,
-  parameters: Request["parameters"],
-  platform: NodeJS.Platform,
-) {
-  if (platform !== "win32" || algorithm.id !== "gdal:rastercalculator") return
-  for (const parameter of algorithm.parameters) {
-    if (!parameter.destination && parameter.type !== "raster") continue
-    const value = parameters[parameter.name]
-    const values = Array.isArray(value) ? value : [value]
-    // Keep percentages in separate path components and ranges such as "10% to 90%".
-    if (values.some((item) => typeof item === "string" && /%[^\s%/\\][^%/\\]*%/.test(item))) {
-      return "Use paths without environment variable references for the GDAL raster calculator on Windows."
-    }
-  }
-}
-
 /** What the data must be asked before a run: the layers whose geometry is not declared, the GeoPackages added to. */
 export const survey = (found: readonly Slot[]) => {
   const layers = found.filter(surveyed)
@@ -201,7 +176,7 @@ export interface Numbered {
  */
 export const number = async (
   found: readonly Slot[],
-  tables: ReadonlyMap<string, readonly string[] | null>,
+  tables: ReadonlyMap<string, readonly string[]>,
   reserved: ReadonlySet<string>,
 ): Promise<Numbered> => {
   const taken = new Set(reserved)
@@ -219,10 +194,11 @@ export const number = async (
       slots.push(slot)
       continue
     }
-    // A run with the whole file reserved would replace every table. Take a free file in that case.
-    if (slot.before.startsWith("ogr:") && !taken.has(slot.file.toLowerCase())) {
+    if (slot.before.startsWith("ogr:")) {
       const table = tableOf(slot)
       const existing = new Set((tables.get(slot.file) ?? []).map((name) => name.toLowerCase()))
+      // The layer of a run that is to write the whole file, which is not there yet.
+      if (taken.has(slot.file.toLowerCase())) existing.add(layerOf(slot.file).toLowerCase())
       const free = (name: string) => !existing.has(name.toLowerCase()) && !taken.has(tableKey(slot.file, name))
       let chosen = table.name
       for (let count = 1; !free(chosen); count++) chosen = `${table.name}_${count}`
@@ -232,18 +208,21 @@ export const number = async (
     }
     let chosen = slot.file
     for (let count = 1; await occupied(chosen, taken); count++) chosen = sibling(slot.file, count)
-    taken.add(chosen.toLowerCase())
+    for (const key of fileKeys(chosen)) taken.add(key)
     slots.push({ ...slot, file: chosen })
   }
   return { slots, claimed: claims(slots) }
 }
 
-/** The names a run's outputs hold while it runs: their files and folders, or the tables they add to a GeoPackage. */
+/**
+ * The names a run's outputs hold while it runs: their files with those beside them, their folders, or the tables they
+ * add to a GeoPackage.
+ */
 export const claims = (found: readonly Slot[]) =>
   found.flatMap((slot) => {
     if (slot.parameter.type === "folderDestination") return [slot.file.toLowerCase()]
     if (!renamable(slot)) return []
-    if (!slot.before.startsWith("ogr:")) return [slot.file.toLowerCase()]
+    if (!slot.before.startsWith("ogr:")) return fileKeys(slot.file)
     return [tableKey(slot.file, tableOf(slot).name)]
   })
 
@@ -323,84 +302,141 @@ export const plan = (
 /**
  * Makes the output folders that are not there, and the folders output files go into: some algorithms, as gdal:retile,
  * fail on a missing output folder, as a numbered one is, and QGIS makes none for a file it writes.
- * Returns the cleanup for a run that does not finish successfully.
  */
-export const folders = async (found: readonly Slot[]) => {
-  const created = new Map<string, BigIntStats>()
-  for (const slot of found) {
-    if (!slot.parameter.destination) continue
-    // A parent may be shared. Only a successful, non-recursive mkdir claims the destination itself.
-    await fsp.mkdir(path.dirname(slot.file), { recursive: true }).catch(() => {})
-    if (slot.parameter.type !== "folderDestination") continue
-    try {
-      await fsp.mkdir(slot.file)
-      created.set(slot.file, await fsp.lstat(slot.file, { bigint: true }))
-    } catch {
-      // An existing folder is not ours. QGIS reports a folder it cannot use.
-    }
-  }
+export const folders = (found: readonly Slot[]) =>
+  Promise.all(
+    found
+      .filter((slot) => slot.parameter.destination)
+      .map((slot) => (slot.parameter.type === "folderDestination" ? slot.file : path.dirname(slot.file)))
+      // One that cannot be made, the algorithm reports.
+      .map((folder) => fsp.mkdir(folder, { recursive: true }).catch(() => {})),
+  )
 
-  // Only remove an empty folder we created. The identity check spares a replacement at the same path,
-  // and rmdir checks emptiness at removal time, even if another writer has just added a file.
-  return async () => {
-    for (const [folder, original] of created) {
-      const current = await fsp.lstat(folder, { bigint: true }).catch(() => undefined)
-      if (
-        !current?.isDirectory() ||
-        current.dev !== original.dev ||
-        current.ino !== original.ino ||
-        current.birthtimeNs !== original.birthtimeNs
-      ) {
-        continue
-      }
-      await fsp.rmdir(folder).catch(() => {})
-    }
-  }
-}
-
-/** The file and each sidecar an algorithm must find free before it starts writing. */
-export const outputParts = (found: readonly Slot[]) => outputFiles(found).flatMap(made)
-
-/** Output files and sidecars present before launch, which cleanup must leave alone. */
+/** Which of the files and output folders a run's outputs write, and what those folders hold, are there already. */
 export const present = async (found: readonly Slot[]) => {
-  const files = outputParts(found)
-  const there = await Promise.all(files.map(exists))
-  return new Set(files.filter((_, index) => there[index]))
+  const paths = [...outputFiles(found).flatMap(made), ...outputFolders(found)]
+  const there = await Promise.all(paths.map(exists))
+  const held = await Promise.all(outputFolders(found).map(entries))
+  return new Set([...paths.filter((_, index) => there[index]), ...held.flat()])
 }
 
 /**
- * A new entry in an output folder may be another run's completed work. As with tables in a GeoPackage,
- * report the folder for inspection instead of deleting its contents.
+ * Removes what a run that did not finish made, which may be half written: its output files that were not there before
+ * it, and the output folders it made and left empty. What is in an output folder stays: another run, another tool or
+ * the user may have saved some of it there meanwhile, and nothing tells whose a file is. Returns the outputs still
+ * there, which may be incomplete, among them every GeoPackage it added a table to: a table cannot be taken out of one,
+ * and one the run made may hold the table another run added meanwhile.
  */
 export const discard = async (found: readonly Slot[], before: ReadonlySet<string>) => {
-  const files = outputParts(found).filter((file) => !before.has(file))
+  const files = outputFiles(found)
   const folders = outputFolders(found)
   const tables = databases(found)
-  await Promise.all(files.map(removeOutput))
+  // GDAL builds a large layer's spatial index in a file of its own beside the GeoPackage, there until it is whole.
+  const indexes = await Promise.all(
+    files.map(async (file) => {
+      const beside = await entries(path.dirname(file)).catch(() => [])
+      return beside.filter((entry) => entry.startsWith(`${file}.tmp_rtree_`))
+    }),
+  )
+  // One that cannot be removed is reported as still there. Tried again for half a second: Windows lets go of a file
+  // only a moment after the process that had it open has ended.
+  const removal = { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }
+  await Promise.all(
+    [...files.flatMap(made), ...indexes.flat()]
+      .filter((file) => !before.has(file))
+      .map((file) => fsp.rm(file, removal).catch(() => {})),
+  )
+  // Only an empty folder can be removed so, whoever writes into it at that moment.
+  await Promise.all(folders.filter((folder) => !before.has(folder)).map((folder) => fsp.rmdir(folder).catch(() => {})))
   const left = await Promise.all([
     // Each part, as one of a Shapefile may stay while the others go, held open by another program.
-    ...files.map(async (file) => ((await exists(file)) ? [file] : [])),
-    ...folders.map(async (folder) => ((await filled(folder)) ? [folder] : [])),
-    ...tables.map(async (slot) => ((await exists(slot.file)) ? [`${slot.file} (table ${tableOf(slot).name})`] : [])),
+    ...files
+      .flatMap(made)
+      .filter((part) => !before.has(part))
+      .map(async (part) => ((await exists(part).catch(() => true)) ? [part] : [])),
+    // A folder is reported for what came into it since the run began, and one that cannot be looked into, for that.
+    ...folders.map(async (folder) => {
+      const came = entries(folder).then((names) => names.some((entry) => !before.has(entry)))
+      return (await came.catch(() => true)) ? [folder] : []
+    }),
+    ...tables.map(async (slot) =>
+      (await exists(slot.file).catch(() => true)) ? [`${slot.file} (table ${tableOf(slot).name})`] : [],
+    ),
   ])
   return [...new Set(left.flat())]
 }
 
 /**
  * The first output something is there for now, as numbering finds it: the run was numbered before the user was asked,
- * and another program may have saved there meanwhile. GeoPackage tables are checked inside the QGIS process.
+ * and another program may have saved there meanwhile. A table added to a GeoPackage is left to `replaced`, as only QGIS
+ * lists what one holds.
  */
 export const taken = async (found: readonly Slot[]) => {
   for (const file of outputFiles(found)) if (await occupied(file, new Set())) return file
-  for (const folder of outputFolders(found)) if (await filled(folder)) return folder
+  for (const folder of outputFolders(found)) if (await filled(folder, new Set())) return folder
   return undefined
 }
 
-/** The layers QGIS would replace even if they appeared after numbering. */
-export const outputTables = (found: readonly Slot[]) =>
-  databases(found)
-    .filter((slot) => slot.file.toLowerCase().endsWith(".gpkg"))
-    .map((slot) => ({ file: slot.file, name: tableOf(slot).name }))
+/**
+ * What each GeoPackage outputs add a table to holds, nothing where it is not there yet. One that is there and could not
+ * be listed, as one a program was stopped in the middle of writing, is no answer: taken for empty, it would have QGIS
+ * replace a table of the same name.
+ */
+export const holdings = (tables: readonly Slot[], found: Inspect.Inspection["tables"]) =>
+  Promise.all(
+    tables.map(async ({ file }, index) => {
+      const names = found[index] ?? undefined
+      if (names === undefined && (await exists(file))) {
+        throw new Unseen(
+          `${file} cannot be read, so nothing was run: a table added there could replace one it holds. Check the file, or write to another one.`,
+          "its tables could not be listed",
+        )
+      }
+      return names ?? []
+    }),
+  )
+
+/** The first of the tables outputs add that its GeoPackage has by now, which QGIS would replace, given what each holds. */
+export const replaced = (tables: readonly Slot[], held: readonly (readonly string[])[]) => {
+  const slot = tables.find((slot, index) =>
+    held[index]!.some((name) => name.toLowerCase() === tableOf(slot).name.toLowerCase()),
+  )
+  return slot && `${slot.file} (table ${tableOf(slot).name})`
+}
+
+/** The GeoPackages outputs add tables to that are not there yet. */
+export const unmade = async (found: readonly Slot[]) => {
+  const files = databases(found).map((slot) => slot.file)
+  const there = await Promise.all(files.map(exists))
+  return new Set(files.filter((_, index) => !there[index]))
+}
+
+/**
+ * The GeoPackage an output adds a table to while another run writes the whole of it, or adds one to it before it is
+ * there: QGIS, having found no file, makes a new one over the other run's. Given the names those runs hold and the
+ * GeoPackages not there yet.
+ */
+export const contested = (found: readonly Slot[], running: ReadonlySet<string>, unmade: ReadonlySet<string>) =>
+  databases(found).find(
+    ({ file }) => running.has(file.toLowerCase()) || (unmade.has(file) && holds(running, file.toLowerCase())),
+  )?.file
+
+/**
+ * The first output another run is writing, given the names those hold: that run adds a table to the GeoPackage this one
+ * would write over, or was given the same name once this one's hold on it had lapsed.
+ */
+export const overtaken = (found: readonly Slot[], running: ReadonlySet<string>) =>
+  found.find((slot) => claims([slot]).some((key) => holds(running, key)))?.file
+
+export const beingWritten = (file: string) =>
+  `Another run is writing ${file}, so nothing was run. Run it again once that run has ended.`
+
+/** A place that cannot be looked at, so what a run would write over there cannot be told. */
+export class Unseen extends Error {
+  constructor(message: string, cause: unknown) {
+    super(message, { cause })
+  }
+}
 
 export const takenWhileAsked = (output: string) =>
   `${output} was taken while the run waited for approval, so nothing was run. Run it again to get a free name.`
@@ -431,14 +467,15 @@ export const named = (algorithm: Catalog.Algorithm, error: string) =>
 export const crashed = (ms: number, left: readonly string[]) =>
   [`QGIS exited unexpectedly after ${seconds(ms)}.`, ...incomplete(left)].join("\n")
 
+export const quit = (ms: number, left: readonly string[]) =>
+  [`Stopped after ${seconds(ms)} because GeoCode quit.`, ...incomplete(left)].join("\n")
+
 /**
  * As the kernel writes the durations of its own answers (kernel/packages/core/src/geocode/answer.ts) and the interface
  * shows them (desktop/packages/ui/src/geocode/runLines.ts).
  */
 const seconds = (ms: number) =>
   ms < 1000 ? `${Math.max(1, Math.round(ms / 100)) / 10} s` : `${Math.round(ms / 1000)} s`
-
-export const cancelled = (left: readonly string[]) => ["the run was cancelled", ...incomplete(left)].join("\n")
 
 function incomplete(left: readonly string[]) {
   return left.length ? ["These outputs may be incomplete:", ...left.map((file) => `- ${file}`)] : []
@@ -603,7 +640,7 @@ function outputFiles(found: readonly Slot[]) {
   return found.filter((slot) => renamable(slot) && !slot.before.startsWith("ogr:")).map((slot) => slot.file)
 }
 
-export function outputFolders(found: readonly Slot[]) {
+function outputFolders(found: readonly Slot[]) {
   return found.filter((slot) => slot.parameter.type === "folderDestination").map((slot) => slot.file)
 }
 
@@ -612,44 +649,44 @@ function databases(found: readonly Slot[]) {
   return found.filter((slot) => renamable(slot) && slot.before.startsWith("ogr:"))
 }
 
-/** Windows can keep a stopped writer's files busy briefly. Never retry on a replacement or a directory. */
-async function removeOutput(file: string) {
-  const inspect = () => fsp.lstat(file, { bigint: true }).catch(() => undefined)
-  const first = await inspect()
-  if (!first?.isFile()) return
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await fsp.unlink(file)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EBUSY" || attempt >= 3) return
-    }
-    await delay(50 * (attempt + 1))
-    const now = await inspect()
-    if (!now?.isFile() || now.dev !== first.dev || now.ino !== first.ino || now.mtimeNs !== first.mtimeNs) return
+/**
+ * What a folder that is not there holds. Any other failure to look at `place` is no answer: taken for nothing there,
+ * it would have QGIS write over what is.
+ */
+function none(place: string) {
+  return (error: NodeJS.ErrnoException): string[] => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return []
+    throw new Unseen(
+      `${place} cannot be read, so nothing was run: an output there could overwrite what it holds. Use another folder, or ask the user to give GeoCode access to this one.`,
+      error,
+    )
   }
 }
 
-/** What writing a file makes: a Shapefile's parts, or the file with the journals SQLite keeps beside it. */
+function listed(folder: string) {
+  return fsp.readdir(folder).catch(none(folder))
+}
+
+async function entries(folder: string) {
+  return (await listed(folder)).map((name) => path.join(folder, name))
+}
+
+/**
+ * What writing a file makes, or what left beside it would be read as its own: a Shapefile's parts, or the file with the
+ * journals SQLite keeps, GDAL's .aux.xml, whose statistics would be the last raster's, and an ASCII grid's .prj, which
+ * a Shapefile of that name has too.
+ */
 function made(file: string) {
+  if (/\.asc$/i.test(file)) return [file, `${file}.aux.xml`, `${file.slice(0, -".asc".length)}.prj`]
   if (!file.toLowerCase().endsWith(".shp")) {
-    const parts = [file, `${file}-wal`, `${file}-shm`, `${file}-journal`]
-    if (file.toLowerCase().endsWith(".gpkg")) {
-      // GDAL builds the spatial index in a sibling database. Match only the default layer's exact name.
-      const layer = path.parse(file).name
-      const suffix = /^[a-zA-Z0-9_.]{1,32}$/.test(layer) ? layer : createHash("md5").update(layer).digest("hex")
-      parts.push(`${file}.tmp_rtree_${suffix}.db`)
-    }
-    return parts
+    return [file, `${file}-wal`, `${file}-shm`, `${file}-journal`, `${file}.aux.xml`]
   }
   const stem = file.slice(0, -".shp".length)
   return SHAPEFILE.map((extension) => stem + extension)
 }
 
-function exists(file: string) {
-  return fsp.stat(file).then(
-    () => true,
-    () => false,
-  )
+async function exists(file: string) {
+  return (await fsp.stat(file).then(() => [file], none(file))).length > 0
 }
 
 /** An output written to a file of its own, which a folder is not. */
@@ -657,8 +694,26 @@ function renamable(slot: Slot) {
   return slot.parameter.destination && slot.parameter.type !== "folderDestination"
 }
 
+/**
+ * All that writing a file makes, so that no two runs share a part, as a grid and a Shapefile of one name do a .prj.
+ * Compared as written: a folder reached by two paths, one through a link, is taken for two.
+ */
+function fileKeys(file: string) {
+  return made(file).map((part) => part.toLowerCase())
+}
+
 function tableKey(file: string, table: string) {
   return `${file.toLowerCase()}|${table.toLowerCase()}`
+}
+
+/** Whether a name is among those held, or a table of the GeoPackage it names is. */
+function holds(held: ReadonlySet<string>, key: string) {
+  return held.has(key) || [...held].some((name) => name.startsWith(`${key}|`))
+}
+
+/** What QGIS names a layer it is given no name for: the file's name up to its first dot. */
+function layerOf(file: string) {
+  return path.basename(file).split(".")[0]!
 }
 
 /**
@@ -680,7 +735,7 @@ function tableOf(slot: Slot) {
     }
   }
   return {
-    name: path.parse(slot.file).name,
+    name: layerOf(slot.file),
     // Right after the quote that ends the file.
     renamed: (name: string): Slot => ({
       ...slot,
@@ -691,7 +746,8 @@ function tableOf(slot: Slot) {
 
 /**
  * The first group a pattern of `VALUE`'s alternatives captured, its value with the escapes read, and where it sits;
- * by its own offsets, never by searching.
+ * by its own offsets, never by searching. A backslash before anything but a quote or another is kept, which QGIS would
+ * drop: it is one of a Windows path written plainly.
  */
 function captured(pattern: RegExp, text: string) {
   const match = pattern.exec(text)
@@ -699,7 +755,7 @@ function captured(pattern: RegExp, text: string) {
   const at = group === undefined ? undefined : match?.indices?.[group]
   if (group === undefined || !at) return undefined
   const raw = match![group]!
-  return { group, value: group === 3 ? raw : raw.replace(/\\(.)/g, "$1"), start: at[0], end: at[1] }
+  return { group, value: group === 3 ? raw : raw.replace(/\\(['"\\])/g, "$1"), start: at[0], end: at[1] }
 }
 
 /** Text for inside a quoted value, as QGIS reads it back. */
@@ -708,24 +764,18 @@ function escaped(text: string, quote: "'" | '"') {
 }
 
 /**
- * Taken by a file there, one of a Shapefile's or SQLite's beside it too, or by a checked run writing it or adding a
- * table to it.
+ * Taken by a file there, one of a Shapefile's or SQLite's beside it too, or by a checked run writing any of these or
+ * adding a table to it.
  */
 async function occupied(file: string, taken: ReadonlySet<string>) {
-  const key = file.toLowerCase()
-  if (taken.has(key) || [...taken].some((name) => name.startsWith(`${key}|`))) return true
-  const names = new Set(
-    (await fsp.readdir(path.dirname(file)).catch(() => [] as string[])).map((name) => name.toLowerCase()),
-  )
-  return made(file).some((part) => names.has(path.basename(part).toLowerCase()))
+  const keys = fileKeys(file)
+  if (keys.some((key) => holds(taken, key))) return true
+  const names = new Set((await listed(path.dirname(file))).map((name) => name.toLowerCase()))
+  return keys.some((key) => names.has(path.basename(key)))
 }
 
-async function filled(folder: string, taken?: ReadonlySet<string>) {
-  if (taken?.has(folder.toLowerCase())) return true
-  return fsp.readdir(folder).then(
-    (names) => names.length > 0,
-    () => false,
-  )
+async function filled(folder: string, taken: ReadonlySet<string>) {
+  return taken.has(folder.toLowerCase()) || (await listed(folder)).length > 0
 }
 
 function sibling(file: string, count: number) {

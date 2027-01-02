@@ -18,7 +18,8 @@ const runMetadata = z.object({
   notes: z.array(z.string()).catch([]),
   messages: z.array(z.object({ level, text: z.string() })).catch([]),
   percent: z.number().optional().catch(undefined),
-  outcome: z.enum(['finished', 'failed', 'timeout', 'stopped', 'crashed', 'refused']).optional().catch(undefined), // As Outcome in kernel/packages/core/src/geocode/qgisrun.ts
+  /** Outcome in kernel/packages/core/src/geocode/qgisrun.ts: any but "finished", one added later too, is no success. */
+  outcome: z.string().optional().catch(undefined),
   ending: z.string().optional().catch(undefined),
 });
 
@@ -33,7 +34,7 @@ const LEVELS = {
 
 const looksLikePath = (value: string) => value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value);
 
-const endingLines = (outcome: string | undefined, ending: string, start?: number, end?: number): Line[] => {
+const endingLines = (outcome: string, ending: string): Line[] => {
   if (outcome === 'finished') {
     const listed = ending.split('\n').filter((line) => line.startsWith('- '));
     if (!listed.length) return linesOf(ending.split('\n')[0] ?? ending, 'success', true);
@@ -64,14 +65,14 @@ const endingLines = (outcome: string | undefined, ending: string, start?: number
   const why = at < 0 ? ending : ending.slice(0, at);
   const left = at < 0 ? [] : ending.slice(at + 1).split('\n');
   return [
-    ...(outcome === undefined ? failureLines(why, start, end) : linesOf(why, 'error', true)),
+    ...linesOf(why, 'error', true),
     ...left.map(
       (line, index): Line => ({
         text: line.replace(/^- /, ''),
         tone: 'warning',
         icon: index === 0,
-        // The layer name distinguishing two outputs can be at the end of a long path.
-        wrap: line.startsWith('- '),
+        // Paths, whose end tells which file or table to look at.
+        wrap: true,
       }),
     ),
   ];
@@ -86,15 +87,14 @@ export const qgisRunView = (part: ToolPart, locale: Locale) => {
   const end = 'time' in state && 'end' in state.time ? state.time.end : undefined;
   const error = state.status === 'error' ? state.error : undefined;
   const outcome = metadata?.outcome;
-  // On shutdown the list of incomplete outputs can come in the error alone.
-  const ending = outcome ? metadata?.ending : error;
   const lines: Line[] = [
     ...(metadata?.notes ?? []).flatMap((note) => linesOf(note, 'plain', false)),
     ...(metadata?.messages ?? []).flatMap((message) => {
       const tone = LEVELS[message.level];
       return linesOf(message.text, tone, tone === 'warning' || tone === 'error');
     }),
-    ...(ending ? endingLines(outcome, ending, start, end) : []),
+    ...(outcome && metadata?.ending ? endingLines(outcome, metadata.ending) : []),
+    ...(error !== undefined && outcome === undefined ? failureLines(error, start, end) : []),
   ];
   return {
     title: descriptionOf(state.input) ?? qgisRunTitle(locale),

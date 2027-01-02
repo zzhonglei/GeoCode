@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -154,20 +154,12 @@ const readmeFiles = (locale: string) => (locale === 'en' ? ['README.md'] : [`REA
 
 const DOWNLOADS_AT_ONCE = 6;
 
-// An open file on Windows can briefly stop the whole directory moving, even after the writer has finished.
-const retryBusy = async <T>(work: () => Promise<T>, platform = process.platform) => {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await work();
-    } catch (error) {
-      const code = error instanceof Error && 'code' in error ? error.code : undefined;
-      if (platform !== 'win32' || (code !== 'EBUSY' && code !== 'EPERM') || attempt >= 3) throw error;
-      await delay(50 * (attempt + 1));
-    }
-  }
-};
-
-const move = (from: string, to: string) => retryBusy(() => fs.rename(from, to));
+// On Windows a scanner reading what was just written stops a folder's rename, mostly for a moment.
+const rename = async (from: string, to: string, attempt = 1): Promise<void> => fs.rename(from, to).catch(async (error: NodeJS.ErrnoException) => {
+  if ((error.code !== 'EPERM' && error.code !== 'EBUSY') || attempt === 5) throw error;
+  await delay(100 * attempt);
+  return rename(from, to, attempt + 1);
+});
 
 // Where the store installs skills, in the kernel's data directory, for the kernel to read (GeoSkills.storeOf in
 // kernel/packages/core/src/geocode/skills.ts).
@@ -264,50 +256,13 @@ export const registerSkillStore = (
     return none;
   };
 
-  // A missing record is normal before the first install. A locked one still holds the other skills' versions.
+  // A record that cannot be read counts as nothing installed: installing again rewrites it, and downloads nothing that
+  // is already there.
   const readInstalled = async (): Promise<Installed> => {
-    const text = await retryBusy(() => fs.readFile(record, 'utf8')).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return '{}';
-      throw error;
-    });
+    const text = await fs.readFile(record, 'utf8').catch(() => '{}');
     return (await parse(installedSchema, text)) ?? {};
   };
-
-  // Keep the previous skill until the record is also in place. Replacing the record can fail even after reading it.
-  const change = async (id: string, version?: string) => {
-    const target = path.join(store, id);
-    const temp = path.join(store, `.download-${id}`);
-    const aside = path.join(store, `.old-${id}`);
-    const next = path.join(store, `.installed-${randomUUID()}.json`);
-    const installed = await readInstalled();
-    if (version === undefined) delete installed[id];
-    else installed[id] = { version };
-
-    try {
-      await fs.writeFile(next, `${JSON.stringify(installed, null, 2)}\n`, { flag: 'wx' });
-      await fs.rm(aside, { recursive: true, force: true });
-      const hadCopy = await move(target, aside).then(() => true, (error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return false;
-        throw error;
-      });
-      let placed = false;
-      try {
-        if (version !== undefined) {
-          await move(temp, target);
-          placed = true;
-        }
-        await move(next, record);
-      } catch (error) {
-        if (placed) await move(target, temp);
-        if (hadCopy) await move(aside, target);
-        throw error;
-      }
-      await fs.rm(aside, { recursive: true, force: true }).catch(() => undefined);
-    } finally {
-      await fs.rm(next, { force: true }).catch(() => undefined);
-    }
-  };
-
+  const writeInstalled = (installed: Installed) => fs.writeFile(record, `${JSON.stringify(installed, null, 2)}\n`);
   const isPresent = (id: string) => fs.access(path.join(store, id, 'SKILL.md')).then(() => true, () => false);
 
   // Downloaded whole into a hidden folder the kernel skips, then swapped in by renames: the installed copy is moved
@@ -351,14 +306,36 @@ export const registerSkillStore = (
         }
       }))).filter((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failure) throw failure.reason;
-      await change(id, entry.version);
+      const aside = path.join(store, `.old-${id}`);
+      await fs.rm(aside, { recursive: true, force: true });
+      const hadCopy = await rename(target, aside).then(() => true, (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      });
+      await rename(temp, target).catch(async (error: Error) => {
+        if (hadCopy) await rename(aside, target);
+        throw error;
+      });
+      await fs.rm(aside, { recursive: true, force: true }).catch(() => undefined);
+      await writeInstalled({ ...(await readInstalled()), [id]: { version: entry.version } });
       return true;
     } finally {
       progress.delete(id);
     }
   });
 
-  const uninstall = (id: string) => serial(() => change(id));
+  // Moved aside first, so a file in use leaves the skill whole and the removal reported failed.
+  const uninstall = (id: string) => serial(async () => {
+    const installed = await readInstalled();
+    const aside = path.join(store, `.old-${id}`);
+    await fs.rm(aside, { recursive: true, force: true });
+    await rename(path.join(store, id), aside).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    await fs.rm(aside, { recursive: true, force: true }).catch(() => undefined);
+    delete installed[id];
+    await writeInstalled(installed);
+  });
 
   // The catalog's skills as the window lists them, with what is installed here.
   const list = async (catalog: Catalog) => {
