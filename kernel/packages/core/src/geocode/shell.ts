@@ -3,6 +3,15 @@ export * as GeoShell from "./shell.js"
 import type { ShellCreateBefore } from "@opencode/plugin/effect/shell"
 import { Effect, Exit, Schema } from "effect"
 import { GeoEngine } from "./geoengine.js"
+import { ShellSelect } from "../shell/select.js"
+
+// Both the process daemon and the direct spawner read UTF-8. Keep the original command for approval and history.
+export function args(file: string, command: string, local: boolean, platform: NodeJS.Platform = process.platform) {
+  if (!local || platform !== "win32" || !ShellSelect.ps(file)) return ShellSelect.args(file, command)
+  // These declarations must come first. Wrapping the script to move them can mask a failing final command.
+  if (/^\s*(?:using\s|param\s*\(|\[cmdletbinding\b)/im.test(command)) return ShellSelect.args(file, command)
+  return ShellSelect.args(file, `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n${command}`)
+}
 
 /**
  * GeoEngine's `python.activation` (`shell` in geoengine/src/python/index.ts), null until the environment is ready.
