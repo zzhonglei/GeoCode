@@ -164,11 +164,43 @@ describe('GeoCode: a geographic dataset renamed, moved and deleted as one', () =
     expect(disk.ls('/d')).toEqual(['a.dbf', 'a.shp']);
   });
 
-  // Guards a part that cannot be deleted: the rest still go, and it stays where it can be seen.
-  test('a part that cannot be deleted stays and the others go', async () => {
-    const disk = makeDisk({ '/d': ['a.shp', 'a.shx', 'a.dbf'] }, { failing: ['/d/a.dbf'] });
-    expect((await deleteDataset(disk.files, '/d/a.shp')).success).toBe(true);
+  // A program can have only the attribute table open. No geometry may be lost before that lock is discovered.
+  test('a locked DBF stops the delete and puts earlier parts back under their original names', async () => {
+    const names = ['站点.shp', '站点.shx', '站点.shp.xml', '站点.DBF', 'notes.txt'];
+    const disk = makeDisk({ 'C:/': names }, { failing: ['C:/站点.DBF'] });
+    const removed: string[] = [];
+    const remove = disk.files.delete!;
+    disk.files.delete = async (path) => {
+      removed.push(path);
+      return remove(path);
+    };
+    await expect(deleteDataset(disk.files, 'C:/站点.shp')).rejects.toThrow('EBUSY');
+    expect(removed).toEqual([]);
+    expect(disk.ls('C:/')).toEqual([...names].sort());
+  });
+
+  test('a failed main-file delete restores every Shapefile part, even when the service returns false', async () => {
+    const disk = makeDisk({ '/d': ['a.shp', 'a.shx', 'a.dbf'] });
+    disk.files.delete = async () => ({ success: false });
+    expect((await deleteDataset(disk.files, '/d/a.shp')).success).toBe(false);
+    expect(disk.ls('/d')).toEqual(['a.dbf', 'a.shp', 'a.shx']);
+  });
+
+  // Cleanup can still fail after the main file is gone. Never announce success or discard the failed part's name.
+  test('a late cleanup failure is reported and leaves the surviving file visible', async () => {
+    const disk = makeDisk({ '/d': ['a.shp', 'a.shx', 'a.dbf'] });
+    const remove = disk.files.delete!;
+    disk.files.delete = async (path) => path.endsWith('.dbf') ? { success: false } : remove(path);
+    expect((await deleteDataset(disk.files, '/d/a.shp')).success).toBe(false);
     expect(disk.ls('/d')).toEqual(['a.dbf']);
+  });
+
+  test('without rename support a multi-file Shapefile stays intact and a single file can still be deleted', async () => {
+    const disk = makeDisk({ '/d': ['a.shp', 'a.dbf', 'b.shp'] });
+    delete disk.files.rename;
+    await expect(deleteDataset(disk.files, '/d/a.shp')).rejects.toThrow();
+    expect((await deleteDataset(disk.files, '/d/b.shp')).success).toBe(true);
+    expect(disk.ls('/d')).toEqual(['a.dbf', 'a.shp']);
   });
 
   // Guards against parts left named for the old extension, and against refusing a rename that harms nothing.
