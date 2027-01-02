@@ -5,7 +5,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { Environment } from "../../../src/python/index.ts"
 import { python3 } from "../../support/common.ts"
-import { bundle, settle, temporary, unbundled } from "../../support/python.ts"
+import { bundle, settle, sitePackages, temporary, unbundled, VERSION } from "../../support/python.ts"
 
 test(
   "every Python of the environment sets the environment's own variables as it starts, in place of the user's",
@@ -219,14 +219,16 @@ test(
 // Guards against GDAL losing its data, its plugins and PROJ's database under a home that is not ASCII, as with a Chinese
 // user name: it then writes a wrong CRS, or none, with no error, and only on such a Windows.
 test(
-  "on Windows, where the environment's path is not ASCII, GDAL is given its paths by its binding, and PROJ and TLS none",
-  { skip: unbundled },
+  "on Windows a non-ASCII GDAL configuration path reaches Python and the shell as ASCII",
+  { skip: !python3 },
   async () => {
     const directory = await temporary()
     try {
+      // Run the startup module directly so this also runs on Windows, where the shell-script bundle cannot install.
       const where = Environment.layout(path.join(directory, "data"))
-      await settle(directory, await bundle(directory, "one"))
-      const module = path.join(where.stdlib("3.13.16"), "site-packages", "_geocode_environment.py")
+      const { write } = await Environment.compare(where, VERSION)
+      const module = write.find(([file]) => file === path.join(sitePackages(where), "_geocode_environment.py"))
+      assert.ok(module)
       const stubs = path.join(directory, "stubs")
       await fs.mkdir(path.join(stubs, "osgeo"), { recursive: true })
       await fs.writeFile(path.join(stubs, "osgeo", "__init__.py"), "")
@@ -255,7 +257,7 @@ test(
                 'os.pathsep = ";"',
                 `sys.base_prefix = sys.prefix = ${JSON.stringify(base)}`,
                 'startup = {"__name__": "_geocode_environment"}',
-                `exec(open(${JSON.stringify(module)}, encoding="utf-8").read(), startup)`,
+                "exec(sys.stdin.read(), startup)",
                 "from osgeo import _gdal, gdal",
                 'names = ("PROJ_DATA", "PROJ_LIB", "SSL_CERT_FILE", "GDAL_CURL_CA_BUNDLE")',
                 "lost = [os.environ.get(name) for name in names]",
@@ -263,12 +265,16 @@ test(
                 'print(json.dumps({"given": _gdal.given, "at": _gdal.registered, "lost": lost, "shell": shell}))',
               ].join("\n"),
             ],
-            { encoding: "utf-8", env: { PROJ_DATA: "C:\\the user's", PROJ_LIB: "C:\\the user's" } },
+            { input: module[1], encoding: "utf-8", env: { PROJ_DATA: "C:\\the user's", PROJ_LIB: "C:\\the user's" } },
           ),
         )
-      const base = "C:\\Users\\张三\\.local\\share\\geocode\\python\\base"
+      const base = "C:\\Users\\地理信息小组 & A+1\\.local\\share\\geocode\\python\\base"
       const library = path.win32.join(base, "Library")
       const chinese = run(base)
+      const config = chinese.shell.set.GDAL_CONFIG_FILE
+      assert.equal(chinese.given.GDAL_CONFIG_FILE, config)
+      assert.equal(Buffer.byteLength(config), config.length)
+      assert.equal(new URL(config, "file:///").searchParams.get("file"), path.win32.join(base, "gdalrc"))
       assert.equal(chinese.given.GDAL_DATA, path.win32.join(library, "share", "gdal"))
       // Registered again once they are given: importing the binding alone would leave out every plugin.
       assert.equal(chinese.at[0]?.GDAL_DRIVER_PATH, path.win32.join(library, "lib", "gdalplugins"))

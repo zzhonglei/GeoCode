@@ -52,7 +52,8 @@ jobs:
         shell: bash
     env:
       # On C:, which is NTFS as a user's disk is; the runner's D: is ReFS.
-      GEOENGINE_DATA: 'C:\张三 GeoCode'
+      # With only a short non-ASCII name PROJ can still find its database relative to its DLL.
+      GEOENGINE_DATA: 'C:\地理信息小组 GeoCode'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
