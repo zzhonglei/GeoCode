@@ -91,7 +91,7 @@ GeoEngine 由 `./scripts/stage-geoengine.sh` 构建,暂存到 `desktop/packages/
 
 OSM 工具读取的预设库 `geocodekit/osm/_data.json`,由 `geoengine/` 中的 `bun ./script/osm-data.ts` 按脚本里锁定的版本下载、裁剪后写出;修改了版本之后运行它,并把写出的文件一起提交。
 
-内置的 Python 环境(`PYTHON.md`)由 `./scripts/stage-python.sh` 按 `geoengine/environment/` 中的定义打包,连同这个平台的 pixi-unpack 一起暂存到 `desktop/packages/electron/resources/python/`,打包时作为额外资源收进应用。环境的标识没有变化时,这个脚本会直接跳过;开发模式的启动脚本每次启动前都会运行它。传入 `win32-x64` 或 `darwin-arm64`,可以为另一个平台准备环境。修改了 `geoengine/environment/pixi.toml` 之后,要运行 `./scripts/stage-python.sh --lock` 重新生成两个平台的锁定清单 `pixi.lock`,并与它一起提交:打包只依照锁定清单,两者对不上时,暂存会直接报错。
+内置的 Python 环境(`PYTHON.md`)由 `./scripts/stage-python.sh` 按 `geoengine/environment/` 中的定义打包,连同这个平台的 pixi-unpack 一起暂存到 `desktop/packages/electron/resources/python/`,打包时作为额外资源收进应用。Windows 上还从锁定的 `vc14_runtime` 包中取出 `vcruntime140.dll`,放在 pixi-unpack 旁边:没有装过 VC++ 运行库的 Windows 缺少它,pixi-unpack 因此启动不了,而提供它的包正要由 pixi-unpack 来安装。环境的标识没有变化(Windows 上还要已有这个 DLL)时,这个脚本会直接跳过;开发模式的启动脚本每次启动前都会运行它。传入 `win32-x64` 或 `darwin-arm64`,可以为另一个平台准备环境。修改了 `geoengine/environment/pixi.toml` 之后,要运行 `./scripts/stage-python.sh --lock` 重新生成两个平台的锁定清单 `pixi.lock`,并与它一起提交:打包只依照锁定清单,两者对不上时,暂存会直接报错。
 
 没有启动过应用的电脑要运行真实软件的测试时,在 `geoengine/` 中用 `node script/install-python.ts <数据目录>` 把暂存的环境装进去,装法与应用启动时相同。
 
