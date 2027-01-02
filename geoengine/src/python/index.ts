@@ -310,7 +310,10 @@ const DIST_INFO = new RegExp(`^${Geocodekit.NAME}-.+\\.dist-info$`)
 
 /** Both from the main process. */
 export interface Places {
-  /** The folder holding what scripts/stage-python.sh staged: python.tar, pixi-unpack and python.json. */
+  /**
+   * The folder holding what scripts/stage-python.sh staged: python.tar, pixi-unpack, on Windows the VC runtime's DLL
+   * that pixi-unpack needs, and python.json.
+   */
   readonly bundle: string
   /** GeoCode's data directory, whose python folder holds the environment. */
   readonly data: string

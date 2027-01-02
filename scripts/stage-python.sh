@@ -11,7 +11,8 @@ ENV="$ROOT/geoengine/environment"
 STAGE="$ROOT/desktop/packages/electron/resources/python"
 CACHE="$ROOT/.cache/python"
 HOST=$(node -p 'process.platform + "-" + process.arch')
-# Both systems' own tar reads zip files. Git Bash's tar does not.
+# Both systems' own tar reads zip files. Git Bash's tar does not, and Git Bash may come without unzip, as on GitHub's
+# runners.
 TAR=tar
 if [ "$HOST" = win32-x64 ]; then TAR="$SYSTEMROOT/System32/tar.exe"; fi
 
@@ -151,7 +152,9 @@ rm -f "$STAGE"/*
 mv "$CACHE/python-$PLATFORM.tar" "$STAGE/python.tar"
 cp "$UNPACK" "$STAGE/"
 if [ "$PLATFORM" = win32-x64 ]; then
-  # On a clean Windows installation pixi-unpack needs this DLL before it can install the package that supplies it.
+  # On a clean Windows installation pixi-unpack needs this DLL before it can install the package that supplies it. It
+  # is the only DLL of the VC runtime pixi-unpack imports; a new version of it may import another, which only a clean
+  # Windows would show.
   # A .conda is a zip (tar needs to seek in it). Use Node for zstd, which not every system tar supports.
   "$TAR" -xOf "$STAGE/python.tar" 'channel/win-64/vc14_runtime-*.conda' > "$CACHE/vc14_runtime.conda"
   "$TAR" -xOf "$CACHE/vc14_runtime.conda" 'pkg-*.tar.zst' |

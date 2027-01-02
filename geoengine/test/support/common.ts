@@ -27,7 +27,9 @@ export const alive = (pid: number) => {
 
 /**
  * A real interpreter of this computer's, to stand in for GeoCode's own. Without one the tests that need it are skipped,
- * but on GitHub fail: its checks would pass with a third of GeoEngine's tests not run.
+ * but on GitHub fail: its checks would pass with a third of GeoEngine's tests not run. Asked for its path in UTF-8, as
+ * it is read: in the system's code page a path that is not ASCII comes back wrong, which GitHub's runners, under an
+ * ASCII path, would not show.
  */
 export const python3 = (() => {
   const name = process.platform === "win32" ? "python" : "python3"
@@ -46,7 +48,8 @@ export const python3 = (() => {
  * An interpreter in `folder` that runs as `python` does, with its packages, and `paths` before them on its path: a
  * virtual environment, which every system starts as a program of its own. Isolated as GeoEngine runs it, Python
  * ignores PYTHONPATH, so a .pth file puts them there. Its bytecode goes to the temporary directory: neither the
- * package's own folder nor GeoCode's real environment is the tests' to write in.
+ * package's own folder nor GeoCode's real environment is the tests' to write in. It gives its paths in UTF-8, as
+ * `python3` does.
  */
 export const pythonWith = async (folder: string, python: string, paths: readonly string[]) => {
   await promisify(execFile)(python, ["-I", "-B", "-m", "venv", "--without-pip", "--system-site-packages", folder])
