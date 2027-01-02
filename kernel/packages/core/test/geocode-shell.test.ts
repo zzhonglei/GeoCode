@@ -1,5 +1,31 @@
 import { describe, expect, test } from "bun:test"
 import { GeoShell } from "../src/geocode/shell"
+import { ShellSelect } from "../src/shell/select"
+import { spawnSync } from "node:child_process"
+
+describe("GeoCode: PowerShell output in the chat", () => {
+  // A prologue here would invalidate a using statement, or treat param as a command.
+  test("preserves declarations and commands outside local Windows PowerShell", () => {
+    const command = "Write-Output '中文'"
+    for (const source of ["# header\nusing namespace System.IO\n[Path]::GetRandomFileName()", "param($x)\n$x"]) {
+      expect(GeoShell.args("pwsh", source, true, "win32")).toEqual(ShellSelect.args("pwsh", source))
+    }
+    expect(GeoShell.args("pwsh", command, false, "win32")).toEqual(ShellSelect.args("pwsh", command))
+    expect(GeoShell.args("pwsh", command, true, "darwin")).toEqual(ShellSelect.args("pwsh", command))
+    expect(GeoShell.args("cmd.exe", command, true, "win32")).toEqual(ShellSelect.args("cmd.exe", command))
+  })
+
+  // The kernel reads UTF-8 even where the Windows console defaults to code page 936.
+  test.skipIf(process.platform !== "win32")("keeps both streams readable and preserves the exit status", () => {
+    const command =
+      "$n = 7\nforeach ($i in 1..4) { $n += $i }\nWrite-Output ('测区' + $n)\n[Console]::Error.WriteLine('提示')\nexit 17"
+    const file = "powershell.exe"
+    const result = spawnSync(file, GeoShell.args(file, command, true), { encoding: "utf8", windowsHide: true })
+    expect(result.stdout.trim()).toBe("测区17")
+    expect(result.stderr.trim()).toBe("提示")
+    expect(result.status).toBe(17)
+  })
+})
 
 const activation = {
   path: ["/env/bin", "/base/bin"],
